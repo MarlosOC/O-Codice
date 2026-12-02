@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import * as tex from './texturas.js';
 import { materiais } from './materiais.js';
+import { fiosDaTeia } from './apoios.js';
 import { caixa, plano } from './geometria.js';
 
 // Contorno de uma abertura em arco pleno (retângulo + semicírculo), no plano (u, y).
@@ -163,7 +164,7 @@ export function criarSala() {
   tapete.name = 'tapete';
   grupo.add(tapete);
 
-  grupo.add(criarTeias(xD, S.altura, S.fundo));
+  grupo.add(criarTeias());
 
   return { grupo, contJanela, contPassagem, brilhoPassagem: corredor.brilho };
 }
@@ -215,38 +216,36 @@ function criarCorredor(x0, P, mat) {
   return { grupo, brilho };
 }
 
-function criarTeias(x, y, z) {
+// Teias de aranha feitas de fios (apoios.js), cada uma presa em três pontos de
+// superfícies reais: nada atravessa a estante nem fica preso no ar.
+function criarTeias() {
+  const S = CONFIG.sala, E = CONFIG.estante, V = S.vigas;
+  const xD = S.largura / 2;
+  const yViga = S.altura - 0.24; // fundo da viga transversal
+  const zViga = S.fundo + 0.24; // face da viga voltada para a sala
+  const xEst = E.largura / 2; // lateral direita da estante
+  const zEst = S.fundo + 0.02 + E.profundidade + 0.02; // frente da cornija
+  const xVigaDir = Math.max(...V.posicoesX) + V.largura / 2; // lateral da última viga
+  const zPosteEst = S.fundo + 0.02 + E.profundidade + 0.04; // frente da lateral da estante
+  const zBatente = CONFIG.passagem.z - CONFIG.passagem.largura / 2; // quina da passagem
+  const teias = [
+    // canto superior direito: quina da viga transversal com a parede, canto da estante e
+    // parede (acima da verga da passagem)
+    { ancoras: [[xD, yViga, zViga], [xEst, E.altura, zEst], [xD, 2.48, -2.25]], semente: 3 },
+    // junto ao teto: canto parede/forro, lateral da viga e parede
+    { ancoras: [[xD, S.altura, -1.5], [xVigaDir, S.altura - 0.14, -1.72], [xD, 2.78, -1.95]], semente: 8, raios: 10, voltas: 8 },
+    // no pé, entre a lateral da estante, a quina do batente e o chão
+    { ancoras: [[xD, 0, zBatente], [xEst, 0.42, zPosteEst], [xEst + 0.04, 0, zPosteEst + 0.06]], semente: 13, raios: 9, voltas: 7, soltos: 1 },
+  ];
+  const mat = new THREE.LineBasicMaterial({ color: 0x8e939c, transparent: true, opacity: 0.11, depthWrite: false });
   const grupo = new THREE.Group();
-  grupo.name = 'teias';
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex.teiaDeAranha(),
-    transparent: true,
-    opacity: 0.28,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    color: 0xb8bcc8,
-  });
-  const g = new THREE.PlaneGeometry(1, 1);
-  g.translate(0.5, -0.5, 0); // o canto (0,0) da textura vai para a origem
-  // teia grande no canto superior direito: presa na parede direita, logo abaixo da
-  // viga transversal, descendo em diagonal até o topo da estante
-  const yViga = y - 0.24;
-  const zViga = z + 0.25;
-  const t1 = new THREE.Mesh(g, mat);
-  t1.scale.set(1.0, 0.9, 1);
-  t1.position.set(x - 0.01, yViga, zViga + 0.01);
-  t1.rotation.y = (-3 * Math.PI) / 4;
-  // outra rente à parede direita, junto ao teto
-  const t2 = new THREE.Mesh(g, mat);
-  t2.scale.set(0.6, 0.5, 1);
-  t2.position.set(x - 0.01, y - 0.01, zViga + 0.05);
-  t2.rotation.y = -Math.PI / 2;
-  // uma pequena no pé da parede direita, junto à estante (canto no chão)
-  const t3 = new THREE.Mesh(g, mat);
-  t3.scale.set(0.45, 0.4, 1);
-  t3.position.set(x - 0.01, 0.01, z + 0.5);
-  t3.rotation.set(0, (-3 * Math.PI) / 4, Math.PI / 2);
-  grupo.add(t1, t2, t3);
-  for (const t of [t1, t2, t3]) t.raycast = () => {}; // o zoom e o cursor atravessam as teias
+  grupo.name = "teias";
+  for (const t of teias) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(fiosDaTeia(t.ancoras, tex.aleatorio(t.semente), t), 3));
+    const fios = new THREE.LineSegments(geo, mat);
+    fios.raycast = () => {}; // o zoom e o cursor atravessam as teias
+    grupo.add(fios);
+  }
   return grupo;
 }

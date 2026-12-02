@@ -1,5 +1,28 @@
 # Sala 3D — o que mudou
 
+## Física — teias presas de verdade, castiçal sobre o mapa
+
+**Teias de aranha**
+- Eram quadrados com uma imagem de teia, girados em diagonal. A maior atravessava o canto da
+  estante e terminava no ar.
+- Agora são feitas de fios, cada teia presa em três pontos de superfícies reais. Entre os
+  pontos de apoio correm fios quase esticados, com uma leve barriga; os raios saem do centro
+  até eles, e a espiral tem falhas e espaçamento irregular, como teia velha. Os fios soltos
+  caem na vertical.
+  - Canto superior direito: quina da viga com a parede, canto de cima da estante e parede,
+    acima da verga da passagem.
+  - Junto ao teto: canto entre parede e forro, lateral da última viga e parede.
+  - No pé: lateral da estante, quina do batente e chão.
+- Um teste confere que nenhum fio da teia de cima entra na estante nem na viga.
+- Fios finos e bem discretos (o cursor e o zoom continuam passando por eles).
+
+**Castiçal e mapa**
+- O castiçal ficava no canto do mapa, onde o pergaminho se ergue, com a base na altura do
+  tampo; a borda levantada do papel atravessava a base.
+- Agora o castiçal assenta sobre o papel, e o papel fica preso rente à mesa embaixo dele, como
+  sob um peso. O rolo também prende o papel. Rolo e peões se apoiam na superfície do mapa.
+- A conta da superfície do mapa fica em `src/apoios.js`, com testes (34 no total).
+
 ## Visual — poeira mais discreta e menos serrilhado
 
 - Poeira da janela com metade do brilho.

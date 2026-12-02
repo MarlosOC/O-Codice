@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { materiais } from './materiais.js';
 import { caixa } from './geometria.js';
+import { paraLocalDoMapa, alturaDoMapa, dentroDoMapa } from './apoios.js';
 
 const sombra = (m) => {
   m.traverse((o) => {
@@ -55,18 +56,32 @@ export function criarMesa() {
 
   const topo = (dx, dz) => new THREE.Vector3(cx + dx, yTampo, cz + dz);
 
-  // ----- mapa em pergaminho (bordas levemente erguidas)
-  const geoMapa = new THREE.PlaneGeometry(M.mapa.largura, M.mapa.comprimento, 24, 24);
+  // ----- mapa em pergaminho (bordas levemente erguidas). O castiçal e o rolo, pesados,
+  // prendem o papel rente à mesa embaixo deles; o que fica sobre o mapa se apoia na
+  // superfície do papel (apoios.js), em vez de atravessá-la.
+  const giroMapa = 0.06;
+  const ML = M.mapa.largura, MC = M.mapa.comprimento;
+  const noMapa = (dx, dz) => paraLocalDoMapa(dx - O.mapa[0], dz - O.mapa[1], giroMapa);
+  const eixoRolo = [Math.sin(0.25), -Math.cos(0.25)]; // direção do rolo deitado (dx, dz)
+  const pesos = [
+    { centro: O.castical, raio: 0.085 },
+    ...[-0.15, 0, 0.15].map((t) => ({ centro: [O.rolo[0] + eixoRolo[0] * t, O.rolo[1] + eixoRolo[1] * t], raio: 0.035 })),
+  ].map(({ centro, raio }) => {
+    const [x, y] = noMapa(...centro);
+    return { x, y, raio };
+  });
+  // altura do apoio (acima do tampo) num ponto do tampo: o papel, se estiver sobre o mapa
+  const apoio = (dx, dz) => {
+    const [lx, ly] = noMapa(dx, dz);
+    return dentroDoMapa(lx, ly, ML, MC) ? alturaDoMapa(lx, ly, ML, MC, pesos) : 0;
+  };
+  const geoMapa = new THREE.PlaneGeometry(ML, MC, 36, 48);
   const pos = geoMapa.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const u = pos.getX(i) / M.mapa.largura, v = pos.getY(i) / M.mapa.comprimento;
-    const borda = Math.max(Math.abs(u), Math.abs(v)) * 2;
-    pos.setZ(i, 0.003 + Math.pow(borda, 8) * 0.014 + Math.sin(v * 11 + u * 3) * 0.0012);
-  }
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, alturaDoMapa(pos.getX(i), pos.getY(i), ML, MC, pesos));
   geoMapa.computeVertexNormals();
   const mapa = new THREE.Mesh(geoMapa, mat.mapa);
   mapa.name = 'mapa';
-  mapa.rotation.set(-Math.PI / 2, 0, 0.06);
+  mapa.rotation.set(-Math.PI / 2, 0, giroMapa);
   mapa.position.copy(topo(...O.mapa));
   mapa.receiveShadow = true;
   grupo.add(mapa);
@@ -78,7 +93,7 @@ export function criarMesa() {
   rolo.add(malha(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 16), matRolo));
   rolo.add(malha(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xb09a70, roughness: 0.9 })));
   rolo.rotation.set(Math.PI / 2, 0, 0.25);
-  rolo.position.copy(topo(...O.rolo)).add(new THREE.Vector3(0, 0.03, 0));
+  rolo.position.copy(topo(...O.rolo)).add(new THREE.Vector3(0, apoio(...O.rolo) + 0.03, 0));
   grupo.add(sombra(rolo));
 
   // ----- tokens: peões de madeira escura e blocos pequenos
@@ -94,7 +109,7 @@ export function criarMesa() {
       b.rotation.y = i;
       t.add(b);
     }
-    t.position.copy(topo(dx, dz)).add(new THREE.Vector3(0, 0.004, 0));
+    t.position.copy(topo(dx, dz)).add(new THREE.Vector3(0, apoio(dx, dz), 0));
     grupo.add(sombra(t));
   });
 
@@ -143,7 +158,7 @@ export function criarMesa() {
   const alturaVela = 0.12;
   castical.add(malha(new THREE.CylinderGeometry(0.018, 0.019, alturaVela, 16), cera, 0, 0.058 + alturaVela / 2, 0));
   castical.add(malha(new THREE.CylinderGeometry(0.0012, 0.0012, 0.012, 4), new THREE.MeshBasicMaterial({ color: 0x111111 }), 0, 0.058 + alturaVela + 0.006, 0));
-  castical.position.copy(topo(...O.castical));
+  castical.position.copy(topo(...O.castical)).add(new THREE.Vector3(0, apoio(...O.castical), 0)); // sobre o papel
   grupo.add(castical);
   castical.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); // não projeta sombra da própria luz
   // a chama e a luz são criadas em luzes.js a partir deste ponto

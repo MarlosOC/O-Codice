@@ -357,37 +357,3 @@ export function tapete({ semente = 5, base = '#5a2a22', borda = '#8a6a3a' } = {}
   ruido(ctx, L, A, rnd, 0.18, 30000);
   return paraTextura(c, { repetir: false });
 }
-
-// Teia de aranha: linhas radiais e espiral, em alfa.
-export function teiaDeAranha({ semente = 21 } = {}) {
-  const T = 512;
-  const rnd = aleatorio(semente);
-  const [c, ctx] = canvas(T, T);
-  ctx.clearRect(0, 0, T, T);
-  ctx.strokeStyle = 'rgba(220,220,215,0.55)';
-  ctx.lineWidth = 1.2;
-  // o canto da teia fica em (0,0) do canvas
-  const raios = 9;
-  const angs = [];
-  for (let i = 0; i < raios; i++) angs.push((i / (raios - 1)) * (Math.PI / 2) + (rnd() - 0.5) * 0.08);
-  for (const a of angs) {
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * T * 1.1, Math.sin(a) * T * 1.1);
-    ctx.stroke();
-  }
-  ctx.lineWidth = 0.9;
-  for (let r = 30; r < T; r += 18 + rnd() * 16) {
-    ctx.beginPath();
-    angs.forEach((a, i) => {
-      const rr = r * (0.92 + rnd() * 0.1);
-      const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
-      i === 0 ? ctx.moveTo(px, py) : ctx.quadraticCurveTo(
-        Math.cos(a - 0.1) * rr * 0.93, Math.sin(a - 0.1) * rr * 0.93, px, py);
-    });
-    ctx.globalAlpha = 0.4 + rnd() * 0.5;
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  return paraTextura(c, { repetir: false });
-}
