@@ -22,8 +22,10 @@ export const CONFIG = {
     fov: 50, // vertical
     perto: 0.05,
     longe: 30,
-    posicao: [0.43, 1.45, 1.69],
-    alvo: [-0.43, 1.33, -3.0],
+    // ajuste do usuário depois da calibração: mais à direita, olhando mais para o canto
+    // entre a parede esquerda e a do fundo, e recuada para a passagem caber no quadro
+    posicao: [1.05, 1.45, 2.3],
+    alvo: [-1.05, 1.33, -3.0],
     // paralaxe: graus máximos de giro em torno do alvo, acompanhando o mouse
     paralaxe: { guinadaGraus: 2.0, arfagemGraus: 1.0, suavidade: 3.5 },
   },
@@ -88,7 +90,7 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- passagem (parede direita)
   passagem: {
-    z: -1.85, // centro da abertura ao longo da parede direita
+    z: -2.3, // centro da abertura ao longo da parede direita (junto ao canto com a estante)
     largura: 1.0,
     altura: 2.4, // verga reta
     profundidadeCorredor: 2.2,

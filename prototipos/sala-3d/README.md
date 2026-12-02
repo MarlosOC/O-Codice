@@ -17,6 +17,7 @@ npm run dev          # abre em http://localhost:5173
 | `?referencia` ou `?referencia=0.3` | sobrepõe a arte oficial (`referencias/sala-v1.1.jpg`) com a opacidade dada |
 | `?t=3` | congela o tempo (vela, ciano, poeira) — capturas reprodutíveis |
 | `?claro` | luz forte para inspecionar a geometria |
+| `?cam=1.05,1.45,2.3&alvo=-1.05,1.33,-3&fov=50` | experimenta outra câmera sem editar o config |
 
 ## Capturas
 ```

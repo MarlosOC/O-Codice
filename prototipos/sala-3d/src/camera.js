@@ -2,11 +2,20 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
+// Ajuste pela URL, para experimentar sem editar o config:
+// ?cam=0.85,1.45,1.69&alvo=-1.05,1.33,-3&fov=50
+function daUrl(nome, padrao) {
+  const v = new URLSearchParams(location.search).get(nome);
+  if (!v) return padrao;
+  const n = v.split(',').map(Number);
+  return n.some(Number.isNaN) ? padrao : Array.isArray(padrao) ? n : n[0];
+}
+
 export function criarCamera(aspecto) {
   const C = CONFIG.camera;
-  const camera = new THREE.PerspectiveCamera(C.fov, aspecto, C.perto, C.longe);
-  const alvo = new THREE.Vector3(...C.alvo);
-  const base = new THREE.Vector3(...C.posicao);
+  const camera = new THREE.PerspectiveCamera(daUrl('fov', C.fov), aspecto, C.perto, C.longe);
+  const alvo = new THREE.Vector3(...daUrl('alvo', C.alvo));
+  const base = new THREE.Vector3(...daUrl('cam', C.posicao));
   const offsetBase = base.clone().sub(alvo);
   camera.position.copy(base);
   camera.lookAt(alvo);

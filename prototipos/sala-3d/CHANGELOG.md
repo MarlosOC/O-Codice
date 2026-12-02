@@ -23,6 +23,11 @@
   quase de frente, mas a parede esquerda foge muito). Fixei uma lente de 50° e alinhei a estante;
   janela, mesa, cadeira e passagem foram posicionadas pelos pontos da arte.
 - Paralaxe leve: a câmera gira até 2° para os lados e 1° para cima/baixo seguindo o mouse.
+- Ajuste pedido depois da primeira revisão: a câmera foi mais para a direita e passou a olhar
+  mais para o canto entre a parede esquerda e a do fundo. Para a passagem ciano continuar no
+  quadro, a câmera recuou 60 cm e a passagem foi para o fundo da parede direita, junto à estante.
+- A câmera aceita ajustes pela URL para experimentar sem editar nada
+  (`?cam=x,y,z&alvo=x,y,z&fov=graus`).
 
 **Luz**
 - Luar: entra só pela janela, frio, com sombra; feixe visível (volume aditivo que esmaece nas
