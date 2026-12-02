@@ -65,6 +65,44 @@ const cenas = {
     await abrir('t=3&referencia=0.5');
     await pagina.screenshot({ path: join(saida, `${prefixo}-sobreposicao.png`) });
   },
+  // Zoom: 6 cliques de roda sobre a estante, depois volta. Mede o deslocamento da câmera
+  // quadro a quadro (deve variar suavemente, sem saltos) e captura o ponto mais próximo.
+  async zoom() {
+    await abrir('');
+    await pagina.mouse.move(LARGURA * 0.62, ALTURA * 0.45);
+    await pagina.evaluate(() => {
+      window.__trilha = [];
+      const reg = () => {
+        const p = window.__sala.camera.position;
+        window.__trilha.push([p.x, p.y, p.z]);
+        if (window.__trilha.length < 400) requestAnimationFrame(reg);
+      };
+      requestAnimationFrame(reg);
+    });
+    for (let i = 0; i < 6; i++) {
+      await pagina.mouse.wheel(0, -100);
+      await pagina.waitForTimeout(90);
+    }
+    await pagina.waitForTimeout(1800);
+    await pagina.screenshot({ path: join(saida, `${prefixo}-zoom.png`) });
+    for (let i = 0; i < 12; i++) {
+      await pagina.mouse.wheel(0, 100);
+      await pagina.waitForTimeout(60);
+    }
+    await pagina.waitForTimeout(2500);
+    const trilha = await pagina.evaluate(() => window.__trilha);
+    const passos = trilha.slice(1).map((p, i) => Math.hypot(p[0] - trilha[i][0], p[1] - trilha[i][1], p[2] - trilha[i][2]));
+    const maior = Math.max(...passos);
+    // salto = um quadro que anda muito mais que os vizinhos
+    let saltos = 0;
+    for (let i = 1; i < passos.length - 1; i++) {
+      const viz = Math.max(passos[i - 1], passos[i + 1], 1e-4);
+      if (passos[i] > 2.5 * viz && passos[i] > 0.01) saltos++;
+    }
+    const resto = await pagina.evaluate(() => window.__sala.nivelZoom * 3.2);
+    console.log(`zoom: ${trilha.length} quadros, maior passo ${(maior * 100).toFixed(1)} cm/quadro, ` +
+      `saltos ${saltos}, distância que restou da vista inicial: ${(resto * 100).toFixed(1)} cm`);
+  },
   async comparacao() {
     // lado a lado: arte oficial | protótipo
     const ref = readFileSync(join(raiz, 'referencias', 'sala-v1.1.jpg')).toString('base64');

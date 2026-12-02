@@ -28,6 +28,14 @@ export const CONFIG = {
     alvo: [-1.05, 1.33, -3.0],
     // paralaxe: graus máximos de giro em torno do alvo, acompanhando o mouse
     paralaxe: { guinadaGraus: 2.0, arfagemGraus: 1.0, suavidade: 3.5 },
+    // zoom pela roda do mouse, na direção do cursor
+    zoom: {
+      sensibilidade: 0.0016, // por unidade de deltaY (um "clique" comum da roda = 100)
+      suavidade: 6, // quanto maior, mais rápido a câmera alcança a posição pedida
+      distanciaMinima: 0.45, // metros até a superfície sob o cursor
+      alcanceMaximo: 3.2, // metros que a câmera pode andar a partir da vista inicial
+      recuoFixo: 1.0, // ao afastar, cada clique anda também este trecho (em fração da força)
+    },
   },
 
   // ---------------------------------------------------------------- cômodo
@@ -124,7 +132,7 @@ export const CONFIG = {
   },
 
   // ---------------------------------------------------------------- poeira
-  poeira: { noFeixe: 700, soltas: 220, tamanho: 0.011, brilho: 1.0 },
+  poeira: { noFeixe: 1000, soltas: 220, tamanho: 0.011, brilho: 1.0 },
 
   // ---------------------------------------------------------------- pós-processamento
   pos: {

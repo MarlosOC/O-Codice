@@ -22,7 +22,8 @@ export function criarPoeira(feixe) {
   const tmp = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     if (i < C.noFeixe) {
-      const t = Math.pow(rnd(), 1.3) * 0.85;
+      // distribuição quase uniforme ao longo do feixe (antes acumulava perto da janela)
+      const t = 0.04 + Math.pow(rnd(), 0.85) * 0.88;
       const k = Math.floor(rnd() * inicio.length);
       const borda = tmp.copy(inicio[k]).lerp(fim[k], t);
       const centro = cIni.clone().lerp(cFim, t);

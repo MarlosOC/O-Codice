@@ -244,5 +244,6 @@ function criarTeias(x, y, z) {
   t3.position.set(x - 0.01, 0.01, z + 0.5);
   t3.rotation.set(0, (-3 * Math.PI) / 4, Math.PI / 2);
   grupo.add(t1, t2, t3);
+  for (const t of [t1, t2, t3]) t.raycast = () => {}; // o zoom e o cursor atravessam as teias
   return grupo;
 }

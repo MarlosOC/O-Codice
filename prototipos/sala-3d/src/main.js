@@ -46,6 +46,7 @@ const poeira = criarPoeira(luzes.feixe);
 cena.add(poeira.pontos);
 
 const cam = criarCamera(window.innerWidth / window.innerHeight);
+cam.ligarZoom(renderer.domElement, [sala.grupo, estante.grupo, mesa.grupo]);
 const pos = criarPos(renderer, cena, cam.camera);
 const depuracao = criarDepuracao(renderer);
 
@@ -104,6 +105,11 @@ window.__sala = {
   pronta: false,
   fps: 0,
   definirMouse: (x, y) => cam.definirMouse(x, y),
+  zoom: (delta, x, y) => cam.zoom(delta, x, y),
+  voltarAoInicio: () => cam.voltarAoInicio(),
+  get nivelZoom() {
+    return cam.nivelZoom;
+  },
   definirTempo: (t) => (tempoFixo = t),
   renderer,
   cena,
