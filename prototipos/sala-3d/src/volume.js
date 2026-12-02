@@ -55,7 +55,8 @@ export class PassoFeixe extends Pass {
           vec3 luz = vec3(0.0);
           float d = texture2D(tProf, vUv).r;
           vec4 v = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-          vec3 fim = (camMundo * vec4(v.xyz / v.w, 1.0)).xyz;
+          vec3 vista = v.xyz / v.w;
+          vec3 fim = (camMundo * vec4(vista, 1.0)).xyz;
           vec3 rd = fim - camPos;
           float tFim = length(rd);
           rd /= tFim;
@@ -85,29 +86,59 @@ export class PassoFeixe extends Pass {
             float fase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * dot(rd, uDirLuz), 1.5);
             luz = cor * intensidade * fase * soma * dt;
           }
-          gl_FragColor = vec4(luz, 1.0);
+          // alfa: distância até a superfície, para a junção respeitar as bordas
+          gl_FragColor = vec4(luz, length(vista));
         }`,
       depthTest: false,
       depthWrite: false,
     });
     this.quad = new FullScreenQuad(this.material);
-    // o volume é calculado em meia resolução (é muito suave) e somado à imagem com um
-    // leve desfoque, que também apaga o pontilhado do início escalonado dos raios
-    this.alvo = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    // O volume é calculado em meia resolução (é muito suave) e somado à imagem com um leve
+    // desfoque, que também apaga o pontilhado do início escalonado dos raios. A junção pesa
+    // cada amostra pela diferença de profundidade: o feixe de trás não vaza sobre a borda
+    // de um objeto à frente (sem isso, as bordas ficavam em degraus).
+    this.alvo = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+    });
     this.juntar = new THREE.ShaderMaterial({
-      uniforms: { tCor: { value: null }, tLuz: { value: this.alvo.texture }, texel: { value: new THREE.Vector2() } },
+      uniforms: {
+        tCor: { value: null },
+        tLuz: { value: this.alvo.texture },
+        tProf: { value: null },
+        projInv: { value: new THREE.Matrix4() },
+        texel: { value: new THREE.Vector2() },
+      },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tCor; uniform sampler2D tLuz; uniform vec2 texel;
+        uniform sampler2D tCor; uniform sampler2D tLuz; uniform sampler2D tProf;
+        uniform mat4 projInv; uniform vec2 texel;
         varying vec2 vUv;
         void main() {
-          vec3 l = texture2D(tLuz, vUv).rgb * 0.36;
-          l += texture2D(tLuz, vUv + texel * vec2( 1.0,  1.0)).rgb * 0.16;
-          l += texture2D(tLuz, vUv + texel * vec2(-1.0,  1.0)).rgb * 0.16;
-          l += texture2D(tLuz, vUv + texel * vec2( 1.0, -1.0)).rgb * 0.16;
-          l += texture2D(tLuz, vUv + texel * vec2(-1.0, -1.0)).rgb * 0.16;
+          float d = texture2D(tProf, vUv).r;
+          vec4 v = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+          float dist = length(v.xyz / v.w);
+          float tol = 0.02 + 0.03 * dist; // tolerância de profundidade (m)
+          vec3 l = vec3(0.0);
+          float soma = 0.0;
+          vec3 melhor = vec3(0.0);
+          float menorDif = 1e9;
+          for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+              vec4 a = texture2D(tLuz, vUv + texel * vec2(float(x), float(y)));
+              float dif = abs(a.a - dist);
+              float w = (x == 0 && y == 0 ? 1.0 : (x == 0 || y == 0 ? 0.6 : 0.35)) * exp(-dif / tol);
+              l += a.rgb * w;
+              soma += w;
+              if (dif < menorDif) { menorDif = dif; melhor = a.rgb; }
+            }
+          }
+          // nenhuma amostra na mesma profundidade (borda fina): a mais próxima
+          l = soma > 1e-3 ? l / soma : melhor;
           vec4 c = texture2D(tCor, vUv);
           gl_FragColor = vec4(c.rgb + l, c.a);
         }`,
@@ -132,6 +163,8 @@ export class PassoFeixe extends Pass {
     renderer.setRenderTarget(this.alvo);
     this.quad.render(renderer);
     this.juntar.uniforms.tCor.value = readBuffer.texture;
+    this.juntar.uniforms.tProf.value = readBuffer.depthTexture;
+    this.juntar.uniforms.projInv.value.copy(this.camera.projectionMatrixInverse);
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quadJuntar.render(renderer);
   }

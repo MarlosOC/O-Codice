@@ -21,7 +21,9 @@ const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
 
 // ---------------------------------------------------------------- renderizador
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// antialias desligado aqui: a cena passa pelo pós-processamento, que tem o próprio MSAA
+// (CONFIG.render.msaa); o da tela final não teria efeito e só gastaria memória
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, R.pixelRatioMax));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

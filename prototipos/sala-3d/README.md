@@ -23,6 +23,7 @@ npm run dev          # abre em http://localhost:5173
 | `?arrumacao=padrao` | apaga a arrumação feita à mão (grupos de tema arrastados) |
 | `?procedural` | volta às texturas desenhadas em código (para comparar com as CC0) |
 | `?parallax=0` | desliga o relevo da pedra (`?parallax=2` dobra a profundidade) |
+| `?msaa=0` | desliga o antisserrilhado (padrão 4 amostras; também 2 ou 8) |
 | `?modelo=bau:modelos/bau.glb` | experimenta um modelo glTF no lugar de uma peça (pode repetir) |
 | `?imagem=tapete:caminho.jpg` | experimenta uma imagem no tapete ou no mapa (`mapa:`) |
 

@@ -1,5 +1,18 @@
 # Sala 3D — o que mudou
 
+## Visual — poeira mais discreta e menos serrilhado
+
+- Poeira da janela com metade do brilho.
+- Serrilhado: a cena passa pelo pós-processamento numa textura própria, que não tinha
+  antisserrilhado (o do renderer só valia para a tela final e não fazia efeito). Agora essa
+  textura tem MSAA de 4 amostras (`CONFIG.render.msaa`; `?msaa=0` para comparar): bordas da
+  mesa, da cadeira, das prateleiras e dos livros ficam lisas.
+- O feixe de luar, calculado em meia resolução, vazava em degraus sobre a borda dos objetos à
+  frente dele, como o encosto da cadeira. A junção agora respeita a profundidade, e o feixe
+  fica atrás do objeto.
+- Custo do MSAA em 4K: cerca de 1,3 ms por quadro (medido sem o limite de 60 FPS: ~100 FPS com
+  ele, ~115 sem).
+
 ## Visual — luar, ciano e relevo da pedra
 
 **Feixe de luar**

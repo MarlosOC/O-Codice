@@ -48,6 +48,8 @@ export function criarPos(renderer, cena, camera) {
   const tam0 = renderer.getDrawingBufferSize(new THREE.Vector2());
   const alvo = new THREE.WebGLRenderTarget(tam0.x, tam0.y, {
     type: THREE.HalfFloatType,
+    // sem isto, a cena sai serrilhada; ?msaa=0 (ou 2, 8) na URL para comparar
+    samples: parseInt(new URLSearchParams(location.search).get('msaa') ?? CONFIG.render.msaa, 10) || 0,
     depthTexture: new THREE.DepthTexture(tam0.x, tam0.y),
   });
   const composer = new EffectComposer(renderer, alvo);

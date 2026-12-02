@@ -7,6 +7,9 @@ export const CONFIG = {
   // ---------------------------------------------------------------- render
   render: {
     pixelRatioMax: 2,
+    // antisserrilhado (MSAA) da cena: amostras por pixel. O pós-processamento desenha a
+    // cena numa textura própria; o "antialias" do renderer só vale para a tela final.
+    msaa: 4,
     exposicao: 1.35,
     sombraMapaLuar: 2048,
     sombraMapaVela: 1024,
@@ -238,7 +241,7 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- poeira
   // só brilha onde o luar a alcança (mesma conta do feixe); fora dele, quase invisível
-  poeira: { noFeixe: 650, soltas: 120, tamanho: 0.006, brilho: 4.5 },
+  poeira: { noFeixe: 650, soltas: 120, tamanho: 0.006, brilho: 2.25 },
 
   // ---------------------------------------------------------------- pós-processamento
   pos: {
