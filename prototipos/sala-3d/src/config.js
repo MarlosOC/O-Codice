@@ -1,0 +1,137 @@
+// Configuração central da sala: medidas (metros), cores e intensidades.
+// Ajustes rápidos de composição e luz devem ser feitos aqui, não nos módulos.
+// Eixos: x = da parede esquerda (janela) para a direita (passagem); y = altura;
+// z = da parede da estante (fundo, z negativo) para a câmera.
+
+export const CONFIG = {
+  // ---------------------------------------------------------------- render
+  render: {
+    pixelRatioMax: 2,
+    exposicao: 1.35,
+    sombraMapaLuar: 2048,
+    sombraMapaVela: 1024,
+    sombraRaio: 4, // suavização (amostras em disco do PCF)
+    fundo: 0x050403,
+    neblina: { cor: 0x07080b, densidade: 0.022 },
+  },
+
+  // ---------------------------------------------------------------- câmera
+  camera: {
+    // calibrada pela arte com ferramentas/calibrar-camera.mjs (a arte tem perspectiva
+    // inconsistente, então o FOV foi fixado num valor plausível e o resto foi resolvido)
+    fov: 50, // vertical
+    perto: 0.05,
+    longe: 30,
+    posicao: [0.43, 1.45, 1.69],
+    alvo: [-0.43, 1.33, -3.0],
+    // paralaxe: graus máximos de giro em torno do alvo, acompanhando o mouse
+    paralaxe: { guinadaGraus: 2.0, arfagemGraus: 1.0, suavidade: 3.5 },
+  },
+
+  // ---------------------------------------------------------------- cômodo
+  sala: {
+    largura: 4.4, // x: de -2.2 a 2.2
+    fundo: -3.0, // z da parede da estante
+    frente: 2.6, // z da parede atrás da câmera
+    altura: 3.2,
+    espessuraParede: 0.7,
+    // vigas correm em profundidade (ao longo de z), sobre um forro de tábuas
+    vigas: { posicoesX: [-1.45, -0.35, 0.75, 1.75], largura: 0.22, altura: 0.26 },
+  },
+
+  // ---------------------------------------------------------------- janela (parede esquerda)
+  janela: {
+    z: -1.62, // centro da vidraça ao longo da parede esquerda
+    peitoril: 1.31, // altura da base da vidraça
+    largura: 0.32,
+    alturaReta: 1.0, // altura até o início do arco
+    // nicho na face interna da parede (mais largo que a vidraça; na arte não é coaxial)
+    nicho: { z: -1.45, largura: 0.72, alturaReta: 0.88, peitoril: 1.25, profundidade: 0.45 },
+    corVidro: 0xb8cbec,
+    brilhoVidro: 0.85,
+  },
+
+  // ---------------------------------------------------------------- estante (parede central)
+  estante: {
+    largura: 4.0,
+    altura: 2.85,
+    profundidade: 0.42,
+    niveis: 6, // por lado
+    espessuraTabua: 0.05,
+    espessuraLateral: 0.17,
+    espessuraMontante: 0.2,
+    rodape: 0.12,
+    cornija: 0.27,
+  },
+
+  // ---------------------------------------------------------------- mesa e objetos
+  mesa: {
+    centro: [-1.45, 0.05], // x, z
+    comprimento: 2.1, // ao longo de z
+    largura: 1.0, // ao longo de x
+    altura: 0.78,
+    tampo: 0.07,
+    mapa: { comprimento: 1.0, largura: 0.72 },
+    // posições relativas ao centro do tampo: [dx (para a sala), dz (para a câmera)]
+    objetos: {
+      mapa: [0.04, -0.3],
+      livroAcervo: [0.0, 0.32], // à esquerda do mapa, visto da câmera
+      castical: [0.3, -0.77], // canto oposto, perto da estante
+      adaga: [-0.2, -0.47],
+      rolo: [-0.25, -0.62],
+      tokens: [[0.12, -0.3], [-0.05, -0.38], [0.15, -0.5], [-0.08, -0.6], [0.05, -0.2]],
+    },
+  },
+  cadeira: { posicao: [-0.3, 0.02], rotacaoGraus: 88 },
+  bau: { posicao: [-1.55, -0.3], largura: 0.82, profundidade: 0.5, altura: 0.5, ferro: 0x2b2a2c },
+  tapete: { centro: [0.6, -1.3], largura: 2.6, comprimento: 1.85, rotacaoGraus: 2 },
+
+  // ---------------------------------------------------------------- passagem (parede direita)
+  passagem: {
+    z: -1.85, // centro da abertura ao longo da parede direita
+    largura: 1.0,
+    altura: 2.4, // verga reta
+    profundidadeCorredor: 2.2,
+    cor: 0x3fe0ff,
+    intensidadeBrilho: 1.6, // emissivo (HDR) dentro da passagem
+  },
+
+  // ---------------------------------------------------------------- luzes
+  luzes: {
+    ambiente: { cor: 0x56658c, chao: 0x2a2018, intensidade: 4.5 },
+    luar: {
+      cor: 0x9ab6ff,
+      intensidade: 4.0,
+      // direção de onde a luz vem (de fora da janela, do alto, um pouco da frente)
+      direcao: [-1.0, 0.75, 0.32],
+      // holofote do lado de fora: distância da vidraça e abertura do cone (radianos)
+      distancia: 6,
+      angulo: 0.11,
+      penumbra: 0.5,
+    },
+    feixe: { cor: 0xa8c2ff, intensidade: 0.09, comprimento: 3.2, abertura: 1.5 },
+    vela: {
+      cor: 0xff9a45,
+      intensidade: 2.2,
+      alcance: 6,
+      tremulacao: 0.16, // fração da intensidade
+      chama: 7.0, // brilho HDR da chama (alimenta o bloom)
+    },
+    // a luz fica dentro da passagem: ilumina o batente e pouco da sala
+    ciano: { intensidade: 2.6, alcance: 3.0, cintilacao: 0.2 },
+  },
+
+  // ---------------------------------------------------------------- poeira
+  poeira: { noFeixe: 700, soltas: 220, tamanho: 0.011, brilho: 1.0 },
+
+  // ---------------------------------------------------------------- pós-processamento
+  pos: {
+    bloom: { forca: 0.6, raio: 0.5, limiar: 1.0 },
+    vinheta: { forca: 0.6, suavidade: 0.6 },
+    grao: 0.035,
+  },
+
+  // ---------------------------------------------------------------- referência
+  // ?referencia na URL sobrepõe a arte oficial (para alinhar a composição)
+  referencia: { imagem: '/referencias/sala-v1.1.jpg', opacidade: 0.5 },
+};

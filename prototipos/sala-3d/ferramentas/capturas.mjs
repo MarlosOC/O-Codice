@@ -1,0 +1,121 @@
+// Gera capturas do protótipo com Playwright e compara com a arte oficial.
+// Uso: npm run capturas [-- --prefixo fase1] [-- --cenas inicial,sobreposicao]
+// Saída em capturas/.
+import { createServer } from 'vite';
+import { chromium } from 'playwright';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const saida = join(raiz, 'capturas');
+mkdirSync(saida, { recursive: true });
+
+const args = process.argv.slice(2);
+const opcao = (nome, padrao) => {
+  const i = args.indexOf(`--${nome}`);
+  return i >= 0 ? args[i + 1] : padrao;
+};
+const prefixo = opcao('prefixo', 'fase1');
+const cenasPedidas = opcao('cenas', null)?.split(',');
+
+// mesmo formato da arte oficial (2752 x 1536), em metade da resolução
+const LARGURA = 1376;
+const ALTURA = 768;
+
+const servidor = await createServer({ root: raiz, server: { port: 5199, strictPort: false }, logLevel: 'error' });
+await servidor.listen();
+const url = servidor.resolvedUrls.local[0];
+
+const navegador = await chromium.launch({
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+});
+const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
+const erros = [];
+pagina.on('console', (m) => {
+  if (m.type() === 'error' || m.type() === 'warning') erros.push(`[${m.type()}] ${m.text()}`);
+});
+pagina.on('pageerror', (e) => erros.push(`[pageerror] ${e.message}`));
+
+async function abrir(query) {
+  await pagina.goto(`${url}?${query}`);
+  await pagina.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+  await pagina.waitForTimeout(1500);
+}
+
+const cenas = {
+  async inicial() {
+    await abrir('t=3');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-inicial.png`) });
+  },
+  // geometria com luz forte (só para conferência; não entra no resumo)
+  async claro() {
+    await abrir('t=3&claro');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-geometria.png`) });
+  },
+  async paralaxe() {
+    for (const [nome, x, y] of [['esquerda', -1, 0], ['direita', 1, 0]]) {
+      await abrir('t=3');
+      await pagina.evaluate(([x, y]) => window.__sala.definirMouse(x, y), [x, y]);
+      await pagina.waitForTimeout(400);
+      await pagina.screenshot({ path: join(saida, `${prefixo}-paralaxe-${nome}.png`) });
+    }
+  },
+  async sobreposicao() {
+    await abrir('t=3&referencia=0.5');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-sobreposicao.png`) });
+  },
+  async comparacao() {
+    // lado a lado: arte oficial | protótipo
+    const ref = readFileSync(join(raiz, 'referencias', 'sala-v1.1.jpg')).toString('base64');
+    const nossa = readFileSync(join(saida, `${prefixo}-inicial.png`)).toString('base64');
+    const comp = await navegador.newPage({ viewport: { width: LARGURA * 2 + 12, height: ALTURA + 40 } });
+    await comp.setContent(`
+      <body style="margin:0;background:#111;color:#ddd;font:14px sans-serif;display:flex;gap:12px">
+        <figure style="margin:0"><img src="data:image/jpeg;base64,${ref}" width="${LARGURA}" height="${ALTURA}"><figcaption style="padding:8px">Arte oficial (sala-v1.1)</figcaption></figure>
+        <figure style="margin:0"><img src="data:image/png;base64,${nossa}" width="${LARGURA}" height="${ALTURA}"><figcaption style="padding:8px">Protótipo three.js</figcaption></figure>
+      </body>`);
+    await comp.screenshot({ path: join(saida, `${prefixo}-comparacao.png`) });
+    await comp.close();
+  },
+};
+
+const gl = async () => {
+  await abrir('t=3');
+  return pagina.evaluate(() => {
+    const ctx = window.__sala.renderer.getContext();
+    const ext = ctx.getExtension('WEBGL_debug_renderer_info');
+    return ext ? ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER);
+  });
+};
+
+try {
+  console.log('GPU:', await gl());
+  for (const [nome, fn] of Object.entries(cenas)) {
+    if (cenasPedidas && !cenasPedidas.includes(nome)) continue;
+    await fn();
+    console.log('ok:', nome);
+  }
+  // Desempenho em 1920x1080, com pixel ratio 1 e 2 (o limite configurado).
+  // Indicativo: o navegador sem cabeça usa a GPU real, mas sem outros programas abertos.
+  if (!cenasPedidas || cenasPedidas.includes('desempenho')) {
+    for (const dpr of [1, 2]) {
+      const p = await navegador.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: dpr });
+      await p.goto(`${url}?depurar`);
+      await p.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+      const amostras = [];
+      for (let i = 0; i < 8; i++) {
+        await p.waitForTimeout(600);
+        amostras.push(await p.evaluate(() => window.__sala.fps));
+      }
+      const media = amostras.slice(2).reduce((a, b) => a + b, 0) / (amostras.length - 2);
+      console.log(`FPS 1920x1080 @${dpr}x: ${media.toFixed(1)} (mín ${Math.min(...amostras.slice(2)).toFixed(1)})`);
+      if (dpr === 2) await p.screenshot({ path: join(saida, `${prefixo}-depuracao.png`), clip: { x: 0, y: 0, width: 520, height: 60 } });
+      await p.close();
+    }
+  }
+} finally {
+  if (erros.length) console.log('Mensagens do console:\n' + [...new Set(erros)].join('\n'));
+  await navegador.close();
+  await servidor.close();
+}

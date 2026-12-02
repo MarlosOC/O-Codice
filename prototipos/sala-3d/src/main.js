@@ -1,0 +1,112 @@
+// Ponto de entrada: monta a cena, o laço de renderização e os controles globais.
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { criarSala } from './sala.js';
+import { criarEstante } from './estante.js';
+import { criarMesa } from './mesa.js';
+import { criarLuzes } from './luzes.js';
+import { criarPoeira } from './particulas.js';
+import { criarCamera } from './camera.js';
+import { criarPos } from './pos.js';
+import { criarDepuracao } from './depuracao.js';
+
+const R = CONFIG.render;
+const params = new URLSearchParams(location.search);
+
+// ---------------------------------------------------------------- renderizador
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, R.pixelRatioMax));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = R.exposicao;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap; // suave via shadow.radius (o PCFSoft saiu no r186)
+renderer.info.autoReset = false;
+document.getElementById('palco').appendChild(renderer.domElement);
+
+// ---------------------------------------------------------------- cena
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(R.fundo);
+cena.fog = new THREE.FogExp2(R.neblina.cor, R.neblina.densidade);
+
+const sala = criarSala();
+const estante = criarEstante();
+const mesa = criarMesa();
+cena.add(sala.grupo, estante.grupo, mesa.grupo);
+
+const luzes = criarLuzes(cena, {
+  contJanela: sala.contJanela,
+  pontoChama: mesa.pontoChama,
+  brilhoPassagem: sala.brilhoPassagem,
+});
+// ?claro: luz ambiente forte, só para inspecionar a geometria
+if (params.has('claro')) cena.add(new THREE.AmbientLight(0xffffff, 3));
+const poeira = criarPoeira(luzes.feixe);
+cena.add(poeira.pontos);
+
+const cam = criarCamera(window.innerWidth / window.innerHeight);
+const pos = criarPos(renderer, cena, cam.camera);
+const depuracao = criarDepuracao(renderer);
+
+// ---------------------------------------------------------------- tamanho
+function redimensionar() {
+  const l = window.innerWidth, a = window.innerHeight;
+  const pr = Math.min(window.devicePixelRatio, R.pixelRatioMax);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(l, a);
+  pos.redimensionar(l, a, pr);
+  cam.camera.aspect = l / a;
+  cam.camera.updateProjectionMatrix();
+  poeira.redimensionar(a * pr, cam.camera.fov);
+}
+window.addEventListener('resize', redimensionar);
+redimensionar();
+
+// ---------------------------------------------------------------- laço
+const relogio = new THREE.Timer();
+let tempo = 0;
+let tempoFixo = params.has('t') ? parseFloat(params.get('t')) : null; // capturas reprodutíveis
+let quadros = 0;
+
+function quadro(agora) {
+  relogio.update(agora);
+  const dt = Math.min(relogio.getDelta(), 0.1); // depois de uma pausa, não dá salto
+  tempo = tempoFixo ?? tempo + dt;
+  renderer.info.reset();
+  cam.atualizar(tempoFixo !== null ? 1 : dt);
+  luzes.atualizar(tempo);
+  poeira.atualizar(tempo);
+  pos.renderizar(tempo);
+  depuracao.quadro(dt);
+  quadros++;
+  if (quadros === 3) window.__sala.pronta = true;
+}
+
+// pausa quando a janela fica oculta
+function rodando(sim) {
+  renderer.setAnimationLoop(sim ? quadro : null);
+}
+document.addEventListener('visibilitychange', () => rodando(!document.hidden));
+rodando(!document.hidden);
+
+// ---------------------------------------------------------------- sobreposição da arte oficial
+if (params.has('referencia')) {
+  const img = document.createElement('img');
+  img.id = 'referencia';
+  img.src = CONFIG.referencia.imagem;
+  img.style.opacity = params.get('referencia') || CONFIG.referencia.opacidade;
+  document.body.appendChild(img);
+}
+
+// ---------------------------------------------------------------- API para capturas e testes
+window.__sala = {
+  pronta: false,
+  fps: 0,
+  definirMouse: (x, y) => cam.definirMouse(x, y),
+  definirTempo: (t) => (tempoFixo = t),
+  renderer,
+  cena,
+  camera: cam.camera,
+  luzes,
+};

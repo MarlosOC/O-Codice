@@ -1,0 +1,40 @@
+# Sala 3D — protótipo da tela inicial do Códice
+
+Protótipo SEPARADO do app (não lê nem altera os dados do Códice). Vite + three.js,
+tudo instalado pelo npm: roda sem internet.
+
+## Rodar
+```
+cd prototipos\sala-3d
+npm install          # só na primeira vez
+npm run dev          # abre em http://localhost:5173
+```
+
+## Parâmetros na URL
+| parâmetro | efeito |
+|---|---|
+| `?depurar` | contador de FPS, tempo por quadro, draw calls (também com **F2**) |
+| `?referencia` ou `?referencia=0.3` | sobrepõe a arte oficial (`referencias/sala-v1.1.jpg`) com a opacidade dada |
+| `?t=3` | congela o tempo (vela, ciano, poeira) — capturas reprodutíveis |
+| `?claro` | luz forte para inspecionar a geometria |
+
+## Capturas
+```
+npm run capturas                                # todas, em capturas/fase1-*.png
+node ferramentas/capturas.mjs --prefixo fase2   # outro prefixo
+node ferramentas/capturas.mjs --cenas inicial,comparacao
+```
+Gera a vista inicial, os dois extremos da paralaxe, a sobreposição com a arte, um lado a lado
+(`*-comparacao.png`) e mede o FPS em 1920×1080 com pixel ratio 1 e 2.
+
+`node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
+e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição foi alinhada).
+
+## Onde ajustar
+- `src/config.js` — TODAS as medidas (metros), cores, intensidades, câmera, pós-processamento.
+- `src/materiais.js` — ponto único das texturas (madeira, pedra, tapete, mapa).
+- Um módulo por parte: `sala`, `estante`, `mesa`, `luzes`, `particulas`, `camera`, `pos`, `depuracao`.
+
+## Eixos
+x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante
+(fundo, negativo) para a câmera.

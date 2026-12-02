@@ -1,0 +1,46 @@
+# Sala 3D — o que mudou
+
+## Fase 1 — estrutura, câmera e luz
+
+**A sala**
+- Cômodo de castelo montado com formas simples: paredes e chão de pedra, forro de tábuas com
+  vigas correndo em profundidade, poste de madeira no canto esquerdo.
+- Estante na parede do fundo, dividida ao meio por um montante, com seis níveis de cada lado
+  (as 12 metades de nível já estão mapeadas para receber as eras na Fase 2). Os livros ainda
+  são provisórios (caixas de cores variadas, desenhadas de uma vez só, para não pesar).
+- Parede esquerda: janela estreita em arco, dentro de um nicho na pedra, com vidro fosco claro.
+- Mesa rústica sob a janela, com o mapa em pergaminho, peões, a adaga cravada, um pergaminho
+  enrolado, o castiçal com a vela acesa no canto oposto e o livro do Acervo à esquerda do mapa
+  (fica na beirada do quadro, como na arte). Cadeira de espaldar alto na frente da mesa e baú
+  com cintas de ferro embaixo dela.
+- Parede direita: passagem de verga reta para a sala da Teia, com brilho ciano lá dentro.
+- Tapete envelhecido no chão e teias de aranha no canto superior direito (e uma no pé da parede).
+
+**Câmera**
+- Posição e direção calculadas a partir da arte oficial (`ferramentas/calibrar-camera.mjs`):
+  um pouco à direita do centro, na altura dos olhos, olhando em diagonal para a esquerda.
+- A arte tem uma perspectiva que nenhuma câmera real reproduz por inteiro (a estante parece
+  quase de frente, mas a parede esquerda foge muito). Fixei uma lente de 50° e alinhei a estante;
+  janela, mesa, cadeira e passagem foram posicionadas pelos pontos da arte.
+- Paralaxe leve: a câmera gira até 2° para os lados e 1° para cima/baixo seguindo o mouse.
+
+**Luz**
+- Luar: entra só pela janela, frio, com sombra; feixe visível (volume aditivo que esmaece nas
+  pontas e nas bordas) e poeira fina flutuando dentro dele.
+- Vela: luz quente tremulando, com rajadas ocasionais, sombra própria e chama com brilho.
+- Ciano: luz cintilante dentro da passagem, que acende a pedra do batente.
+- Uma luz ambiente fria e fraca, para a sala ficar legível na penumbra, como na arte.
+- Pós-processamento: tone mapping ACES, brilho (bloom) sutil só na chama e no ciano,
+  vinheta e grão discreto.
+
+**Técnico**
+- Vite + three.js 0.187 pelo npm (nada de CDN). Medidas, cores e intensidades em `src/config.js`.
+- Pixel ratio limitado a 2; sombras suaves; a renderização pausa quando a janela fica oculta.
+- Modo de depuração com FPS (`?depurar` ou F2). Medido: 60 FPS estáveis em 1920×1080 com pixel
+  ratio 1 e 2 (RTX 3060, limitado pelo vsync).
+- Capturas com Playwright em `capturas/` (vista inicial, paralaxe, sobreposição e comparação
+  lado a lado com a arte).
+
+**Ainda provisório (próximas fases)**
+- Livros da estante (Fase 2), interações (Fase 3), texturas de madeira e pedra (Fase 4: a pedra
+  procedural atual ainda parece tijolo regular).
