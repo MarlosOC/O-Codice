@@ -22,6 +22,7 @@ npm run dev          # abre em http://localhost:5173
 | `?estresse` | as 12 eras cheias (252 volumes), para medir desempenho |
 | `?arrumacao=padrao` | apaga a arrumação feita à mão (grupos de tema arrastados) |
 | `?procedural` | volta às texturas desenhadas em código (para comparar com as CC0) |
+| `?parallax=0` | desliga o relevo da pedra (`?parallax=2` dobra a profundidade) |
 | `?modelo=bau:modelos/bau.glb` | experimenta um modelo glTF no lugar de uma peça (pode repetir) |
 | `?imagem=tapete:caminho.jpg` | experimenta uma imagem no tapete ou no mapa (`mapa:`) |
 
@@ -81,6 +82,9 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
 - `src/acervo.js` (TEMAS) — tamanho, cor do couro e texto de lombada de cada tema.
 - Um módulo por parte: `sala`, `estante`, `livros` + `lombadas`, `mesa`, `luzes`, `particulas`,
   `camera`, `pos`, `depuracao`.
+- Feixe de luar: `src/feixe.js` (onde o luar alcança: janela, nicho, caixilho; JS + GLSL, com
+  testes) e `src/volume.js` (o volume no ar, um passe de pós-processamento em meia resolução).
+  Ajustes em `CONFIG.luzes.feixe` (densidade, borda suave, espalhamento) e `CONFIG.poeira`.
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

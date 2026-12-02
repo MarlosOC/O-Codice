@@ -1,5 +1,6 @@
-// Pós-processamento leve: bloom sutil (só o que passa de 1.0 em HDR: chama e ciano),
-// depois tone mapping ACES + sRGB (OutputPass) e, por fim, vinheta e grão discreto.
+// Pós-processamento: feixe de luar volumétrico (volume.js), bloom sutil (só o que passa de
+// 1.0 em HDR: chama e ciano), tone mapping ACES + sRGB (OutputPass) e, por fim, vinheta e
+// grão discreto.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -7,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { CONFIG } from './config.js';
+import { PassoFeixe } from './volume.js';
 
 const VinhetaGrao = {
   uniforms: {
@@ -41,8 +43,17 @@ const VinhetaGrao = {
 
 export function criarPos(renderer, cena, camera) {
   const P = CONFIG.pos;
-  const composer = new EffectComposer(renderer);
+  // alvos com textura de profundidade: o feixe volumétrico precisa saber onde cada raio
+  // da câmera bate
+  const tam0 = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const alvo = new THREE.WebGLRenderTarget(tam0.x, tam0.y, {
+    type: THREE.HalfFloatType,
+    depthTexture: new THREE.DepthTexture(tam0.x, tam0.y),
+  });
+  const composer = new EffectComposer(renderer, alvo);
   composer.addPass(new RenderPass(cena, camera));
+  const feixe = new PassoFeixe(camera);
+  composer.addPass(feixe);
   const tam = renderer.getSize(new THREE.Vector2());
   const bloom = new UnrealBloomPass(new THREE.Vector2(tam.x / 2, tam.y / 2), P.bloom.forca, P.bloom.raio, P.bloom.limiar);
   composer.addPass(bloom);
@@ -56,8 +67,10 @@ export function criarPos(renderer, cena, camera) {
   return {
     composer,
     bloom,
+    feixe,
     renderizar(t) {
       vg.uniforms.tempo.value = t;
+      feixe.material.uniforms.tempo.value = t;
       composer.render();
     },
     redimensionar(l, a, pr) {

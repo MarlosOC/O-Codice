@@ -44,8 +44,7 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   luar.shadow.radius = R.sombraRaio * 1.5;
   cena.add(luar, luar.target);
 
-  const feixe = criarFeixe(contJanela, xVidraca, dirLuz.clone().negate());
-  cena.add(feixe.malha);
+  // o feixe visível (volume no ar) é um passe de pós-processamento: volume.js
 
   // ---------------------------------------------------------------- vela
   const vela = new THREE.PointLight(L.vela.cor, L.vela.intensidade, L.vela.alcance, 2);
@@ -63,8 +62,13 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   const corCiano = new THREE.Color(P.cor);
   const ciano = new THREE.PointLight(corCiano, L.ciano.intensidade, L.ciano.alcance, 2);
   // no meio da espessura da parede, mais perto do batente de cá: acende a pedra do batente do fundo
-  ciano.position.set(xD + S.espessuraParede * 0.5, P.altura * 0.5, P.z + P.largura * 0.3);
+  ciano.position.set(xD + S.espessuraParede * L.ciano.fundo, P.altura * 0.5, P.z + P.largura * 0.3);
   cena.add(ciano);
+  // reflexo suave na sala: um ponto fraco diante da abertura
+  const CS = L.ciano.sala;
+  const cianoSala = new THREE.PointLight(corCiano, CS.intensidade, CS.alcance, 2);
+  cianoSala.position.set(xD - CS.recuo, P.altura * 0.45, P.z);
+  cena.add(cianoSala);
   const neblinaCiano = criarNeblinaPassagem(xD, P, corCiano);
   cena.add(neblinaCiano.malha);
 
@@ -113,19 +117,19 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
     ciano.intensity = base.ciano * fCiano * fDestaque * (1 + RAIO.forca * clarao);
     ciano.color.copy(corCiano).lerp(branco, clarao * 0.5);
     ciano.distance = L.ciano.alcance * (1 + RAIO.alcanceExtra * clarao); // o clarão chega mais longe
+    cianoSala.intensity = CS.intensidade * fCiano * fDestaque * (1 + RAIO.forca * clarao);
+    cianoSala.color.copy(ciano.color);
+    cianoSala.distance = CS.alcance * (1 + RAIO.alcanceExtra * clarao);
     brilhoPassagem.uniforms.tempo.value = t;
     brilhoPassagem.uniforms.intensidade.value = base.brilho * (0.85 + 0.15 * fCiano) * fDestaque;
     brilhoPassagem.uniforms.raio.value = clarao;
     neblinaCiano.material.uniforms.tempo.value = t;
     neblinaCiano.material.uniforms.forca.value = fCiano * fDestaque * (1 + 3 * clarao);
-
-    feixe.material.uniforms.tempo.value = t;
   }
 
   const branco = new THREE.Color(0xd8fbff);
   return {
-    luar, vela, ciano, ambiente, feixe, chama, atualizar,
-    dirFeixe: dirLuz.clone().negate(),
+    luar, vela, ciano, cianoSala, ambiente, chama, atualizar,
     get lacosPendentes() {
       return raio.ligado;
     },
@@ -139,70 +143,6 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
       raio.realce = v;
     },
   };
-}
-
-// Volume do feixe de luar: prisma extrudado a partir do contorno da janela na direção
-// da luz, com material aditivo que esmaece nas pontas, nas faces de perfil e perto do chão.
-function criarFeixe(contorno, xParede, dir) {
-  const F = CONFIG.luzes.feixe;
-  const pts = contorno.map((p) => new THREE.Vector3(xParede, p.y, p.x));
-  const centro = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
-  const longe = pts.map((p) =>
-    p.clone().sub(centro).multiplyScalar(F.abertura).add(centro).addScaledVector(dir, F.comprimento)
-  );
-  const pos = [];
-  const tAttr = [];
-  for (let i = 0; i < pts.length; i++) {
-    const j = (i + 1) % pts.length;
-    const quad = [pts[i], pts[j], longe[j], pts[i], longe[j], longe[i]];
-    const ts = [0, 0, 1, 0, 1, 1];
-    quad.forEach((v, k) => {
-      pos.push(v.x, v.y, v.z);
-      tAttr.push(ts[k]);
-    });
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('aT', new THREE.Float32BufferAttribute(tAttr, 1));
-  geo.computeVertexNormals();
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      tempo: { value: 0 },
-      cor: { value: new THREE.Color(F.cor) },
-      intensidade: { value: F.intensidade },
-    },
-    vertexShader: /* glsl */ `
-      attribute float aT;
-      varying float vT; varying vec3 vPos; varying vec3 vNormal;
-      void main() {
-        vT = aT;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vPos = w.xyz;
-        vNormal = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float tempo; uniform vec3 cor; uniform float intensidade;
-      varying float vT; varying vec3 vPos; varying vec3 vNormal;
-      void main() {
-        vec3 V = normalize(cameraPosition - vPos);
-        float faceta = pow(abs(dot(normalize(vNormal), V)), 1.4);
-        float aoLongo = smoothstep(0.0, 0.2, vT) * pow(1.0 - vT, 1.5);
-        float chao = smoothstep(0.0, 0.6, vPos.y);
-        float raias = 0.78 + 0.22 * sin(dot(vPos, vec3(2.7, 1.3, 4.1)) + tempo * 0.25)
-                           * sin(dot(vPos, vec3(-1.9, 3.7, 0.8)) - tempo * 0.18);
-        gl_FragColor = vec4(cor * intensidade * faceta * aoLongo * chao * raias, 1.0);
-      }`,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const malha = new THREE.Mesh(geo, material);
-  malha.name = 'feixe-luar';
-  malha.renderOrder = 2;
-  malha.frustumCulled = false;
-  return { malha, material, inicio: pts, fim: longe, centro };
 }
 
 // Chama da vela: núcleo e halo em sprites aditivos, com cor acima de 1 (alimenta o bloom).

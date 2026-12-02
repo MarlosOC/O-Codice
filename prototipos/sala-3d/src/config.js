@@ -141,12 +141,13 @@ export const CONFIG = {
   // repetição, giro (graus; o veio da madeira deve correr ao longo de "u", o comprimento
   // da peça), cor (multiplica a textura: puxa para o tom da arte), relevo (força do
   // normal map), ao (oclusão; escurece só a luz ambiente), rugosidade (multiplica o canal
-  // do mapa), saturacao (1 = cor original da foto; menos = mais acinzentado).
+  // do mapa), saturacao (1 = cor original da foto; menos = mais acinzentado), parallax
+  // (profundidade do relevo em metros, pelo mapa de altura <nome>_disp.jpg; 0 = desligado).
   // ?procedural na URL volta às texturas desenhadas em código (para comparar).
   materiais: {
     fonte: 'cc0', // 'cc0' ou 'procedural'
-    pedra: { textura: 'stone_wall', metros: 3.0, cor: 0xb0aeab, saturacao: 0.4, relevo: 1.2, ao: 0.6, rugosidade: 1 },
-    chao: { textura: 'monastery_stone_floor', metros: 2.6, cor: 0xbcbab8, saturacao: 0.45, relevo: 1.0, ao: 0.6, rugosidade: 1 },
+    pedra: { textura: 'stone_wall', metros: 3.0, cor: 0xb0aeab, saturacao: 0.4, relevo: 1.2, ao: 0.6, rugosidade: 1, parallax: 0.07 },
+    chao: { textura: 'monastery_stone_floor', metros: 2.6, cor: 0xbcbab8, saturacao: 0.45, relevo: 1.0, ao: 0.6, rugosidade: 1, parallax: 0.02 },
     forro: { textura: 'weathered_planks', metros: 2.0, giro: 90, cor: 0xc0b0a0, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
     tabuasVerticais: { textura: 'weathered_planks', metros: 2.0, giro: 0, cor: 0xd0c0b0, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
     viga: { textura: 'rough_wood', metros: 1.0, giro: 90, cor: 0xb8a08c, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
@@ -208,7 +209,16 @@ export const CONFIG = {
       angulo: 0.11,
       penumbra: 0.5,
     },
-    feixe: { cor: 0xa8c2ff, intensidade: 0.09, comprimento: 3.2, abertura: 1.5 },
+    // feixe volumétrico (volume.js): luz espalhada pelo ar onde o luar alcança
+    feixe: {
+      cor: 0xa8c2ff,
+      intensidade: 1.1, // densidade do ar (quanto o feixe aparece)
+      passos: 48, // amostras por pixel ao longo do raio
+      penumbra: 0.05, // a borda suave abre tantos metros por metro percorrido
+      anisotropia: 0.45, // 0 = igual em todas as direções; perto de 1 = só contra a luz
+      esmaecimento: 0.55, // 0 = constante; 1 = some com a distância da janela
+      ruido: 0.3, // variação lenta da densidade (camadas de poeira)
+    },
     vela: {
       cor: 0xff9a45,
       intensidade: 2.2,
@@ -216,12 +226,19 @@ export const CONFIG = {
       tremulacao: 0.16, // fração da intensidade
       chama: 7.0, // brilho HDR da chama (alimenta o bloom)
     },
-    // a luz fica dentro da passagem: ilumina o batente e pouco da sala
-    ciano: { intensidade: 2.6, alcance: 3.0, cintilacao: 0.2 },
+    // a luz fica dentro da passagem: ilumina o batente e pouco da sala; "sala" é um
+    // segundo ponto, fraco, diante da abertura: o reflexo suave no chão, na estante e na
+    // quina da parede
+    // fundo: posição da luz na espessura da parede (0 = face da sala, 1 = face do corredor)
+    ciano: {
+      intensidade: 3.4, alcance: 3.0, cintilacao: 0.2, fundo: 0.8,
+      sala: { intensidade: 0.4, alcance: 2.6, recuo: 0.6 },
+    },
   },
 
   // ---------------------------------------------------------------- poeira
-  poeira: { noFeixe: 1000, soltas: 220, tamanho: 0.011, brilho: 1.0 },
+  // só brilha onde o luar a alcança (mesma conta do feixe); fora dele, quase invisível
+  poeira: { noFeixe: 650, soltas: 120, tamanho: 0.006, brilho: 4.5 },
 
   // ---------------------------------------------------------------- pós-processamento
   pos: {

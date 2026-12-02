@@ -12,8 +12,8 @@ alteração nas imagens: o tom é ajustado no material (`CONFIG.materiais`).
 
 | pasta | nome no Poly Haven | página | autores | resolução | uso na sala |
 |---|---|---|---|---|---|
-| `stone_wall` | Stone Wall | https://polyhaven.com/a/stone_wall | Charlotte Baglioni (foto), Dario Barresi (processamento) | 2K | paredes de pedra |
-| `monastery_stone_floor` | Monastery Stone Floor | https://polyhaven.com/a/monastery_stone_floor | Amal Kumar | 2K | chão de lajes |
+| `stone_wall` | Stone Wall | https://polyhaven.com/a/stone_wall | Charlotte Baglioni (foto), Dario Barresi (processamento) | 2K | paredes de pedra (também o mapa de altura, `_disp`) |
+| `monastery_stone_floor` | Monastery Stone Floor | https://polyhaven.com/a/monastery_stone_floor | Amal Kumar | 2K | chão de lajes (também o mapa de altura, `_disp`) |
 | `weathered_planks` | Weathered Planks | https://polyhaven.com/a/weathered_planks | Dimitrios Savva (foto), Dario Barresi (processamento) | 1K | forro e fundo da estante |
 | `rough_wood` | Rough Wood | https://polyhaven.com/a/rough_wood | Rob Tuytel | 1K | vigas, poste e estrutura da estante |
 | `wood_table_worn` | Wood Table Worn | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva (foto), Rico Cilliers (processamento) | 1K | mesa, cadeira e baú |

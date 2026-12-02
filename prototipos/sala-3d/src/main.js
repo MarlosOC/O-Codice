@@ -76,7 +76,7 @@ const luzes = criarLuzes(cena, {
 });
 // ?claro: luz ambiente forte, só para inspecionar a geometria
 if (params.has('claro')) cena.add(new THREE.AmbientLight(0xffffff, 3));
-const poeira = criarPoeira(luzes.feixe);
+const poeira = criarPoeira();
 cena.add(poeira.pontos);
 
 const cam = criarCamera(window.innerWidth / window.innerHeight);
@@ -158,6 +158,8 @@ window.__sala = {
   luzes,
   livros,
   interacoes,
+  pos,
+  poeira,
   // posição na tela (px) de um ponto do mundo, ou de um objeto pelo nome
   naTela(p) {
     const v = new THREE.Vector3(...p).project(cam.camera);

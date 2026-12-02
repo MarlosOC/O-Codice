@@ -96,21 +96,121 @@ function materialCC0(chave, reservaCor) {
     aoMapIntensity: d.ao ?? 1,
     metalness: 0,
   });
-  // saturação da textura (1 = original): aproxima o tom das fotos ao da arte sem
-  // editar as imagens
-  const saturacao = { value: d.saturacao ?? 1 };
+  // relevo por parallax (mapa de altura): só se o config pedir e a imagem existir.
+  // ?parallax=0 desliga, ?parallax=2 dobra (para comparar)
+  const fator = typeof location !== 'undefined' ? parseFloat(new URLSearchParams(location.search).get('parallax') ?? '1') : 1;
+  const profundidade = (d.parallax ?? 0) * (Number.isFinite(fator) ? fator : 1);
+  const urlAltura = profundidade > 0 ? urlTextura(d.textura, 'disp') : null;
+  let altura = null;
+  if (urlAltura) {
+    altura = new THREE.Texture();
+    altura.wrapS = altura.wrapT = THREE.RepeatWrapping;
+    carregarEm(altura, urlAltura, () => pixel(255, 255, 255), `${d.textura}_disp`);
+  }
+  ajustarShader(m, { saturacao: d.saturacao ?? 1, altura, profundidade });
+  return m;
+}
+
+// Ajustes no shader dos materiais CC0:
+// - saturação da textura (1 = original): aproxima o tom das fotos ao da arte sem editar
+//   as imagens;
+// - "terminador": a luz que vem de trás da superfície não acende os relevos do normal map
+//   (sem isso, a luz ciano de dentro da passagem salpicava pontos na face da parede);
+// - parallax occlusion mapping (se houver mapa de altura): a textura é deslocada conforme
+//   o ângulo de visão, procurando onde o raio da câmera encontra o relevo da pedra. As
+//   juntas afundam e as pedras ganham volume, sem geometria a mais.
+function ajustarShader(m, { saturacao, altura, profundidade }) {
+  const uSat = { value: saturacao };
+  const uAltura = { value: altura };
+  const uProf = { value: profundidade };
+  const pom = !!altura;
   m.onBeforeCompile = (s) => {
-    s.uniforms.saturacao = saturacao;
-    s.fragmentShader = s.fragmentShader
+    s.uniforms.saturacao = uSat;
+    let f = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float saturacao;')
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, saturacao);`
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin
+          .replace(
+            'getPointLightInfo( pointLight, geometryPosition, directLight );',
+            'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.25, dot( nonPerturbedNormal, directLight.direction ) );'
+          )
+          .replace(
+            'getSpotLightInfo( spotLight, geometryPosition, directLight );',
+            'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tdirectLight.color *= smoothstep( 0.0, 0.25, dot( nonPerturbedNormal, directLight.direction ) );'
+          )
       );
+    if (pom) {
+      s.uniforms.mapaAltura = uAltura;
+      s.uniforms.profundidadeParallax = uProf;
+      f = f
+        // depois das declarações dos varyings: as amostras de textura passam a usar a uv
+        // deslocada; a original continua acessível por uvBase()
+        .replace(
+          '#include <uv_pars_fragment>',
+          `#include <uv_pars_fragment>
+          uniform sampler2D mapaAltura;
+          uniform float profundidadeParallax;
+          vec2 uvBase() { return vMapUv; }
+          vec2 uvParallax;
+          #define vMapUv uvParallax
+          #define vNormalMapUv uvParallax
+          #define vRoughnessMapUv uvParallax
+          #define vAoMapUv uvParallax`
+        )
+        // o referencial do normal map vem da uv original (a deslocada tem degraus)
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/vNormalMapUv/g, 'uvBase()'))
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+          {
+            vec2 uv0 = uvBase();
+            uvParallax = uv0;
+            vec3 pv = -vViewPosition;
+            vec3 dp1 = dFdx(pv), dp2 = dFdy(pv);
+            vec2 du1 = dFdx(uv0), du2 = dFdy(uv0);
+            float det = du1.x * du2.y - du1.y * du2.x;
+            vec3 N = normalize(vNormal);
+            vec3 V = normalize(vViewPosition);
+            float vn = dot(V, N);
+            if (abs(det) > 1e-14 && vn > 0.04) {
+              // metros por unidade de uv, nos eixos u e v da textura
+              vec3 T = (dp1 * du2.y - dp2 * du1.y) / det;
+              vec3 B = (dp2 * du1.x - dp1 * du2.x) / det;
+              vec3 lat = V - vn * N;
+              // quanto a uv anda ao descer a profundidade toda (para dentro, longe da câmera)
+              vec2 total = -vec2(dot(lat, T) / dot(T, T), dot(lat, B) / dot(B, B)) / vn * profundidadeParallax;
+              // mais camadas em ângulo rasante, onde o deslocamento é maior
+              int n = int(mix(22.0, 6.0, vn));
+              float passo = 1.0 / float(n);
+              vec2 dUv = total * passo;
+              vec2 uv = uv0;
+              float camada = 0.0;
+              float prof = 1.0 - textureGrad(mapaAltura, uv, du1, du2).r;
+              for (int i = 0; i < 32; i++) {
+                if (i >= n || camada >= prof) break;
+                uv += dUv;
+                camada += passo;
+                prof = 1.0 - textureGrad(mapaAltura, uv, du1, du2).r;
+              }
+              // refina entre a última camada acima e a primeira abaixo do relevo
+              vec2 ant = uv - dUv;
+              float depois = prof - camada;
+              float antes = (1.0 - textureGrad(mapaAltura, ant, du1, du2).r) - (camada - passo);
+              float w = depois / (depois - antes + 1e-5);
+              uvParallax = mix(uv, ant, clamp(w, 0.0, 1.0));
+            }
+          }`
+        );
+    }
+    s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'cc0-saturacao';
-  return m;
+  m.customProgramCacheKey = () => (pom ? 'cc0-pom' : 'cc0');
 }
 
 // Imagem do usuário (tapete, mapa) por cima da textura procedural: a procedural aparece

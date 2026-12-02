@@ -1,5 +1,43 @@
 # Sala 3D — o que mudou
 
+## Visual — luar, ciano e relevo da pedra
+
+**Feixe de luar**
+- O feixe deixou de ser um prisma luminoso e virou luz de verdade no ar. Para cada ponto da
+  tela, o programa percorre o raio de visão e soma a luz onde o luar alcança. Isso resulta em:
+  - uma réstia suave que começa na janela e vai até onde bate no chão ou na estante;
+  - bordas que se abrem com a distância;
+  - a sombra do caixilho dentro do feixe;
+  - a parte cortada pela boca do nicho, porque a luz passa primeiro pela vidraça e depois pelo nicho.
+- Mais claro olhando contra a luz, com uma variação lenta e discreta na densidade do ar.
+- Calculado em meia resolução (o feixe é muito suave; não se perde nada visível).
+
+**Poeira**
+- Grãos menores e mais espaçados (650, antes 1.000), que só aparecem dentro da luz. Um grão que
+  deriva para fora da réstia apaga, como na luz de verdade. De vez em quando um deles cintila.
+
+**Luz ciano**
+- Os pontinhos de ciano na parede da frente sumiram. Eram a luz de dentro da passagem atravessando
+  a parede por trás e acendendo os relevos da textura. A luz que vem de trás de uma superfície
+  agora não acende mais o relevo dela (vale para todas as luzes).
+- A luz principal foi mais para dentro da passagem: o batente clareia por igual e mais forte.
+  Um segundo ponto, fraco, diante da abertura dá o reflexo suave no chão, na quina da parede e
+  na coluna da estante. Os dois acompanham o raio dos "laços pendentes".
+
+**Relevo da pedra (parallax)**
+- Paredes e chão usam o mapa de altura das texturas (parallax occlusion mapping). Em ângulo
+  rasante, as pedras escondem as juntas e parecem saltar da parede, sem geometria a mais.
+- Profundidade em `CONFIG.materiais` (7 cm na parede, 2 cm no chão). `?parallax=0` desliga,
+  para comparar.
+
+**Desempenho**
+- Feixe e relevo custam juntos cerca de 1,3 ms por quadro em 4K (pixel ratio 2), medidos sem o
+  limite de 60 FPS.
+- Na medição com vsync, a versão anterior também caiu abaixo de 60 FPS na mesma hora (a máquina
+  estava mais ocupada). Comparadas lado a lado, a nova fica 2 a 3 FPS abaixo dela em 4K.
+- Em 1920×1080 com pixel ratio 1, segue em 60.
+- 30 testes (`npm test`), 4 deles do feixe.
+
 ## Fase 4 — materiais
 
 **Texturas de verdade**
