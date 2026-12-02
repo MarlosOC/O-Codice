@@ -75,7 +75,7 @@ export function volumesDaEra(era, { capitulosPorVolume = CAPITULOS_POR_VOLUME, o
         rotuloTema: t.rotulo,
         numero,
         titulo: `${t.rotulo}, volume ${romano(numero)}`,
-        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '' })),
+        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '', apelidos: e.aliases || [] })),
         cheio: capitulos.length >= capitulosPorVolume,
       });
     }
@@ -100,7 +100,8 @@ export function codigoMetade(m) {
 // metades: [{ nivel, lado, x0, x1, yPiso, zFrente }] (de estante.js)
 // Devolve { livros: [{ volume, tema, x, y, z, ... }], avisos: [texto] }.
 export function arrumar(eras, metades, ordem, opcoes = {}) {
-  const { margem = 0.02, folga = 0.003, entreTemas = 0.025, recuo = 0.012, ordemTemas } = opcoes;
+  // ordemTemasPorEra: { [número da era]: [temas] } — arrumação feita à mão (sobrepõe ordemTemas)
+  const { margem = 0.02, folga = 0.003, entreTemas = 0.025, recuo = 0.012, ordemTemas, ordemTemasPorEra = {} } = opcoes;
   const porCodigo = new Map(metades.map((m) => [codigoMetade(m), m]));
   const livros = [];
   const avisos = [];
@@ -115,7 +116,7 @@ export function arrumar(eras, metades, ordem, opcoes = {}) {
     }
     let x = m.x0 + margem;
     let temaAnterior = null;
-    for (const v of volumesDaEra(era, { ordemTemas })) {
+    for (const v of volumesDaEra(era, { ordemTemas: ordemTemasPorEra[era.numero] || ordemTemas })) {
       const t = TEMA[v.tema];
       if (temaAnterior && temaAnterior !== v.tema) x += entreTemas;
       temaAnterior = v.tema;
@@ -135,4 +136,15 @@ export function arrumar(eras, metades, ordem, opcoes = {}) {
     }
   });
   return { livros, avisos };
+}
+
+// Arrumação à mão: depois de arrastar o grupo 	ema e soltá-lo com o centro em xSolto,
+// devolve a nova ordem dos grupos. centros: { tema: x do centro do grupo } (todos os grupos
+// presentes na era). Grupos sem posição conhecida ficam na ordem em que estavam.
+export function reordenarTemas(ordemAtual, centros, tema, xSolto) {
+  const pos = { ...centros, [tema]: xSolto };
+  const presentes = ordemAtual.filter((t) => t in pos);
+  const ausentes = ordemAtual.filter((t) => !(t in pos));
+  const novos = [...presentes].sort((a, b) => pos[a] - pos[b] || presentes.indexOf(a) - presentes.indexOf(b));
+  return [...novos, ...ausentes];
 }

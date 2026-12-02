@@ -36,6 +36,29 @@ export const CONFIG = {
       alcanceMaximo: 3.2, // metros que a câmera pode andar a partir da vista inicial
       recuoFixo: 1.0, // ao afastar, cada clique anda também este trecho (em fração da força)
     },
+    // transição da câmera ao ir até um livro (busca) e ao voltar
+    foco: { duracao: 1.3, distancia: 0.85, desvioX: 0.18 },
+  },
+
+  // ---------------------------------------------------------------- interações
+  interacao: {
+    corBrilho: 0xffc46b, // brilho de destaque (dourado quente)
+    teclaDestacarTodos: ' ', // segurar Espaço destaca todos os pontos interativos
+    teclaLacosPendentes: 'l', // depuração: liga/desliga "há laços pendentes"
+    // livro que sai da estante (busca) e grupo arrastado
+    saidaLivro: 0.13,
+    levantarArrasto: 0.035,
+    limiarArrastoPx: 6,
+    // castiçal: plano diante da estante onde a vela acompanha o mouse
+    vela: {
+      zPlano: -1.95,
+      limitesX: [-1.95, 1.95],
+      limitesY: [0.35, 2.75],
+      seguir: 12, // rapidez com que acompanha o mouse
+      retorno: 0.7, // segundos para voltar ao lugar
+    },
+    // "há laços pendentes": a luz ciano crepita como um raio de tempos em tempos
+    raio: { intervalo: [2.5, 6.5], forca: 9, alcanceExtra: 2.5 },
   },
 
   // ---------------------------------------------------------------- cômodo

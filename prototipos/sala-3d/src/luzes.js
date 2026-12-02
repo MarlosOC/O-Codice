@@ -70,6 +70,29 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
 
   // ---------------------------------------------------------------- animação
   const base = { vela: L.vela.intensidade, ciano: L.ciano.intensidade, brilho: P.intensidadeBrilho };
+
+  // "Há laços pendentes": de tempos em tempos, uma sequência de estalos rápidos (raio).
+  const RAIO = CONFIG.interacao.raio;
+  const raio = { ligado: false, proximo: 0, estalos: [], realce: 0 };
+  // agenda uma sequência de estalos começando em inicio
+  function agendarRaio(inicio) {
+    raio.proximo = inicio;
+    // 2 a 4 estalos em ~0,4 s, o primeiro mais forte
+    const n = 2 + Math.floor(Math.random() * 3);
+    raio.estalos = Array.from({ length: n }, (_, i) => ({
+      t: raio.proximo + i * (0.05 + Math.random() * 0.12),
+      forca: i === 0 ? 1 : 0.35 + Math.random() * 0.6,
+    }));
+  }
+  function intensidadeRaio(t) {
+    let v = 0;
+    for (const c of raio.estalos) {
+      const d = t - c.t;
+      if (d >= 0 && d < 0.5) v = Math.max(v, c.forca * Math.exp(-d * 18) * (0.8 + 0.2 * Math.sin(d * 140)));
+    }
+    return v;
+  }
+
   function atualizar(t) {
     // vela: tremula com rajadas ocasionais
     const rajada = Math.max(0, ruido1(t * 0.35, 5.1) - 0.55) * 1.6;
@@ -80,16 +103,42 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
 
     // ciano: cintilação lenta + faíscas finas
     const fCiano = 1 + L.ciano.cintilacao * (ruido1(t * 1.3, 9.2) * 0.7 + ruido1(t * 9.0, 4.4) * 0.3);
-    ciano.intensity = base.ciano * fCiano;
+    let clarao = 0;
+    if (raio.ligado) {
+      if (t > raio.proximo + 0.6) agendarRaio(t + RAIO.intervalo[0] + Math.random() * (RAIO.intervalo[1] - RAIO.intervalo[0]));
+      clarao = intensidadeRaio(t);
+    }
+    // realce: quando a passagem é destacada (mouse por cima ou Espaço)
+    const fDestaque = 1 + raio.realce * 0.6;
+    ciano.intensity = base.ciano * fCiano * fDestaque * (1 + RAIO.forca * clarao);
+    ciano.color.copy(corCiano).lerp(branco, clarao * 0.5);
+    ciano.distance = L.ciano.alcance * (1 + RAIO.alcanceExtra * clarao); // o clarão chega mais longe
     brilhoPassagem.uniforms.tempo.value = t;
-    brilhoPassagem.uniforms.intensidade.value = base.brilho * (0.85 + 0.15 * fCiano);
+    brilhoPassagem.uniforms.intensidade.value = base.brilho * (0.85 + 0.15 * fCiano) * fDestaque;
+    brilhoPassagem.uniforms.raio.value = clarao;
     neblinaCiano.material.uniforms.tempo.value = t;
-    neblinaCiano.material.uniforms.forca.value = fCiano;
+    neblinaCiano.material.uniforms.forca.value = fCiano * fDestaque * (1 + 3 * clarao);
 
     feixe.material.uniforms.tempo.value = t;
   }
 
-  return { luar, vela, ciano, ambiente, feixe, chama, atualizar, dirFeixe: dirLuz.clone().negate() };
+  const branco = new THREE.Color(0xd8fbff);
+  return {
+    luar, vela, ciano, ambiente, feixe, chama, atualizar,
+    dirFeixe: dirLuz.clone().negate(),
+    get lacosPendentes() {
+      return raio.ligado;
+    },
+    definirLacosPendentes(v, t = 0) {
+      raio.ligado = v;
+      raio.estalos = [];
+      if (v) agendarRaio(t + 0.4); // o primeiro raio vem logo, para o efeito ser visto
+    },
+    // 0..1: realce da passagem quando destacada
+    realcarPassagem(v) {
+      raio.realce = v;
+    },
+  };
 }
 
 // Volume do feixe de luar: prisma extrudado a partir do contorno da janela na direção

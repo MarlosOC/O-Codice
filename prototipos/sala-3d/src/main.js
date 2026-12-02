@@ -12,6 +12,7 @@ import { criarDepuracao } from './depuracao.js';
 import { arrumar, ORDENS_ERAS, ORDENS_TEMAS } from './acervo.js';
 import { criarLivros } from './livros.js';
 import { carregarFonte } from './lombadas.js';
+import { criarInteracoes } from './interacoes.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -74,6 +75,12 @@ cam.ligarZoom(renderer.domElement, [sala.grupo, estante.grupo, mesa.grupo, livro
 const pos = criarPos(renderer, cena, cam.camera);
 const depuracao = criarDepuracao(renderer);
 
+// ---------------------------------------------------------------- interações (Fase 3)
+const interacoes = criarInteracoes({
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, eras, ordemEras, ordemTemas,
+  tempo: () => tempo,
+});
+
 // ---------------------------------------------------------------- tamanho
 function redimensionar() {
   const l = window.innerWidth, a = window.innerHeight;
@@ -100,6 +107,7 @@ function quadro(agora) {
   tempo = tempoFixo ?? tempo + dt;
   renderer.info.reset();
   cam.atualizar(tempoFixo !== null ? 1 : dt);
+  interacoes.atualizar(dt, tempo);
   luzes.atualizar(tempo);
   poeira.atualizar(tempo);
   pos.renderizar(tempo);
@@ -140,5 +148,25 @@ window.__sala = {
   camera: cam.camera,
   luzes,
   livros,
-  arrumacao,
+  interacoes,
+  // posição na tela (px) de um ponto do mundo, ou de um objeto pelo nome
+  naTela(p) {
+    const v = new THREE.Vector3(...p).project(cam.camera);
+    return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight];
+  },
+  pontoDe(nome) {
+    const objs = {
+      mapa: mesa.mapa,
+      castical: mesa.pontoChama,
+      acervo: mesa.livro,
+      bau: mesa.bau,
+      passagem: cena.getObjectByName('vao-passagem'),
+    };
+    if (objs[nome]) return objs[nome].getWorldPosition(new THREE.Vector3()).toArray();
+    const c = livros.centroDe(nome); // id de volume: ponto na lombada
+    return c ? c.add(new THREE.Vector3(0, 0, 0.1)).toArray() : null;
+  },
+  get arrumacao() {
+    return interacoes.arrumacao;
+  },
 };

@@ -44,6 +44,7 @@ export function criarCamera(aspecto) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   let alvosZoom = []; // objetos onde o raio do cursor pode bater
+  let aoSairDoFoco = null;
 
   // Um passo de zoom: delta > 0 afasta, < 0 aproxima (como deltaY da roda).
   function zoom(delta, xTela, yTela) {
@@ -77,6 +78,11 @@ export function criarCamera(aspecto) {
 
   function aoRolar(e) {
     e.preventDefault();
+    if (foco.alvoMistura > 0) {
+      // em foco (busca): rolar para trás volta à vista inicial; para frente, nada
+      if (e.deltaY > 0) aoSairDoFoco?.();
+      return;
+    }
     const escala = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
     zoom(e.deltaY * escala, e.clientX, e.clientY);
   }
@@ -84,6 +90,18 @@ export function criarCamera(aspecto) {
   const esf = new THREE.Spherical();
   const off = new THREE.Vector3();
   const alvoAtual = new THREE.Vector3();
+  const posLivre = new THREE.Vector3();
+  const posFinal = new THREE.Vector3();
+  const alvoAtualFinal = alvoBase.clone();
+  const foco = {
+    pos: new THREE.Vector3(),
+    alvo: new THREE.Vector3(),
+    deMisturaPos: new THREE.Vector3(),
+    deMisturaAlvo: new THREE.Vector3(),
+    mistura: 0,
+    alvoMistura: 0,
+    trocando: false,
+  };
   return {
     camera,
     alvo: alvoBase,
@@ -91,13 +109,33 @@ export function criarCamera(aspecto) {
       alvosZoom = objetos;
       elemento.addEventListener('wheel', aoRolar, { passive: false });
     },
+    // quem cuida das interações avisa o que fazer ao sair do foco pela roda
+    aoSairDoFoco(fn) {
+      aoSairDoFoco = fn;
+    },
     zoom,
     // fração de zoom (0 = vista inicial), para quem quiser saber
     get nivelZoom() {
       return deslocAtual.length() / Z.alcanceMaximo;
     },
+    // volta à vista inicial (desfaz zoom e foco)
     voltarAoInicio() {
       deslocDesejado.set(0, 0, 0);
+      foco.alvoMistura = 0;
+    },
+    // Foco: leva a câmera até `pos`, olhando para `alvo`, com transição suave.
+    irPara(pos, alvo) {
+      // começa do ponto onde a câmera está agora (mesmo no meio de outra transição)
+      foco.deMisturaPos.copy(camera.position);
+      foco.deMisturaAlvo.copy(alvoAtualFinal);
+      foco.pos.copy(pos);
+      foco.alvo.copy(alvo);
+      foco.mistura = 0;
+      foco.alvoMistura = 1;
+      foco.trocando = true;
+    },
+    get emFoco() {
+      return foco.alvoMistura > 0;
     },
     // fixa a paralaxe (capturas)
     definirMouse(x, y) {
@@ -111,15 +149,35 @@ export function criarCamera(aspecto) {
       deslocAtual.lerp(deslocDesejado, 1 - Math.exp(-Z.suavidade * dt));
       const P = C.paralaxe;
       atual.lerp(mouse, 1 - Math.exp(-P.suavidade * dt));
-      // a paralaxe diminui conforme a câmera se aproxima (de perto, giros pequenos já pesam)
-      const fPar = 1 - 0.7 * Math.min(1, this.nivelZoom);
-      esf.setFromVector3(offsetBase);
+
+      // pose "livre": vista inicial + zoom
+      alvoAtual.copy(alvoBase).add(deslocAtual);
+      posLivre.copy(alvoAtual).add(offsetBase);
+
+      // mistura com o foco (smoothstep no tempo)
+      const passo = dt / C.foco.duracao;
+      foco.mistura = foco.alvoMistura > foco.mistura ? Math.min(foco.alvoMistura, foco.mistura + passo) : Math.max(foco.alvoMistura, foco.mistura - passo);
+      const e = foco.mistura * foco.mistura * (3 - 2 * foco.mistura);
+      if (foco.trocando && foco.mistura >= 1) foco.trocando = false;
+      // indo para um foco a partir de outro: parte da pose onde estava
+      const origemPos = foco.trocando ? foco.deMisturaPos : posLivre;
+      const origemAlvo = foco.trocando ? foco.deMisturaAlvo : alvoAtual;
+      alvoAtualFinal.lerpVectors(origemAlvo, foco.alvo, e);
+      posFinal.lerpVectors(origemPos, foco.pos, e);
+      if (e === 0) {
+        alvoAtualFinal.copy(alvoAtual);
+        posFinal.copy(posLivre);
+      }
+
+      // paralaxe: giro de poucos graus em torno do alvo; menor de perto
+      const fPar = (1 - 0.7 * Math.min(1, this.nivelZoom)) * (1 - 0.75 * e);
+      off.subVectors(posFinal, alvoAtualFinal);
+      esf.setFromVector3(off);
       esf.theta += THREE.MathUtils.degToRad(P.guinadaGraus) * atual.x * fPar;
       esf.phi += THREE.MathUtils.degToRad(P.arfagemGraus) * atual.y * fPar;
       off.setFromSpherical(esf);
-      alvoAtual.copy(alvoBase).add(deslocAtual);
-      camera.position.copy(alvoAtual).add(off);
-      camera.lookAt(alvoAtual);
+      camera.position.copy(alvoAtualFinal).add(off);
+      camera.lookAt(alvoAtualFinal);
     },
   };
 }

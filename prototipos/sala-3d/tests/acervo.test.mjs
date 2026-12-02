@@ -1,7 +1,7 @@
 // Testes da lógica do acervo: node --test (ou npm test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { volumesDaEra, arrumar, romano, ORDENS_ERAS, ORDENS_TEMAS, TEMAS, CAPITULOS_POR_VOLUME } from '../src/acervo.js';
+import { volumesDaEra, arrumar, romano, ORDENS_ERAS, ORDENS_TEMAS, TEMAS, CAPITULOS_POR_VOLUME, reordenarTemas } from '../src/acervo.js';
 
 const entrada = (category, n, dia = n) => ({
   id: `${category}-${n}`,
@@ -61,6 +61,24 @@ test('a ordem dos temas é configurável e mantém o agrupamento', () => {
   for (const [nome, ordem] of Object.entries(ORDENS_TEMAS)) {
     assert.deepEqual([...ordem].sort(), TEMAS.map((t) => t.chave).sort(), nome);
   }
+});
+
+test('arrumação à mão: reordena grupos pela posição de soltura', () => {
+  const ordem = ['lore', 'personagem', 'local', 'evento'];
+  const centros = { lore: 0.1, personagem: 0.3, local: 0.5, evento: 0.7 };
+  assert.deepEqual(reordenarTemas(ordem, centros, 'evento', 0.0), ['evento', 'lore', 'personagem', 'local']);
+  assert.deepEqual(reordenarTemas(ordem, centros, 'lore', 0.55), ['personagem', 'local', 'lore', 'evento']);
+  assert.deepEqual(reordenarTemas(ordem, centros, 'local', 0.5), ordem); // soltou no lugar
+  // temas sem grupo nesta era continuam na lista, no fim
+  assert.deepEqual(reordenarTemas([...ordem, 'item'], centros, 'lore', 0.9), ['personagem', 'local', 'evento', 'lore', 'item']);
+});
+
+test('arrumação à mão vale só para a sua era', () => {
+  const metades = ['esquerda', 'direita'].map((lado, i) => ({ nivel: 0, lado, x0: i, x1: i + 0.9, yPiso: 0, zFrente: 0 }));
+  const eras = [1, 2].map((numero) => ({ numero, nome: String(numero), entradas: [entrada('lore', 1), entrada('item', 2)] }));
+  const { livros } = arrumar(eras, metades, ['1E', '1D'], { ordemTemas: ['lore', 'item'], ordemTemasPorEra: { 2: ['item', 'lore'] } });
+  assert.deepEqual(livros.filter((l) => l.volume.era === 1).map((l) => l.volume.tema), ['lore', 'item']);
+  assert.deepEqual(livros.filter((l) => l.volume.era === 2).map((l) => l.volume.tema), ['item', 'lore']);
 });
 
 test('tamanho fixo por tema, com as relações pedidas', () => {

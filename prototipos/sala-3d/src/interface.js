@@ -1,0 +1,230 @@
+// Interface em DOM por cima da cena: rótulos dos objetos, painéis provisórios, busca
+// (Ctrl+K) e uma dica discreta das teclas. Textos sempre por textContent (os nomes vêm
+// dos dados do usuário).
+import { criarIndice, buscar } from './busca.js';
+
+function el(tag, classe, texto) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+// ---------------------------------------------------------------- rótulos
+export function criarRotulos() {
+  const camada = el('div', 'camada-rotulos');
+  document.body.appendChild(camada);
+  const pool = [];
+  let usados = 0;
+  return {
+    // chame começar(), depois mostrar() para cada rótulo do quadro, depois terminar()
+    comecar() {
+      usados = 0;
+    },
+    mostrar(texto, x, y, { principal = false, sub = '' } = {}) {
+      let r = pool[usados];
+      if (!r) {
+        r = el('div', 'rotulo');
+        r.append(el('span', 'rotulo-titulo'), el('span', 'rotulo-sub'));
+        camada.appendChild(r);
+        pool.push(r);
+      }
+      usados++;
+      if (r.children[0].textContent !== texto) r.children[0].textContent = texto;
+      if (r.children[1].textContent !== sub) r.children[1].textContent = sub;
+      r.classList.toggle('principal', principal);
+      // não deixa o rótulo sair da tela
+      const meia = (r.offsetWidth || 120) / 2 + 8;
+      const xx = Math.min(Math.max(x, meia), window.innerWidth - meia);
+      const yy = Math.max(y, (r.offsetHeight || 30) + 14);
+      r.style.transform = `translate(${Math.round(xx)}px, ${Math.round(yy)}px) translate(-50%, -100%)`;
+      r.classList.add('visivel');
+    },
+    terminar() {
+      for (let i = usados; i < pool.length; i++) pool[i].classList.remove('visivel');
+    },
+  };
+}
+
+// ---------------------------------------------------------------- painel provisório
+export function criarPainel() {
+  const painel = el('aside', 'painel');
+  const cab = el('header', 'painel-cab');
+  const titulo = el('h2', 'painel-titulo');
+  const fechar = el('button', 'painel-fechar', '×');
+  fechar.title = 'Fechar (Esc)';
+  cab.append(titulo, fechar);
+  const sub = el('div', 'painel-sub');
+  const corpo = el('div', 'painel-corpo');
+  const aviso = el('div', 'painel-aviso', 'Painel provisório — o visual definitivo vem depois.');
+  painel.append(cab, sub, corpo, aviso);
+  document.body.appendChild(painel);
+  let aoFechar = null;
+  const api = {
+    get aberto() {
+      return painel.classList.contains('aberto');
+    },
+    abrir({ titulo: t, subtitulo = '', paragrafos = [], lista = null, rotuloLista = '' }, fn = null) {
+      titulo.textContent = t;
+      sub.textContent = subtitulo;
+      corpo.replaceChildren();
+      for (const p of paragrafos) corpo.appendChild(el('p', '', p));
+      if (lista) {
+        if (rotuloLista) corpo.appendChild(el('h3', 'painel-rotulo-lista', rotuloLista));
+        const ol = el('ol', 'painel-lista');
+        for (const item of lista) {
+          const li = el('li');
+          li.append(el('span', 'num', `${item.numero}.`), el('span', 'nome', item.nome));
+          if (item.resumo) li.title = item.resumo;
+          ol.appendChild(li);
+        }
+        corpo.appendChild(ol);
+      }
+      aoFechar = fn;
+      painel.classList.add('aberto');
+    },
+    fechar() {
+      if (!api.aberto) return;
+      painel.classList.remove('aberto');
+      const fn = aoFechar;
+      aoFechar = null;
+      fn?.();
+    },
+  };
+  fechar.addEventListener('click', () => api.fechar());
+  painel.addEventListener('pointerdown', (e) => e.stopPropagation());
+  painel.addEventListener('wheel', (e) => e.stopPropagation());
+  return api;
+}
+
+// ---------------------------------------------------------------- busca (Ctrl+K)
+// itens: [{ textos: [nome, apelidos...], titulo, detalhe, ... }]
+export function criarBusca(itens, aoEscolher) {
+  const indice = criarIndice(itens);
+  const fundo = el('div', 'busca-fundo');
+  const caixa = el('div', 'busca');
+  const topo = el('div', 'busca-topo');
+  topo.append(el('span', 'busca-orn', '❦'));
+  const campo = el('input', 'busca-campo');
+  campo.type = 'text';
+  campo.placeholder = 'Buscar no Códice…';
+  campo.spellcheck = false;
+  campo.autocomplete = 'off';
+  topo.appendChild(campo);
+  topo.append(el('span', 'busca-tecla', 'Esc'));
+  const lista = el('ul', 'busca-lista');
+  const vazio = el('div', 'busca-vazio', '');
+  caixa.append(topo, lista, vazio);
+  fundo.appendChild(caixa);
+  document.body.appendChild(fundo);
+
+  let resultados = [];
+  let sel = 0;
+
+  function desenhar() {
+    lista.replaceChildren();
+    resultados.forEach((r, i) => {
+      const li = el('li', i === sel ? 'sel' : '');
+      li.append(el('span', 'busca-nome', r.item.titulo), el('span', 'busca-detalhe', r.item.detalhe));
+      li.addEventListener('pointerenter', () => {
+        sel = i;
+        marcar();
+      });
+      li.addEventListener('click', () => escolher(i));
+      lista.appendChild(li);
+    });
+    vazio.textContent = campo.value.trim() && !resultados.length ? 'Nenhuma inscrição encontrada.' : '';
+  }
+  function marcar() {
+    [...lista.children].forEach((li, i) => li.classList.toggle('sel', i === sel));
+    lista.children[sel]?.scrollIntoView({ block: 'nearest' });
+  }
+  function escolher(i) {
+    const r = resultados[i];
+    if (!r) return;
+    api.fechar();
+    aoEscolher(r.item);
+  }
+
+  campo.addEventListener('input', () => {
+    resultados = buscar(indice, campo.value, 8);
+    sel = 0;
+    desenhar();
+  });
+  campo.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      sel = Math.min(resultados.length - 1, sel + 1);
+      marcar();
+      e.preventDefault();
+    } else if (e.key === 'ArrowUp') {
+      sel = Math.max(0, sel - 1);
+      marcar();
+      e.preventDefault();
+    } else if (e.key === 'Enter') {
+      escolher(sel);
+      e.preventDefault();
+    } else if (e.key === 'Escape') {
+      api.fechar();
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+  fundo.addEventListener('pointerdown', (e) => {
+    if (e.target === fundo) api.fechar();
+    e.stopPropagation();
+  });
+  fundo.addEventListener('wheel', (e) => e.stopPropagation());
+
+  const api = {
+    get aberta() {
+      return fundo.classList.contains('aberta');
+    },
+    abrir() {
+      fundo.classList.add('aberta');
+      campo.value = '';
+      resultados = [];
+      desenhar();
+      campo.focus();
+    },
+    fechar() {
+      fundo.classList.remove('aberta');
+      campo.blur();
+    },
+    // para testes/capturas
+    digitar(texto) {
+      campo.value = texto;
+      campo.dispatchEvent(new Event('input'));
+    },
+  };
+  return api;
+}
+
+// ---------------------------------------------------------------- dica de teclas
+export function criarDica() {
+  const d = el('div', 'dica');
+  const itens = [
+    ['Ctrl+K', 'buscar'],
+    ['Espaço', 'destacar'],
+    ['Roda', 'aproximar'],
+    ['Esc', 'voltar'],
+  ];
+  itens.forEach(([k, t], i) => {
+    if (i) d.append(el('span', 'dica-sep', '·'));
+    d.append(el('kbd', '', k), el('span', '', ` ${t}`));
+  });
+  document.body.appendChild(d);
+  return d;
+}
+
+// aviso curto no rodapé (ex.: estado de depuração)
+export function criarAviso() {
+  const a = el('div', 'aviso');
+  document.body.appendChild(a);
+  let t = null;
+  return (texto) => {
+    a.textContent = texto;
+    a.classList.add('visivel');
+    clearTimeout(t);
+    t = setTimeout(() => a.classList.remove('visivel'), 2200);
+  };
+}

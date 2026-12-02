@@ -117,6 +117,113 @@ const cenas = {
       await pagina.screenshot({ path: join(saida, `${prefixo}-estante-${nome}.png`) });
     }
   },
+  // ---------------------------------------------------------------- Fase 3: interações
+  async interacoes() {
+    const tela = (nome, dy = 0) =>
+      pagina.evaluate(([n, d]) => {
+        const p = window.__sala.pontoDe(n);
+        p[1] += d;
+        return window.__sala.naTela(p);
+      }, [nome, dy]);
+    const foto = (nome) => pagina.screenshot({ path: join(saida, `${prefixo}-${nome}.png`) });
+    const quadros = (n = 20) => pagina.waitForTimeout(n * 17);
+
+    await abrir('arrumacao=padrao');
+    // passar o mouse: livro, mesa, passagem
+    for (const [nome, alvo, dy] of [['hover-livro', '1-personagem-1', 0], ['hover-mesa', 'mapa', 0], ['hover-teia', 'passagem', 0], ['hover-bau', 'bau', 0.3]]) {
+      const [x, y] = await tela(alvo, dy);
+      await pagina.mouse.move(x, y);
+      await quadros(30);
+      await foto(nome);
+    }
+    // Espaço: destaca todos
+    await pagina.mouse.move(5, 5);
+    await pagina.keyboard.down(' ');
+    await quadros(30);
+    await foto('destacar-todos');
+    await pagina.keyboard.up(' ');
+    // clique num livro: painel com título, volume e capítulos
+    {
+      const [x, y] = await tela('3-personagem-1');
+      await pagina.mouse.click(x, y);
+      await quadros(25);
+      await foto('painel-livro');
+      await pagina.keyboard.press('Escape');
+    }
+    // clique na passagem: painel da Teia
+    {
+      const [x, y] = await tela('passagem');
+      await pagina.mouse.click(x, y);
+      await quadros(25);
+      await foto('painel-teia');
+      await pagina.keyboard.press('Escape');
+    }
+    // castiçal: segurar e levar diante da estante
+    {
+      const [x, y] = await tela('castical', -0.06);
+      await pagina.mouse.move(x, y);
+      await pagina.mouse.down();
+      const [ex, ey] = await tela('2-personagem-1');
+      for (let i = 1; i <= 20; i++) {
+        await pagina.mouse.move(x + ((ex - x) * i) / 20, y + ((ey - y) * i) / 20);
+        await pagina.waitForTimeout(25);
+      }
+      await quadros(40);
+      await foto('vela-na-mao');
+      await pagina.mouse.up();
+      await pagina.waitForTimeout(1200);
+      await foto('vela-de-volta');
+    }
+    // laços pendentes: o ciano crepita (o primeiro raio vem ~0,4 s depois de ligar)
+    {
+      await pagina.mouse.move(5, 5);
+      await pagina.keyboard.press('l');
+      let melhor = -1;
+      for (let i = 0; i < 12; i++) {
+        await pagina.waitForTimeout(40);
+        const v = await pagina.evaluate(() => window.__sala.luzes.ciano.intensity);
+        if (v > melhor) {
+          melhor = v;
+          await foto('lacos-pendentes');
+        }
+      }
+      console.log(`laços pendentes: intensidade ciano no clarão = ${melhor.toFixed(1)} (normal ≈ ${(2.6).toFixed(1)})`);
+      await pagina.keyboard.press('l');
+    }
+    // busca com erro de digitação, escolha, foco no livro e volta com Esc
+    {
+      await pagina.keyboard.press('Control+k');
+      await quadros(10);
+      await pagina.keyboard.type('pahndalim', { delay: 40 });
+      await quadros(10);
+      await foto('busca');
+      await pagina.keyboard.press('Enter');
+      await pagina.waitForTimeout(2000);
+      await foto('busca-foco');
+      await pagina.keyboard.press('Escape');
+      await pagina.waitForTimeout(2000);
+      await foto('busca-volta');
+    }
+    // arrastar o grupo de Eventos da era 3 para o começo da prateleira
+    {
+      const [x, y] = await tela('3-evento-1');
+      const [lx] = await tela('3-lore-1');
+      await pagina.mouse.move(x, y);
+      await pagina.mouse.down();
+      for (let i = 1; i <= 15; i++) {
+        await pagina.mouse.move(x + ((lx - 40 - x) * i) / 15, y);
+        await pagina.waitForTimeout(25);
+      }
+      await quadros(20);
+      await foto('arrastar');
+      await pagina.mouse.up();
+      await quadros(50);
+      const ordem = await pagina.evaluate(() => window.__sala.arrumacao.livros.filter((l) => l.volume.era === 3).map((l) => l.volume.tema));
+      console.log('era 3 depois de arrastar Eventos:', [...new Set(ordem)].join(', '));
+      await foto('arrastado');
+    }
+    await abrir('arrumacao=padrao'); // não deixa a arrumação de teste salva
+  },
   async comparacao() {
     // lado a lado: arte oficial | protótipo
     const ref = readFileSync(join(raiz, 'referencias', 'sala-v1.1.jpg')).toString('base64');

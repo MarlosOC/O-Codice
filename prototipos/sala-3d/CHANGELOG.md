@@ -1,5 +1,37 @@
 # Sala 3D — o que mudou
 
+## Fase 3 — interações
+
+**Pontos interativos**
+- Passar o mouse sobre um livro, a mesa com o mapa, o livro do Acervo, o castiçal, a passagem
+  ou o baú acende um brilho suave e mostra o nome do objeto. Segurar **Espaço** destaca todos
+  de uma vez (com os nomes dos objetos; os livros ganham um brilho leve).
+- Clicar abre um painel provisório: no livro, o título, a era, quantos capítulos tem e a lista
+  deles; na mesa, "Mapa da campanha"; no livro fechado, "Acervo"; na passagem, "Teia do
+  Destino"; no baú, "Backup e histórico". Esc fecha. O visual definitivo vem depois.
+- Tecla de depuração **L**: liga o estado "há laços pendentes" — de tempos em tempos a luz
+  ciano crepita como um raio (dois a quatro estalos rápidos que clareiam a sala).
+
+**Castiçal**
+- Clicar e segurar pega a vela: ela acompanha o mouse diante da estante, iluminando os livros,
+  e inclina um pouco com o movimento. Ao soltar, volta ao lugar num arco curto.
+
+**Busca (Ctrl+K)**
+- Um menu de couro e dourado no alto da tela. Tolera acentos, maiúsculas e pequenos erros
+  ("pahndalim" acha Phandalin) e mostra as entradas mais próximas enquanto se digita; também
+  acha pelos apelidos. Setas escolhem, Enter confirma.
+- Ao escolher, a câmera se aproxima da estante, o volume certo desliza para fora com um brilho
+  dourado e o nome da entrada aparece sobre ele. Esc (ou rolar para trás) volta à vista inicial.
+
+**Arrumação à mão (decidido na Fase 2)**
+- Arrastar um livro move o grupo inteiro do tema dentro da sua era; ao soltar, os grupos se
+  reorganizam com uma transição. Fica salvo no navegador (`?arrumacao=padrao` desfaz).
+
+**Técnico**
+- Lógica da busca em `src/busca.js` e da reordenação em `src/acervo.js`, com testes (23 no
+  total, `npm test`). O destaque dos livros é por instância (continua uma malha só por atlas).
+- 60 FPS mantidos em 1920×1080 com pixel ratio 2, inclusive com a estante cheia.
+
 ## Fase 2 — a estante gerada por dados
 
 **Antes da fase (ajustes pedidos)**

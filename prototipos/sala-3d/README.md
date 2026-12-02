@@ -21,13 +21,30 @@ npm run dev          # abre em http://localhost:5173
 | `?ordem=coluna-esquerda-primeiro` | outra ordem das eras nas prateleiras (também `de-baixo-para-cima`) |
 | `?estresse` | as 12 eras cheias (252 volumes), para medir desempenho |
 
-Roda do mouse: zoom suave na direção do cursor; afastando, volta à vista inicial.
+| `?arrumacao=padrao` | apaga a arrumação feita à mão (grupos de tema arrastados) |
+
+## Controles
+| ação | efeito |
+|---|---|
+| passar o mouse | brilho suave e nome do objeto |
+| **Espaço** (segurado) | destaca todos os pontos interativos |
+| clicar num livro | painel provisório com título, volume e capítulos |
+| clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
+| clicar e segurar o castiçal | leva a vela diante da estante; ao soltar, ela volta |
+| arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
+| **Ctrl+K** | busca (tolera acentos e pequenos erros); Enter leva até o livro |
+| **Esc** | fecha o painel / volta à vista inicial |
+| roda do mouse | zoom suave na direção do cursor; afastando, volta à vista inicial |
+| **L** (depuração) | liga/desliga "há laços pendentes" (o ciano crepita como um raio) |
+| **F2** (depuração) | contador de FPS |
 
 ## Dados e testes
 - `data/exemplo.json`: eras com entradas no formato do app. A era 1 tem as entradas reais
   (copiadas uma vez); as outras são fictícias. Refazer: `node ferramentas/gerar-exemplo.mjs`.
 - `src/acervo.js`: regras da estante (capítulo = entrada, volume por tema, até 200 capítulos,
-  tamanhos por tema, ordem dos temas e das eras), sem three.js. Testes: `npm test`.
+  tamanhos por tema, ordem dos temas e das eras, reordenação à mão), sem three.js.
+- `src/busca.js`: busca tolerante (acentos, maiúsculas, letras trocadas/faltando), sem DOM.
+- Testes das duas: `npm test`.
 
 ## Capturas
 ```
