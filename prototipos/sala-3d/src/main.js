@@ -9,7 +9,7 @@ import { criarPoeira } from './particulas.js';
 import { criarCamera } from './camera.js';
 import { criarPos } from './pos.js';
 import { criarDepuracao } from './depuracao.js';
-import { arrumar, ORDENS_ERAS } from './acervo.js';
+import { arrumar, ORDENS_ERAS, ORDENS_TEMAS } from './acervo.js';
 import { criarLivros } from './livros.js';
 import { carregarFonte } from './lombadas.js';
 import dados from '../data/exemplo.json';
@@ -52,7 +52,9 @@ const eras = params.has('estresse')
       ),
     }))
   : dados.eras;
-const arrumacao = arrumar(eras, estante.metades, ordemEras);
+// ?temas=alternado (ou vale, arco, tamanho) troca a ordem dos grupos de tema
+const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
+const arrumacao = arrumar(eras, estante.metades, ordemEras, { ordemTemas });
 for (const a of arrumacao.avisos) console.warn(a);
 const livros = criarLivros(arrumacao, renderer);
 cena.add(livros.grupo);

@@ -1,7 +1,7 @@
 // Testes da lógica do acervo: node --test (ou npm test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { volumesDaEra, arrumar, romano, ORDENS_ERAS, TEMAS, CAPITULOS_POR_VOLUME } from '../src/acervo.js';
+import { volumesDaEra, arrumar, romano, ORDENS_ERAS, ORDENS_TEMAS, TEMAS, CAPITULOS_POR_VOLUME } from '../src/acervo.js';
 
 const entrada = (category, n, dia = n) => ({
   id: `${category}-${n}`,
@@ -47,6 +47,20 @@ test('volumes agrupados por tema, na ordem de TEMAS (por tamanho)', () => {
   const temas = volumesDaEra({ numero: 1, nome: 'I', entradas }).map((v) => v.tema);
   assert.deepEqual(temas, ['lore', 'local', 'personagem', 'item']);
   assert.deepEqual(TEMAS.map((t) => t.chave), ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item']);
+});
+
+test('a ordem dos temas é configurável e mantém o agrupamento', () => {
+  const entradas = [entrada('item', 1), entrada('lore', 2), entrada('personagem', 3), entrada('lore', 4), entrada('local', 5), entrada('evento', 6)];
+  const era = { numero: 1, nome: 'I', entradas };
+  const temas = (ordem) => volumesDaEra(era, { ordemTemas: ORDENS_TEMAS[ordem] }).map((v) => v.tema);
+  assert.deepEqual(temas('alternado'), ['lore', 'personagem', 'local', 'evento', 'item']);
+  assert.deepEqual(temas('vale'), ['lore', 'personagem', 'evento', 'item', 'local']);
+  // tema que falte na lista vai para o fim, sem sumir
+  const v = volumesDaEra(era, { ordemTemas: ['item', 'lore'] }).map((x) => x.tema);
+  assert.deepEqual(v, ['item', 'lore', 'local', 'personagem', 'evento']);
+  for (const [nome, ordem] of Object.entries(ORDENS_TEMAS)) {
+    assert.deepEqual([...ordem].sort(), TEMAS.map((t) => t.chave).sort(), nome);
+  }
 });
 
 test('tamanho fixo por tema, com as relações pedidas', () => {

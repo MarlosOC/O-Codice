@@ -5,13 +5,13 @@
 // - cada entrada é um capítulo; cada tema (categoria) de cada era tem seus volumes;
 // - um volume comporta até CAPITULOS_POR_VOLUME capítulos; a entrada seguinte abre o
 //   próximo volume do mesmo tema (em ordem de criação);
-// - dentro de cada era, os volumes ficam agrupados por tema, na ordem de TEMAS;
+// - dentro de cada era, os volumes ficam agrupados por tema, numa ordem configurável;
 // - o tamanho do volume é fixo por tema (não engrossa com os capítulos).
 
 export const CAPITULOS_POR_VOLUME = 200;
 
-// Ordem = da esquerda para a direita na prateleira (escolhida pelo usuário: por tamanho,
-// do maior para o menor). Medidas em metros: altura, espessura (lombada), profundidade.
+// Tabela dos temas, do maior para o menor. Medidas em metros: altura, espessura (lombada),
+// profundidade. A ordem na prateleira é outra coisa: ver ORDENS_TEMAS.
 // Cores do couro: as cores "tinta" das categorias do app (codice/modelo.py), escurecidas e
 // dessaturadas para parecerem couro envelhecido.
 export const TEMAS = [
@@ -26,6 +26,19 @@ export const TEMAS = [
 export const TEMA = Object.fromEntries(TEMAS.map((t) => [t.chave, t]));
 const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no app)
 
+// Ordens dos grupos de tema dentro de cada era (da esquerda para a direita). Como o tamanho
+// é fixo por tema, a ordem define o perfil da fileira de livros.
+export const ORDENS_TEMAS = {
+  // do maior para o menor: os degraus descem sempre para o mesmo lado ("escada")
+  tamanho: ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item'],
+  // alturas alternadas: zigue-zague irregular, como numa estante de verdade
+  alternado: ['lore', 'personagem', 'local', 'evento', 'faccao', 'jogador', 'item'],
+  // altos nas pontas, baixos no meio, como livros entre dois tomos grandes
+  vale: ['lore', 'faccao', 'personagem', 'evento', 'item', 'jogador', 'local'],
+  // baixos nas pontas, altos no meio
+  arco: ['evento', 'personagem', 'local', 'lore', 'faccao', 'jogador', 'item'],
+};
+
 export function romano(n) {
   const tabela = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
     [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
@@ -39,14 +52,16 @@ function quando(e) {
 }
 
 // Volumes de uma era, na ordem da prateleira (tema a tema, volume a volume).
-export function volumesDaEra(era, capitulosPorVolume = CAPITULOS_POR_VOLUME) {
+export function volumesDaEra(era, { capitulosPorVolume = CAPITULOS_POR_VOLUME, ordemTemas = ORDENS_TEMAS.tamanho } = {}) {
   const porTema = new Map(TEMAS.map((t) => [t.chave, []]));
   for (const e of era.entradas || []) {
     const chave = TEMA[e.category] ? e.category : TEMA_PADRAO;
     porTema.get(chave).push(e);
   }
   const volumes = [];
-  for (const t of TEMAS) {
+  // temas fora da lista de ordem (se houver) vão para o fim, na ordem da tabela
+  const ordem = [...ordemTemas, ...TEMAS.map((t) => t.chave).filter((k) => !ordemTemas.includes(k))];
+  for (const t of ordem.map((k) => TEMA[k]).filter(Boolean)) {
     // ordem de criação; o índice original desempata (sort é estável)
     const entradas = porTema.get(t.chave).slice().sort((a, b) => (quando(a) < quando(b) ? -1 : quando(a) > quando(b) ? 1 : 0));
     for (let i = 0; i < entradas.length; i += capitulosPorVolume) {
@@ -85,7 +100,7 @@ export function codigoMetade(m) {
 // metades: [{ nivel, lado, x0, x1, yPiso, zFrente }] (de estante.js)
 // Devolve { livros: [{ volume, tema, x, y, z, ... }], avisos: [texto] }.
 export function arrumar(eras, metades, ordem, opcoes = {}) {
-  const { margem = 0.02, folga = 0.003, entreTemas = 0.025, recuo = 0.012 } = opcoes;
+  const { margem = 0.02, folga = 0.003, entreTemas = 0.025, recuo = 0.012, ordemTemas } = opcoes;
   const porCodigo = new Map(metades.map((m) => [codigoMetade(m), m]));
   const livros = [];
   const avisos = [];
@@ -100,7 +115,7 @@ export function arrumar(eras, metades, ordem, opcoes = {}) {
     }
     let x = m.x0 + margem;
     let temaAnterior = null;
-    for (const v of volumesDaEra(era)) {
+    for (const v of volumesDaEra(era, { ordemTemas })) {
       const t = TEMA[v.tema];
       if (temaAnterior && temaAnterior !== v.tema) x += entreTemas;
       temaAnterior = v.tema;

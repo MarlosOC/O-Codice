@@ -16,8 +16,11 @@
 **As regras**
 - Cada entrada é um capítulo. Cada tema de cada era tem seus volumes; um volume leva até 200
   capítulos, em ordem de criação, e a entrada 201 abre o volume seguinte.
-- Dentro da era, os volumes ficam agrupados por tema, do maior para o menor: Lore, Locais,
-  Facções, Personagens, Jogadores, Eventos, Itens.
+- Dentro da era, os volumes ficam agrupados por tema. A primeira ordem (do maior para o menor)
+  formava uma "escada" estranha; o padrão passou a ser alternado — Lore, Personagens, Locais,
+  Eventos, Facções, Jogadores, Itens — e há outras ordens prontas para comparar
+  (`?temas=tamanho|alternado|vale|arco`, comparação em `capturas/comparacao-ordem-temas.png`).
+  Decidido com o usuário: na Fase 3, os grupos de tema poderão ser arrastados à mão em cada era.
 - Tamanho fixo por tema (o volume não engrossa): Lore o maior; Locais; Facções com tamanho
   próprio, entre Locais e Personagens; Personagens e Jogadores iguais; Eventos e Itens os menores.
 - As eras ocupam as metades de prateleira linha a linha (era 1 no alto à esquerda, era 2 no

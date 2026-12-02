@@ -77,6 +77,11 @@ export const CONFIG = {
     // Padrão escolhido: linha a linha, como quem lê uma página. Outras prontas em
     // acervo.js (ORDENS_ERAS): 'coluna-esquerda-primeiro', 'de-baixo-para-cima'.
     ordemEras: ['1E', '1D', '2E', '2D', '3E', '3D', '4E', '4D', '5E', '5D', '6E', '6D'],
+    // Ordem padrão dos grupos de tema dentro de cada era, da esquerda para a direita.
+    // Alternada (alturas em zigue-zague): a ordem por tamanho formava uma "escada".
+    // Prontas em acervo.js (ORDENS_TEMAS): 'tamanho', 'alternado', 'vale', 'arco'.
+    // Na Fase 3 os grupos poderão ser arrastados à mão em cada era.
+    ordemTemas: ['lore', 'personagem', 'local', 'evento', 'faccao', 'jogador', 'item'],
   },
 
   // ---------------------------------------------------------------- livros
