@@ -1,2 +1,8 @@
 node_modules/
 dist/
+
+# imagens e modelos do usuário (mapa, tapete, .glb): ficam só no computador
+public/usuario/*
+!public/usuario/LEIA-ME.txt
+public/modelos/*
+!public/modelos/LEIA-ME.txt
