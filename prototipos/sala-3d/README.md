@@ -89,6 +89,8 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
 - Feixe de luar: `src/feixe.js` (onde o luar alcança: janela, nicho, caixilho; JS + GLSL, com
   testes) e `src/volume.js` (o volume no ar, um passe de pós-processamento em meia resolução).
   Ajustes em `CONFIG.luzes.feixe` (densidade, borda suave, espalhamento) e `CONFIG.poeira`.
+- Névoa ciano da passagem: `src/nevoa.js` (a forma; JS + GLSL, com testes), somada no mesmo passe
+  de `src/volume.js`. Ajustes em `CONFIG.luzes.ciano.nevoa`.
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

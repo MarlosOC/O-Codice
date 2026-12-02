@@ -1,5 +1,22 @@
 # Sala 3D — o que mudou
 
+## Visual — a luz ciano sai da passagem sem linha marcada
+
+- Dava para ver uma linha reta onde a luz começava, na soleira. Eram três causas somadas:
+  - o brilho diante da porta era uma folha vertical, cortada em linha reta no chão;
+  - o piso da passagem usava a pedra da parede, bem mais clara que as lajes da sala;
+  - a luz ficava dentro do vão e acendia o batente por igual, até a quina.
+- Agora o brilho é névoa no ar, calculada como o feixe de luar (mesmo passe, meia resolução).
+  Ela nasce no fundo do corredor, enfraquece até a porta, sai um pouco para a sala e some, com
+  novelos lentos e um reforço rente ao chão.
+- As lajes da sala continuam pela soleira e pelo corredor, sem emenda.
+- A luz foi para o corredor, e o batente escurece em direção à sala. O fundo do corredor se
+  dissolve na névoa, sem contorno de retângulo.
+- A névoa e o luar não serrilham mais a borda dos objetos à frente deles.
+- O clarão dos "laços pendentes" foi reajustado para compensar a nova posição da luz.
+- Forma da névoa em `src/nevoa.js`, com testes que conferem que não há degrau em nenhuma
+  direção (38 no total). Ajustes em `CONFIG.luzes.ciano.nevoa`.
+
 ## Interação — o castiçal se ergue no lugar e vai com o zoom
 
 - Antes, ao segurar o castiçal, ele ia para um plano fixo diante da estante, a 1,2 m de onde

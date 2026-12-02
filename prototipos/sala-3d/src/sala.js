@@ -153,6 +153,22 @@ export function criarSala() {
   // corredor além da passagem (a sala da Teia), com brilho ciano
   const corredor = criarCorredor(xD + S.espessuraParede, P, mat);
   grupo.add(corredor.grupo);
+  // as lajes da sala continuam pela soleira e pelo corredor (mesma textura, sem emenda):
+  // com outro piso ali, a soleira virava uma linha reta de luz
+  const sobrePiso = 0.03; // avança um pouco sobre o piso da sala, para não abrir fresta
+  const compPiso = S.espessuraParede + P.profundidadeCorredor + sobrePiso;
+  const largPiso = P.largura + 0.9;
+  const geoPiso = plano(compPiso, largPiso);
+  const uvPiso = geoPiso.attributes.uv;
+  for (let i = 0; i < uvPiso.count; i++) {
+    uvPiso.setXY(i, uvPiso.getX(i) + S.largura - sobrePiso, uvPiso.getY(i) + S.frente - (P.z + largPiso / 2));
+  }
+  const piso = new THREE.Mesh(geoPiso, mat.chao);
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.set(xD - sobrePiso + compPiso / 2, 0.002, P.z);
+  piso.receiveShadow = true;
+  piso.name = 'piso-passagem';
+  grupo.add(piso);
 
   // tapete
   const T = CONFIG.tapete;
@@ -205,6 +221,9 @@ function criarCorredor(x0, P, mat) {
         float fios = pow(0.5 + 0.5 * sin(38.0 * p.y + sin(p.x * 8.0 + tempo) * 2.0), 10.0);
         float nucleo = exp(-r * r * 6.0);
         float v = nucleo * (0.7 + 0.3 * ondas) + fios * 0.25 * nucleo;
+        // some antes das bordas: o fundo se dissolve na névoa, sem contorno de retângulo
+        vec2 b = smoothstep(vec2(0.0), vec2(0.35), vUv) * smoothstep(vec2(0.0), vec2(0.35), 1.0 - vUv);
+        v *= b.x * b.y;
         gl_FragColor = vec4(cor * v * intensidade * (1.0 + raio * 3.0), 1.0);
       }`,
     fog: false,

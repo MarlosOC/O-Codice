@@ -121,7 +121,7 @@ function quadro(agora) {
   interacoes.atualizar(dt, tempo);
   luzes.atualizar(tempo);
   poeira.atualizar(tempo);
-  pos.renderizar(tempo);
+  pos.renderizar(tempo, luzes.forcaNevoa);
   depuracao.quadro(dt);
   quadros++;
   if (quadros === 3) window.__sala.pronta = true;

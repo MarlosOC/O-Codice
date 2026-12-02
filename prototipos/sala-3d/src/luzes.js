@@ -61,7 +61,8 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   // ---------------------------------------------------------------- ciano (passagem)
   const corCiano = new THREE.Color(P.cor);
   const ciano = new THREE.PointLight(corCiano, L.ciano.intensidade, L.ciano.alcance, 2);
-  // no meio da espessura da parede, mais perto do batente de cá: acende a pedra do batente do fundo
+  // no corredor, mais perto do batente de cá: acende a pedra do batente do fundo, que
+  // escurece aos poucos em direção à sala
   ciano.position.set(xD + S.espessuraParede * L.ciano.fundo, P.altura * 0.5, P.z + P.largura * 0.3);
   cena.add(ciano);
   // reflexo suave na sala: um ponto fraco diante da abertura
@@ -69,8 +70,8 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   const cianoSala = new THREE.PointLight(corCiano, CS.intensidade, CS.alcance, 2);
   cianoSala.position.set(xD - CS.recuo, P.altura * 0.45, P.z);
   cena.add(cianoSala);
-  const neblinaCiano = criarNeblinaPassagem(xD, P, corCiano);
-  cena.add(neblinaCiano.malha);
+  // a névoa luminosa no ar é um passe de pós-processamento: volume.js (forma em nevoa.js)
+  let forcaNevoa = 1;
 
   // ---------------------------------------------------------------- animação
   const base = { vela: L.vela.intensidade, ciano: L.ciano.intensidade, brilho: P.intensidadeBrilho };
@@ -123,13 +124,16 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
     brilhoPassagem.uniforms.tempo.value = t;
     brilhoPassagem.uniforms.intensidade.value = base.brilho * (0.85 + 0.15 * fCiano) * fDestaque;
     brilhoPassagem.uniforms.raio.value = clarao;
-    neblinaCiano.material.uniforms.tempo.value = t;
-    neblinaCiano.material.uniforms.forca.value = fCiano * fDestaque * (1 + 3 * clarao);
+    forcaNevoa = fCiano * fDestaque * (1 + 1.8 * clarao);
   }
 
   const branco = new THREE.Color(0xd8fbff);
   return {
     luar, vela, ciano, cianoSala, ambiente, chama, atualizar,
+    // força da névoa da passagem neste instante (cintilação, destaque e raio)
+    get forcaNevoa() {
+      return forcaNevoa;
+    },
     get lacosPendentes() {
       return raio.ligado;
     },
@@ -200,34 +204,4 @@ function criarChama(V) {
     halo.material.opacity = 0.75 + 0.25 * f;
   }
   return { grupo, atualizar };
-}
-
-// Leve névoa luminosa diante da passagem, para o ciano "vazar" para a sala.
-function criarNeblinaPassagem(xD, P, cor) {
-  const larg = P.largura * 1.6;
-  const alt = P.altura * 1.15;
-  const material = new THREE.ShaderMaterial({
-    uniforms: { tempo: { value: 0 }, cor: { value: cor }, forca: { value: 1 } },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      uniform float tempo; uniform vec3 cor; uniform float forca;
-      varying vec2 vUv;
-      void main() {
-        vec2 p = (vUv - vec2(0.5, 0.42)) * vec2(1.6, 1.0);
-        float d = length(p);
-        float v = exp(-d * d * 6.0) * 0.22 * forca;
-        v *= 0.85 + 0.15 * sin(vUv.y * 30.0 + tempo * 1.7);
-        gl_FragColor = vec4(cor * v, 1.0);
-      }`,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const malha = new THREE.Mesh(new THREE.PlaneGeometry(larg, alt), material);
-  malha.rotation.y = -Math.PI / 2;
-  malha.position.set(xD - 0.06, alt / 2, P.z);
-  malha.renderOrder = 2;
-  return { malha, material };
 }

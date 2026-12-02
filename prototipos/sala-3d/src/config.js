@@ -65,7 +65,7 @@ export const CONFIG = {
       retorno: 0.7, // segundos para voltar ao lugar (mais, se estiver longe; até 2,2×)
     },
     // "há laços pendentes": a luz ciano crepita como um raio de tempos em tempos
-    raio: { intervalo: [2.5, 6.5], forca: 9, alcanceExtra: 2.5 },
+    raio: { intervalo: [2.5, 6.5], forca: 6, alcanceExtra: 1.6 },
   },
 
   // ---------------------------------------------------------------- cômodo
@@ -200,7 +200,7 @@ export const CONFIG = {
     altura: 2.4, // verga reta
     profundidadeCorredor: 2.2,
     cor: 0x3fe0ff,
-    intensidadeBrilho: 1.6, // emissivo (HDR) dentro da passagem
+    intensidadeBrilho: 0.9, // emissivo (HDR) dentro da passagem
   },
 
   // ---------------------------------------------------------------- luzes
@@ -233,13 +233,26 @@ export const CONFIG = {
       tremulacao: 0.16, // fração da intensidade
       chama: 7.0, // brilho HDR da chama (alimenta o bloom)
     },
-    // a luz fica dentro da passagem: ilumina o batente e pouco da sala; "sala" é um
-    // segundo ponto, fraco, diante da abertura: o reflexo suave no chão, na estante e na
-    // quina da parede
+    // a luz fica no corredor, além da parede: o batente é forte no fundo e escurece em
+    // direção à sala; "sala" é um segundo ponto, fraco, diante da abertura: o reflexo
+    // suave no chão, na estante e na quina da parede
     // fundo: posição da luz na espessura da parede (0 = face da sala, 1 = face do corredor)
     ciano: {
-      intensidade: 3.4, alcance: 3.0, cintilacao: 0.2, fundo: 0.8,
-      sala: { intensidade: 0.4, alcance: 2.6, recuo: 0.6 },
+      intensidade: 5.0, alcance: 4.0, cintilacao: 0.2, fundo: 1.5,
+      sala: { intensidade: 0.45, alcance: 2.6, recuo: 0.55 },
+      // névoa luminosa no ar (nevoa.js), em metros a partir da face da parede
+      nevoa: {
+        intensidade: 0.95,
+        teto: 0.55, // brilho máximo no ar: o fundo fica ciano, sem estourar em branco
+        fonte: 1.3, // de onde a luz vem, para dentro da passagem
+        queda: 1.0, // quanto maior, mais longe da fonte a névoa continua clara
+        sala: 1.0, // até onde chega na sala
+        borda: 0.35, // meia largura da borda suave na porta
+        abertura: 0.4, // quanto a borda se abre por metro dentro da sala
+        chao: 0.6, // reforço rente ao chão
+        ruido: 0.35, // variação lenta da densidade
+        passos: 32, // amostras por pixel ao longo do raio
+      },
     },
   },
 

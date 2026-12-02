@@ -1,4 +1,4 @@
-// Pós-processamento: feixe de luar volumétrico (volume.js), bloom sutil (só o que passa de
+// Pós-processamento: feixe de luar e névoa da passagem (volume.js), bloom sutil (só o que passa de
 // 1.0 em HDR: chama e ciano), tone mapping ACES + sRGB (OutputPass) e, por fim, vinheta e
 // grão discreto.
 import * as THREE from 'three';
@@ -70,9 +70,10 @@ export function criarPos(renderer, cena, camera) {
     composer,
     bloom,
     feixe,
-    renderizar(t) {
+    renderizar(t, forcaNevoa = 1) {
       vg.uniforms.tempo.value = t;
       feixe.material.uniforms.tempo.value = t;
+      feixe.material.uniforms.nevoaForca.value = forcaNevoa;
       composer.render();
     },
     redimensionar(l, a, pr) {

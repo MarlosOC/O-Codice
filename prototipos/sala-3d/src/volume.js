@@ -3,10 +3,12 @@
 // profundidade da cena) somando a luz espalhada pelo ar onde o luar alcança (luzJanela).
 // Resultado: uma réstia suave, de bordas que se abrem com a distância, com a sombra do
 // caixilho, que termina onde bate no chão ou na estante.
+// O mesmo passe soma a névoa ciano da passagem (nevoa.js), na região dela.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CONFIG } from './config.js';
 import { parametrosJanela, uniformesJanela, caixaDoFeixe, GLSL_LUZ_JANELA } from './feixe.js';
+import { parametrosNevoa, uniformesNevoa, caixaDaNevoa, GLSL_NEVOA } from './nevoa.js';
 
 export class PassoFeixe extends Pass {
   constructor(camera) {
@@ -14,6 +16,9 @@ export class PassoFeixe extends Pass {
     const F = CONFIG.luzes.feixe;
     const j = parametrosJanela();
     const caixa = caixaDoFeixe(j);
+    const N = CONFIG.luzes.ciano.nevoa;
+    const n = parametrosNevoa();
+    const caixaN = caixaDaNevoa(n);
     this.camera = camera;
     this.material = new THREE.ShaderMaterial({
       uniforms: {
@@ -31,6 +36,14 @@ export class PassoFeixe extends Pass {
         passos: { value: F.passos },
         tempo: { value: 0 },
         ...uniformesJanela(j),
+        nevoaMin: { value: new THREE.Vector3(...caixaN.min) },
+        nevoaMax: { value: new THREE.Vector3(...caixaN.max) },
+        nevoaCor: { value: new THREE.Color(CONFIG.passagem.cor).multiplyScalar(N.intensidade) },
+        nevoaForca: { value: 1 }, // cintilação, destaque e raio (luzes.js)
+        nevoaTeto: { value: N.teto },
+        nevoaRuido: { value: N.ruido },
+        nevoaPassos: { value: N.passos },
+        ...uniformesNevoa(n),
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -41,8 +54,26 @@ export class PassoFeixe extends Pass {
         uniform vec3 caixaMin; uniform vec3 caixaMax;
         uniform vec3 cor; uniform float intensidade; uniform float anisotropia;
         uniform float esmaecimento; uniform float ruidoForca; uniform int passos; uniform float tempo;
+        uniform vec3 nevoaMin; uniform vec3 nevoaMax; uniform vec3 nevoaCor;
+        uniform float nevoaForca; uniform float nevoaTeto; uniform float nevoaRuido; uniform int nevoaPassos;
         varying vec2 vUv;
         ${GLSL_LUZ_JANELA}
+        ${GLSL_NEVOA}
+        // novelos de névoa que saem devagar da passagem para a sala (-x) e sobem um pouco
+        float novelos(vec3 p) {
+          vec3 q = p + vec3(tempo * 0.10, -tempo * 0.05, 0.0);
+          q += 0.25 * sin(q.yzx * 3.1 + tempo * 0.17);
+          float a = sin(q.x * 4.3 + 1.0) * sin(q.y * 3.7) * sin(q.z * 4.9 + 2.0);
+          float b = sin(q.x * 9.1) * sin(q.y * 8.3 + 1.5) * sin(q.z * 10.7);
+          return 1.0 + nevoaRuido * (1.4 * a + 0.8 * b);
+        }
+        // trecho do raio dentro de uma caixa, até a superfície: (entrada, saída)
+        vec2 trecho(vec3 rd, float tFim, vec3 cMin, vec3 cMax) {
+          vec3 inv = 1.0 / rd;
+          vec3 ta3 = (cMin - camPos) * inv, tb3 = (cMax - camPos) * inv;
+          vec3 t0 = min(ta3, tb3), t1 = max(ta3, tb3);
+          return vec2(max(max(t0.x, t0.y), max(t0.z, 0.0)), min(min(t1.x, t1.y), min(t1.z, tFim)));
+        }
         // ruído de gradiente intercalado: espalha o início de cada raio entre os pixels
         float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
         // variação lenta e grande da densidade do ar (camadas de poeira), bem discreta
@@ -60,12 +91,8 @@ export class PassoFeixe extends Pass {
           vec3 rd = fim - camPos;
           float tFim = length(rd);
           rd /= tFim;
-          // trecho do raio dentro da caixa do feixe
-          vec3 inv = 1.0 / rd;
-          vec3 ta3 = (caixaMin - camPos) * inv, tb3 = (caixaMax - camPos) * inv;
-          vec3 t0 = min(ta3, tb3), t1 = max(ta3, tb3);
-          float ta = max(max(t0.x, t0.y), max(t0.z, 0.0));
-          float tb = min(min(t1.x, t1.y), min(t1.z, tFim));
+          vec2 tr = trecho(rd, tFim, caixaMin, caixaMax);
+          float ta = tr.x, tb = tr.y;
           if (tb > ta) {
             // trechos curtos pedem menos amostras (~1 a cada 3 cm, entre 8 e "passos")
             int n = int(clamp(ceil((tb - ta) / 0.03), 8.0, float(passos)));
@@ -85,6 +112,21 @@ export class PassoFeixe extends Pass {
             float g = anisotropia;
             float fase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * dot(rd, uDirLuz), 1.5);
             luz = cor * intensidade * fase * soma * dt;
+          }
+          // névoa ciano da passagem
+          tr = trecho(rd, tFim, nevoaMin, nevoaMax);
+          if (tr.y > tr.x) {
+            int n = int(clamp(ceil((tr.y - tr.x) / 0.05), 8.0, float(nevoaPassos)));
+            float dt = (tr.y - tr.x) / float(n);
+            float j = ign(gl_FragCoord.xy + 17.0);
+            float soma = 0.0;
+            for (int i = 0; i < 64; i++) {
+              if (i >= n) break;
+              vec3 p = camPos + rd * (tr.x + (float(i) + j) * dt);
+              soma += densidadeNevoa(p) * novelos(p);
+            }
+            // a névoa espessa encobre o que está atrás dela: o brilho tende a um teto
+            luz += nevoaCor * nevoaForca * nevoaTeto * (1.0 - exp(-soma * dt / nevoaTeto));
           }
           // alfa: distância até a superfície, para a junção respeitar as bordas
           gl_FragColor = vec4(luz, length(vista));
@@ -118,10 +160,13 @@ export class PassoFeixe extends Pass {
         uniform sampler2D tCor; uniform sampler2D tLuz; uniform sampler2D tProf;
         uniform mat4 projInv; uniform vec2 texel;
         varying vec2 vUv;
-        void main() {
-          float d = texture2D(tProf, vUv).r;
-          vec4 v = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-          float dist = length(v.xyz / v.w);
+        float distancia(vec2 uv) {
+          float d = texture2D(tProf, uv).r;
+          vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+          return length(v.xyz / v.w);
+        }
+        // luz do ar até uma superfície a esta distância
+        vec3 luzAte(float dist) {
           float tol = 0.02 + 0.03 * dist; // tolerância de profundidade (m)
           vec3 l = vec3(0.0);
           float soma = 0.0;
@@ -138,7 +183,20 @@ export class PassoFeixe extends Pass {
             }
           }
           // nenhuma amostra na mesma profundidade (borda fina): a mais próxima
-          l = soma > 1e-3 ? l / soma : melhor;
+          return soma > 1e-3 ? l / soma : melhor;
+        }
+        void main() {
+          float dist = distancia(vUv);
+          vec3 l = luzAte(dist);
+          // na borda de um objeto, a profundidade é de um lado só: mistura com a luz dos
+          // vizinhos, senão a névoa clara serrilha a borda que o MSAA deixou lisa
+          vec2 px = texel * 0.5; // um pixel da tela (a luz está em meia resolução)
+          vec4 viz = vec4(distancia(vUv + vec2(px.x, 0.0)), distancia(vUv - vec2(px.x, 0.0)),
+                          distancia(vUv + vec2(0.0, px.y)), distancia(vUv - vec2(0.0, px.y)));
+          vec4 dif = abs(viz - dist);
+          if (max(max(dif.x, dif.y), max(dif.z, dif.w)) > 0.05 + 0.03 * dist) {
+            l = l * 0.4 + 0.15 * (luzAte(viz.x) + luzAte(viz.y) + luzAte(viz.z) + luzAte(viz.w));
+          }
           vec4 c = texture2D(tCor, vUv);
           gl_FragColor = vec4(c.rgb + l, c.a);
         }`,
