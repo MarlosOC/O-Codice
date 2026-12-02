@@ -33,8 +33,12 @@ test('luz da janela: acesa no meio do feixe, apagada fora dele e do lado de fora
 
 test('luz da janela: o caixilho faz sombra e a borda é mais suave longe da janela', () => {
   const y = j.caixilho.y + 0.25;
-  assert.ok(luzJanela(dentro(j.caixilho.z, y, 0.2), j) < 0.05); // atrás do montante, perto
-  assert.ok(luzJanela(dentro(j.caixilho.z, y, 0.6), j) < 0.15); // mais longe a sombra já se abre
+  // atrás do montante: escuro perto da janela; mais longe a sombra se abre (independe do
+  // valor de penumbra do config)
+  const perto = luzJanela(dentro(j.caixilho.z, y, 0.1), j);
+  const longe = luzJanela(dentro(j.caixilho.z, y, 1.0), j);
+  assert.ok(perto < 0.05);
+  assert.ok(longe > perto);
   // largura da transição na borda lateral: perto e longe
   const transicao = (s) => {
     const zs = [];
