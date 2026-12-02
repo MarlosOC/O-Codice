@@ -224,6 +224,55 @@ const cenas = {
     }
     await abrir('arrumacao=padrao'); // não deixa a arrumação de teste salva
   },
+  // ---------------------------------------------------------------- Fase 4: materiais
+  // De perto: parede da janela, estante, mesa e chão; e a mesma vista com as texturas
+  // procedurais antigas (?procedural), lado a lado com as CC0.
+  async materiais() {
+    const vistas = [
+      ['parede', 'cam=-0.9,1.55,-0.4&alvo=-2.2,1.5,-1.6&fov=50'],
+      ['estante', 'cam=0.35,1.25,-1.55&alvo=-0.1,1.05,-3&fov=50'],
+      ['mesa', 'cam=-0.55,1.45,0.75&alvo=-1.5,0.7,-0.45&fov=50'],
+      ['chao', 'cam=0.9,1.1,-0.2&alvo=0.6,0,-1.9&fov=55'],
+    ];
+    for (const [nome, q] of vistas) {
+      await abrir(`t=3&${q}`);
+      await pagina.screenshot({ path: join(saida, `${prefixo}-material-${nome}.png`) });
+    }
+    await abrir('t=3&procedural');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-procedural.png`) });
+    const antes = readFileSync(join(saida, `${prefixo}-procedural.png`)).toString('base64');
+    await abrir('t=3');
+    const depois = (await pagina.screenshot()).toString('base64');
+    const comp = await navegador.newPage({ viewport: { width: LARGURA * 2 + 12, height: ALTURA + 40 } });
+    await comp.setContent(`
+      <body style="margin:0;background:#111;color:#ddd;font:14px sans-serif;display:flex;gap:12px">
+        <figure style="margin:0"><img src="data:image/png;base64,${antes}" width="${LARGURA}" height="${ALTURA}"><figcaption style="padding:8px">Antes: texturas procedurais (Fases 1–3)</figcaption></figure>
+        <figure style="margin:0"><img src="data:image/png;base64,${depois}" width="${LARGURA}" height="${ALTURA}"><figcaption style="padding:8px">Depois: texturas CC0 (Poly Haven)</figcaption></figure>
+      </body>`);
+    await comp.screenshot({ path: join(saida, `${prefixo}-antes-depois.png`) });
+    await comp.close();
+  },
+  // Pontos de troca: um modelo glTF no lugar do baú e imagens no tapete e no mapa
+  // (arquivos de teste gerados por ferramentas/gerar-arquivos-de-troca.mjs).
+  async trocas() {
+    const q = 'modelo=bau:/tests/modelos/caixa-teste.gltf&imagem=tapete:/tests/imagens/tapete-teste.svg&imagem=mapa:/tests/imagens/mapa-teste.svg';
+    await abrir(`t=3&claro&${q}`);
+    const trocadas = await pagina.evaluate(() => window.__sala.modelosTrocados);
+    console.log('modelos trocados:', trocadas.join(', ') || '(nenhum)');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-trocas.png`) });
+    // o baú trocado continua interativo: brilho e nome ao passar o mouse
+    await abrir(`t=3&${q}`);
+    const [x, y] = await pagina.evaluate(() => {
+      const p = window.__sala.pontoDe('bau');
+      p[1] += 0.3;
+      return window.__sala.naTela(p);
+    });
+    await pagina.mouse.move(x, y);
+    await pagina.waitForTimeout(600);
+    const rotulo = await pagina.evaluate(() => [...document.querySelectorAll('.rotulo')].map((r) => r.textContent).join(' | '));
+    console.log('rótulo sobre o modelo do baú:', rotulo || '(nenhum)');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-trocas-hover.png`) });
+  },
   async comparacao() {
     // lado a lado: arte oficial | protótipo
     const ref = readFileSync(join(raiz, 'referencias', 'sala-v1.1.jpg')).toString('base64');

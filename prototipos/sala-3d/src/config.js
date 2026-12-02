@@ -135,6 +135,56 @@ export const CONFIG = {
   bau: { posicao: [-1.55, -0.3], largura: 0.82, profundidade: 0.5, altura: 0.5, ferro: 0x2b2a2c },
   tapete: { centro: [0.6, -1.3], largura: 2.6, comprimento: 1.85, rotacaoGraus: 2 },
 
+  // ---------------------------------------------------------------- materiais (Fase 4)
+  // Texturas CC0 do Poly Haven em assets/texturas/<nome>/ (fonte e licença em
+  // assets/LICENCAS.md). Cada material: textura (pasta), metros cobertos por uma
+  // repetição, giro (graus; o veio da madeira deve correr ao longo de "u", o comprimento
+  // da peça), cor (multiplica a textura: puxa para o tom da arte), relevo (força do
+  // normal map), ao (oclusão; escurece só a luz ambiente), rugosidade (multiplica o canal
+  // do mapa), saturacao (1 = cor original da foto; menos = mais acinzentado).
+  // ?procedural na URL volta às texturas desenhadas em código (para comparar).
+  materiais: {
+    fonte: 'cc0', // 'cc0' ou 'procedural'
+    pedra: { textura: 'stone_wall', metros: 3.0, cor: 0xb0aeab, saturacao: 0.4, relevo: 1.2, ao: 0.6, rugosidade: 1 },
+    chao: { textura: 'monastery_stone_floor', metros: 2.6, cor: 0xbcbab8, saturacao: 0.45, relevo: 1.0, ao: 0.6, rugosidade: 1 },
+    forro: { textura: 'weathered_planks', metros: 2.0, giro: 90, cor: 0xc0b0a0, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
+    tabuasVerticais: { textura: 'weathered_planks', metros: 2.0, giro: 0, cor: 0xd0c0b0, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
+    viga: { textura: 'rough_wood', metros: 1.0, giro: 90, cor: 0xb8a08c, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
+    madeiraEstante: { textura: 'rough_wood', metros: 1.0, giro: 90, cor: 0xc8ae98, saturacao: 1, relevo: 1, ao: 0.6, rugosidade: 1 },
+    madeiraMesa: { textura: 'wood_table_worn', metros: 0.8, giro: 0, cor: 0xd8c8b8, saturacao: 0.55, relevo: 1, ao: 0.6, rugosidade: 1 },
+    madeiraBau: { textura: 'wood_table_worn', metros: 0.6, giro: 0, cor: 0xa89888, saturacao: 0.55, relevo: 1, ao: 0.6, rugosidade: 1 },
+  },
+
+  // Imagens do usuário para o tapete e o mapa: basta colocar o arquivo em
+  // public/usuario/ com este nome. Se não existir, fica a textura desenhada em código.
+  // A imagem é esticada para a peça (tapete 2,6 x 1,85 m; mapa 0,72 x 1,0 m, em pé).
+  // brilho: multiplica a imagem (um pergaminho claro junto da vela estoura no bloom).
+  // Na URL, para experimentar: ?imagem=mapa:caminho/da/imagem.jpg
+  imagensDoUsuario: {
+    tapete: 'usuario/tapete.jpg',
+    mapa: 'usuario/mapa.jpg',
+    brilho: { tapete: 1.0, mapa: 0.6 },
+  },
+
+  // Modelos glTF do usuário (.glb ou .gltf em public/modelos/). null = peça feita em código.
+  // Exemplo: cadeira: { arquivo: 'modelos/cadeira.glb', escala: 1, rotacaoGraus: [0, 90, 0],
+  //   deslocamento: [0, 0, 0] }  (um texto simples, 'modelos/cadeira.glb', também vale).
+  // O modelo entra no lugar da peça, com a mesma posição e o mesmo nome (as interações
+  // continuam funcionando). Origem do modelo = ponto de apoio, em metros, +Y para cima:
+  //   mesa, cadeira, baú: centro da base, no chão. castiçal, livro do Acervo, rolo: centro
+  //   da base, sobre o tampo. adaga: ponto em que a lâmina entra no mapa.
+  // Castiçal: "chama" = [x, y, z] da ponta do pavio no modelo (a luz e a chama vão para lá).
+  // Na URL, para experimentar: ?modelo=bau:modelos/bau.glb (pode repetir).
+  modelos: {
+    mesa: null,
+    cadeira: null,
+    bau: null,
+    castical: null,
+    livroAcervo: null,
+    adaga: null,
+    rolo: null,
+  },
+
   // ---------------------------------------------------------------- passagem (parede direita)
   passagem: {
     z: -2.3, // centro da abertura ao longo da parede direita (junto ao canto com a estante)

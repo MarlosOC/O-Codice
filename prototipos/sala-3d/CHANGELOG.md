@@ -1,5 +1,45 @@
 # Sala 3D — o que mudou
 
+## Fase 4 — materiais
+
+**Texturas de verdade**
+- Pedra, chão e madeira agora são fotos tratadas do Poly Haven, de uso livre (CC0), guardadas
+  no projeto (`assets/texturas/`), sem depender de internet:
+  - paredes: pedra irregular ("Stone Wall");
+  - chão: lajes ("Monastery Stone Floor");
+  - forro e fundo da estante: tábuas gastas ("Weathered Planks");
+  - vigas, poste e estrutura da estante: madeira bruta rachada ("Rough Wood");
+  - mesa, cadeira e baú: madeira de mesa gasta ("Wood Table Worn").
+- Cada uma tem cor, relevo (normal map) e rugosidade, então a pedra ganha volume quando o luar
+  e a vela batem de lado. As fotos foram acinzentadas no material (sem editar as imagens) para
+  ficar no tom da arte: a pedra vinha bege e a mesa avermelhada.
+- Fonte, autores e licença de cada uma em `assets/LICENCAS.md`.
+- As texturas antigas, desenhadas em código, ficaram como reserva: se uma imagem faltar, a peça
+  usa a antiga sem travar. `?procedural` na URL mostra a sala com elas, para comparar
+  (`capturas/fase4-antes-depois.png`).
+
+**Pontos de troca**
+- Tapete e mapa: basta pôr `tapete.jpg` e `mapa.jpg` em `public/usuario/`. Há um ajuste de brilho
+  para o mapa, porque um pergaminho claro junto da vela estoura no brilho.
+- Modelos glTF: mesa, cadeira, baú, castiçal, livro do Acervo, adaga e rolo podem virar modelos
+  do usuário (arquivo em `public/modelos/`, indicado em `src/config.js`). O modelo entra no
+  lugar da peça e mantém o nome, a posição e as interações. No castiçal, a luz e a chama vão
+  para a ponta do pavio informada.
+- As duas pastas têm um `LEIA-ME.txt` com as medidas e convenções.
+- Conferido com arquivos de teste (`capturas/fase4-trocas.png`):
+  - uma caixa vermelha no lugar do baú, que continua mostrando "Backup e histórico" ao passar o mouse;
+  - um tapete e um mapa reconhecíveis no lugar dos desenhados em código.
+
+**Técnico**
+- O carregador de glTF só é baixado quando há modelo configurado.
+- A sala espera as texturas antes de aparecer, para não se ver a troca.
+- O desempenho se mantém: 60 FPS em 1920×1080 com pixel ratio 1 e 2, também com a estante cheia.
+- 26 testes (`npm test`).
+
+**Ainda para depois**
+- A luz geral: a arte deixa a estante e o chão mais claros que o protótipo.
+- O livro do Acervo e as peças da mesa ainda são formas simples, à espera de modelos.
+
 ## Fase 3 — interações
 
 **Pontos interativos**

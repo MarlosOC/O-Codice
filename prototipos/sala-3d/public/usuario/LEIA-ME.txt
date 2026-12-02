@@ -1,0 +1,8 @@
+Imagens do usuário para a sala
+
+Coloque aqui, com estes nomes:
+  tapete.jpg  -> o tapete do chão (esticado para 2,6 x 1,85 m; melhor numa proporção perto de 1,4 : 1, deitado)
+  mapa.jpg    -> o mapa sobre a mesa (esticado para 0,72 x 1,0 m; melhor em pé, proporção perto de 0,72 : 1)
+
+Sem os arquivos, a sala usa os desenhados em código. Nomes, caminhos e o brilho de cada
+imagem ficam em src/config.js (imagensDoUsuario). Recarregue a página depois de trocar.

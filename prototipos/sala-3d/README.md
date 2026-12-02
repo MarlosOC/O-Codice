@@ -20,8 +20,10 @@ npm run dev          # abre em http://localhost:5173
 | `?cam=1.05,1.45,2.3&alvo=-1.05,1.33,-3&fov=50` | experimenta outra câmera sem editar o config |
 | `?ordem=coluna-esquerda-primeiro` | outra ordem das eras nas prateleiras (também `de-baixo-para-cima`) |
 | `?estresse` | as 12 eras cheias (252 volumes), para medir desempenho |
-
 | `?arrumacao=padrao` | apaga a arrumação feita à mão (grupos de tema arrastados) |
+| `?procedural` | volta às texturas desenhadas em código (para comparar com as CC0) |
+| `?modelo=bau:modelos/bau.glb` | experimenta um modelo glTF no lugar de uma peça (pode repetir) |
+| `?imagem=tapete:caminho.jpg` | experimenta uma imagem no tapete ou no mapa (`mapa:`) |
 
 ## Controles
 | ação | efeito |
@@ -44,7 +46,20 @@ npm run dev          # abre em http://localhost:5173
 - `src/acervo.js`: regras da estante (capítulo = entrada, volume por tema, até 200 capítulos,
   tamanhos por tema, ordem dos temas e das eras, reordenação à mão), sem three.js.
 - `src/busca.js`: busca tolerante (acentos, maiúsculas, letras trocadas/faltando), sem DOM.
-- Testes das duas: `npm test`.
+- `src/modelos.js`: troca de peças por modelos glTF.
+- Testes: `npm test`.
+
+## Trocar texturas, imagens e modelos (Fase 4)
+- **Madeira e pedra**: texturas CC0 do Poly Haven em `assets/texturas/<nome>/` (fonte, autores e
+  licença em `assets/LICENCAS.md`). Escala, giro do veio, tom, saturação e relevo de cada
+  material em `CONFIG.materiais`. Para usar outra textura: nova pasta com
+  `<nome>_diff.jpg`, `<nome>_nor_gl.jpg`, `<nome>_arm.jpg` e o nome no config.
+- **Tapete e mapa**: ponha `tapete.jpg` e `mapa.jpg` em `public/usuario/` (instruções no
+  `LEIA-ME.txt` da pasta). Sem eles, ficam os desenhados em código.
+- **Modelos glTF**: ponha o `.glb` em `public/modelos/` e indique a peça em `CONFIG.modelos`
+  (mesa, cadeira, baú, castiçal, livro do Acervo, adaga, rolo). Convenções no `LEIA-ME.txt`
+  da pasta. O modelo herda posição, nome e interações da peça.
+- Arquivo que falta ou falha não trava a sala: volta a peça/textura feita em código.
 
 ## Capturas
 ```
@@ -53,14 +68,16 @@ node ferramentas/capturas.mjs --prefixo fase2   # outro prefixo
 node ferramentas/capturas.mjs --cenas inicial,comparacao
 ```
 Gera a vista inicial, os dois extremos da paralaxe, a sobreposição com a arte, um lado a lado
-(`*-comparacao.png`) e mede o FPS em 1920×1080 com pixel ratio 1 e 2.
+(`*-comparacao.png`), a estante de perto, as interações, os materiais de perto com o antes/depois
+(`*-antes-depois.png`), os pontos de troca (`*-trocas*.png`, com os arquivos de teste de
+`ferramentas/gerar-arquivos-de-troca.mjs`) e mede o FPS em 1920×1080 com pixel ratio 1 e 2.
 
 `node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
 e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição foi alinhada).
 
 ## Onde ajustar
 - `src/config.js` — TODAS as medidas (metros), cores, intensidades, câmera, pós-processamento.
-- `src/materiais.js` — ponto único das texturas (madeira, pedra, tapete, mapa).
+- `src/materiais.js` — ponto único das texturas (madeira, pedra, tapete, mapa); ajustes no config.
 - `src/acervo.js` (TEMAS) — tamanho, cor do couro e texto de lombada de cada tema.
 - Um módulo por parte: `sala`, `estante`, `livros` + `lombadas`, `mesa`, `luzes`, `particulas`,
   `camera`, `pos`, `depuracao`.

@@ -175,6 +175,9 @@ function criarCorredor(x0, P, mat) {
   const prof = P.profundidadeCorredor;
   const matCaixa = mat.pedra.clone();
   matCaixa.side = THREE.BackSide;
+  // o clone não leva o ajuste de shader (saturação) do material original
+  matCaixa.onBeforeCompile = mat.pedra.onBeforeCompile;
+  matCaixa.customProgramCacheKey = mat.pedra.customProgramCacheKey;
   const caixa = new THREE.Mesh(new THREE.BoxGeometry(prof, alt, larg), matCaixa);
   caixa.position.set(x0 + prof / 2, alt / 2, P.z);
   caixa.receiveShadow = true;

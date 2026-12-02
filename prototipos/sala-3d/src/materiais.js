@@ -1,29 +1,163 @@
-// Materiais compartilhados da sala. Ponto ÚNICO de troca de texturas:
-// a Fase 4 substitui as procedurais por texturas CC0, e o tapete e o mapa
-// poderão vir de imagens do usuário.
+// Materiais compartilhados da sala. Ponto ÚNICO de troca de texturas.
+//
+// - Madeira e pedra: texturas CC0 do Poly Haven em assets/texturas/<nome>/ (cor, normal
+//   map e "arm" = oclusão/rugosidade/metal), escolhidas e afinadas em CONFIG.materiais.
+//   Para trocar uma textura: ponha a pasta nova em assets/texturas/ (mesmo padrão de
+//   nomes: <nome>_diff.jpg, <nome>_nor_gl.jpg, <nome>_arm.jpg) e mude o nome no config.
+// - Tapete e mapa: imagens do usuário em public/usuario/ (CONFIG.imagensDoUsuario); sem
+//   elas, as texturas desenhadas em código (texturas.js).
+// - Se um arquivo faltar ou falhar, a peça volta para a textura procedural, sem travar.
+//   ?procedural na URL (ou CONFIG.materiais.fonte = 'procedural') usa só as procedurais.
 import * as THREE from 'three';
 import * as tex from './texturas.js';
+import { CONFIG } from './config.js';
 
-const ESCALA_PEDRA = 2.0; // metros cobertos por uma repetição da textura de pedra
+// todas as texturas da pasta assets/texturas (o Vite resolve para URLs, no dev e no build)
+const ARQUIVOS = import.meta.glob('../assets/texturas/*/*.jpg', { eager: true, query: '?url', import: 'default' });
+const urlTextura = (nome, mapa) => ARQUIVOS[`../assets/texturas/${nome}/${nome}_${mapa}.jpg`];
+
+const usarProcedural = () =>
+  CONFIG.materiais.fonte === 'procedural' ||
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).has('procedural'));
+
+const carregador = new THREE.TextureLoader();
+const pendentes = [];
+let cache = null;
+
+// imagens neutras para quando um normal map ou um "arm" não carrega
+function pixel(r, g, b) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  const x = c.getContext('2d');
+  x.fillStyle = `rgb(${r},${g},${b})`;
+  x.fillRect(0, 0, 1, 1);
+  return c;
+}
+
+// Carrega uma imagem numa textura já criada (o material e os clones dele a enxergam de
+// imediato). Se falhar, a textura recebe a imagem de reserva.
+function carregarEm(textura, url, reserva, rotulo) {
+  pendentes.push(
+    new Promise((resolver) => {
+      if (!url) {
+        textura.image = reserva();
+        textura.needsUpdate = true;
+        resolver(false);
+        return;
+      }
+      carregador.load(
+        url,
+        (t) => {
+          textura.image = t.image;
+          textura.needsUpdate = true;
+          resolver(true);
+        },
+        undefined,
+        () => {
+          console.info(`Textura não carregada (${rotulo}); usando a de reserva.`);
+          textura.image = reserva();
+          textura.needsUpdate = true;
+          resolver(false);
+        }
+      );
+    })
+  );
+  return textura;
+}
+
+function repetir(t, metros, giroGraus = 0) {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / metros, 1 / metros);
+  t.rotation = THREE.MathUtils.degToRad(giroGraus);
+  t.anisotropy = 8;
+  return t;
+}
+
+// Material PBR a partir de uma textura CC0 (definição em CONFIG.materiais[chave]).
+// reservaCor: () => canvas procedural, usado se a cor não carregar.
+function materialCC0(chave, reservaCor) {
+  const d = CONFIG.materiais[chave];
+  const cor = repetir(new THREE.Texture(), d.metros, d.giro);
+  cor.colorSpace = THREE.SRGBColorSpace;
+  const normal = repetir(new THREE.Texture(), d.metros, d.giro);
+  const arm = repetir(new THREE.Texture(), d.metros, d.giro);
+  carregarEm(cor, urlTextura(d.textura, 'diff'), reservaCor, `${d.textura}_diff`);
+  carregarEm(normal, urlTextura(d.textura, 'nor_gl'), () => pixel(128, 128, 255), `${d.textura}_nor_gl`);
+  carregarEm(arm, urlTextura(d.textura, 'arm'), () => pixel(255, 230, 0), `${d.textura}_arm`);
+  const relevo = d.relevo ?? 1;
+  const m = new THREE.MeshStandardMaterial({
+    color: d.cor ?? 0xffffff,
+    map: cor,
+    normalMap: normal,
+    normalScale: new THREE.Vector2(relevo, relevo),
+    roughnessMap: arm, // canal G
+    roughness: d.rugosidade ?? 1,
+    aoMap: arm, // canal R
+    aoMapIntensity: d.ao ?? 1,
+    metalness: 0,
+  });
+  // saturação da textura (1 = original): aproxima o tom das fotos ao da arte sem
+  // editar as imagens
+  const saturacao = { value: d.saturacao ?? 1 };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.saturacao = saturacao;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float saturacao;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, saturacao);`
+      );
+  };
+  m.customProgramCacheKey = () => 'cc0-saturacao';
+  return m;
+}
+
+// Imagem do usuário (tapete, mapa) por cima da textura procedural: a procedural aparece
+// já; se o arquivo existir, a imagem dele a substitui.
+// brilho: multiplica a imagem do usuário (uma imagem clara perto da vela estoura no bloom)
+function comImagemDoUsuario(material, caminho, brilho = 1) {
+  const texturaProcedural = material.map;
+  texturaProcedural.anisotropy = 8;
+  if (!caminho) return material;
+  const procedural = texturaProcedural.image;
+  pendentes.push(
+    new Promise((resolver) => {
+      carregador.load(
+        caminho,
+        (t) => {
+          texturaProcedural.image = t.image;
+          texturaProcedural.needsUpdate = true;
+          material.color.setScalar(brilho);
+          console.info(`Imagem do usuário: ${caminho}`);
+          resolver(true);
+        },
+        undefined,
+        () => {
+          texturaProcedural.image = procedural; // sem arquivo: fica a desenhada em código
+          resolver(false);
+        }
+      );
+    })
+  );
+  return material;
+}
+
+// ------------------------------------------------------------------ procedurais
+// (as da Fase 1; ficam como reserva e para comparar com ?procedural)
+const ESCALA_PEDRA = 2.0;
 const ESCALA_LAJE = 2.8;
 const ESCALA_TABUA = 1.6;
 const ESCALA_MADEIRA = 1.2;
 
-let cache = null;
-
-function repetir(t, metros) {
-  t.repeat.set(1 / metros, 1 / metros);
-  return t;
-}
-
-export function materiais() {
-  if (cache) return cache;
+function procedurais() {
   const pedra = tex.alvenaria({ semente: 7, base: '#77706a', fiadas: 9 });
   const laje = tex.alvenaria({ semente: 13, base: '#5e5953', fiadas: 5, variacao: 0.08 });
   const tabuas = tex.tabuas({ semente: 23, base: '#4c3c2e' });
   const madeiraViga = tex.madeira({ semente: 31, base: '#45362a', veios: 70 });
-
-  cache = {
+  const tabuasVerticais = tabuas.clone();
+  tabuasVerticais.rotation = Math.PI / 2;
+  return {
     pedra: new THREE.MeshStandardMaterial({
       map: repetir(pedra.mapa, ESCALA_PEDRA),
       bumpMap: repetir(pedra.relevo, ESCALA_PEDRA),
@@ -38,18 +172,56 @@ export function materiais() {
     }),
     forro: new THREE.MeshStandardMaterial({ map: repetir(tabuas.clone(), ESCALA_TABUA), roughness: 0.9 }),
     viga: new THREE.MeshStandardMaterial({ map: repetir(madeiraViga, ESCALA_MADEIRA), roughness: 0.85 }),
-    // fundo da estante: tábuas verticais
-    tabuasVerticais: (() => {
-      const t = tabuas.clone();
-      t.rotation = Math.PI / 2;
-      t.repeat.set(1 / ESCALA_TABUA, 1 / ESCALA_TABUA);
-      return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
-    })(),
+    tabuasVerticais: new THREE.MeshStandardMaterial({ map: repetir(tabuasVerticais, ESCALA_TABUA, 90), roughness: 0.9 }),
     madeiraEstante: new THREE.MeshStandardMaterial({ map: repetir(tex.madeira({ semente: 17, base: '#55432f', veios: 90 }), ESCALA_MADEIRA), roughness: 0.8 }),
     madeiraMesa: new THREE.MeshStandardMaterial({ map: repetir(tex.madeira({ semente: 41, base: '#6a533c', veios: 90 }), ESCALA_MADEIRA), roughness: 0.82 }),
     madeiraBau: new THREE.MeshStandardMaterial({ map: repetir(tex.madeira({ semente: 55, base: '#54402c' }), ESCALA_MADEIRA * 0.6), roughness: 0.8 }),
-    tapete: new THREE.MeshStandardMaterial({ map: tex.tapete({ base: '#6b5a48', borda: '#3b3029' }), roughness: 1 }),
-    mapa: new THREE.MeshStandardMaterial({ map: tex.pergaminhoMapa(), roughness: 0.95, side: THREE.DoubleSide }),
+  };
+}
+
+// canvas procedural de reserva para cada material CC0 (se a imagem de cor faltar)
+const RESERVA = {
+  pedra: () => tex.alvenaria({ semente: 7, base: '#77706a', fiadas: 9 }).mapa.image,
+  chao: () => tex.alvenaria({ semente: 13, base: '#5e5953', fiadas: 5, variacao: 0.08 }).mapa.image,
+  forro: () => tex.tabuas({ semente: 23, base: '#4c3c2e' }).image,
+  tabuasVerticais: () => tex.tabuas({ semente: 23, base: '#4c3c2e' }).image,
+  viga: () => tex.madeira({ semente: 31, base: '#45362a', veios: 70 }).image,
+  madeiraEstante: () => tex.madeira({ semente: 17, base: '#55432f', veios: 90 }).image,
+  madeiraMesa: () => tex.madeira({ semente: 41, base: '#6a533c', veios: 90 }).image,
+  madeiraBau: () => tex.madeira({ semente: 55, base: '#54402c' }).image,
+};
+
+export function materiais() {
+  if (cache) return cache;
+  const pecas = usarProcedural()
+    ? procedurais()
+    : Object.fromEntries(Object.keys(RESERVA).map((k) => [k, materialCC0(k, RESERVA[k])]));
+  // ?imagem=tapete:caminho (repetível) experimenta uma imagem sem mexer em public/usuario
+  const U = { ...CONFIG.imagensDoUsuario };
+  if (typeof location !== 'undefined') {
+    for (const v of new URLSearchParams(location.search).getAll('imagem')) {
+      const i = v.indexOf(':');
+      if (i > 0) U[v.slice(0, i)] = v.slice(i + 1);
+    }
+  }
+  cache = {
+    ...pecas,
+    tapete: comImagemDoUsuario(
+      new THREE.MeshStandardMaterial({ map: tex.tapete({ base: '#6b5a48', borda: '#3b3029' }), roughness: 1 }),
+      U.tapete,
+      U.brilho?.tapete
+    ),
+    mapa: comImagemDoUsuario(
+      new THREE.MeshStandardMaterial({ map: tex.pergaminhoMapa(), roughness: 0.95, side: THREE.DoubleSide }),
+      U.mapa,
+      U.brilho?.mapa
+    ),
   };
   return cache;
+}
+
+// Resolve quando todas as imagens terminaram (com sucesso ou não). O main espera por
+// isto antes de mostrar a sala, para não aparecer a troca de texturas.
+export function texturasProntas() {
+  return Promise.all(pendentes);
 }

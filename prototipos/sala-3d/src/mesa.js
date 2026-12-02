@@ -1,7 +1,7 @@
 // Mesa sob a janela e o que está nela: mapa, tokens, adaga cravada, castiçal de mão,
 // livro do Acervo e um pergaminho enrolado. Também a cadeira (na frente da mesa) e o
-// baú (embaixo dela). Peças simples nesta etapa: cada uma sai de uma função própria,
-// para poder ser trocada depois por um modelo glTF.
+// baú (embaixo dela). Peças simples, feitas em código; cada uma pode ser trocada por um
+// modelo glTF do usuário (CONFIG.modelos, aplicado por modelos.js).
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { materiais } from './materiais.js';
@@ -73,6 +73,7 @@ export function criarMesa() {
 
   // ----- pergaminho enrolado, atrás do mapa
   const rolo = new THREE.Group();
+  rolo.name = 'rolo';
   const matRolo = new THREE.MeshStandardMaterial({ color: 0xc8b088, roughness: 0.9 });
   rolo.add(malha(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 16), matRolo));
   rolo.add(malha(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xb09a70, roughness: 0.9 })));
@@ -148,13 +149,17 @@ export function criarMesa() {
   // a chama e a luz são criadas em luzes.js a partir deste ponto
   const pontoChama = new THREE.Object3D();
   pontoChama.position.set(0, 0.058 + alturaVela + 0.026, 0);
+  pontoChama.userData = { manter: true, pontoChama: true }; // fica se o castiçal virar modelo glTF
   castical.add(pontoChama);
 
-  grupo.add(criarCadeira(mat.madeiraMesa));
+  const cadeira = criarCadeira(mat.madeiraMesa);
+  grupo.add(cadeira);
   const bau = criarBau(mat.madeiraBau);
   grupo.add(bau);
 
-  return { grupo, mesa, castical, pontoChama, mapa, livro, adaga, bau };
+  // peças que podem ser trocadas por modelos glTF (CONFIG.modelos, modelos.js)
+  const trocaveis = { mesa, cadeira, bau, castical, livroAcervo: livro, adaga, rolo };
+  return { grupo, mesa, castical, pontoChama, mapa, livro, adaga, bau, cadeira, rolo, trocaveis };
 }
 
 // Cadeira de espaldar alto com braços, de frente para a mesa.

@@ -1,0 +1,20 @@
+Modelos glTF do usuário (.glb ou .gltf)
+
+1. Coloque o arquivo aqui (ex.: public/modelos/cadeira.glb).
+2. Em src/config.js, em "modelos", indique a peça:
+     cadeira: 'modelos/cadeira.glb'
+   ou, para acertar tamanho e direção:
+     cadeira: { arquivo: 'modelos/cadeira.glb', escala: 1, rotacaoGraus: [0, 90, 0], deslocamento: [0, 0, 0] }
+3. Recarregue a página.
+
+Peças que podem ser trocadas: mesa, cadeira, bau, castical, livroAcervo, adaga, rolo.
+
+Convenção do modelo: metros, +Y para cima, origem no ponto de apoio
+  - mesa, cadeira, bau: centro da base, no chão
+  - castical, livroAcervo, rolo: centro da base, sobre o tampo
+  - adaga: ponto em que a lâmina entra no mapa
+Castiçal: informe também "chama: [x, y, z]" (a ponta do pavio, nas medidas do modelo) para a
+luz e a chama ficarem no lugar certo.
+
+Para experimentar sem editar o config: ?modelo=cadeira:modelos/cadeira.glb na URL.
+Se o arquivo não carregar, a peça feita em código continua lá (aviso no console).

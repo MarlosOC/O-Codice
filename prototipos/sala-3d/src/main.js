@@ -13,6 +13,8 @@ import { arrumar, ORDENS_ERAS, ORDENS_TEMAS } from './acervo.js';
 import { criarLivros } from './livros.js';
 import { carregarFonte } from './lombadas.js';
 import { criarInteracoes } from './interacoes.js';
+import { texturasProntas } from './materiais.js';
+import { aplicarModelos, modelosDaUrl } from './modelos.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -39,6 +41,13 @@ const sala = criarSala();
 const estante = criarEstante();
 const mesa = criarMesa();
 cena.add(sala.grupo, estante.grupo, mesa.grupo);
+
+// texturas (CC0 / imagens do usuário) e modelos glTF do usuário, antes de mostrar a sala
+// (?modelo=bau:modelos/bau.glb experimenta um modelo sem editar o config)
+const modelosTrocados = await Promise.all([
+  texturasProntas(),
+  aplicarModelos(mesa.trocaveis, { ...CONFIG.modelos, ...modelosDaUrl(location.search) }),
+]).then(([, trocadas]) => trocadas);
 
 // livros a partir dos dados (a fonte das lombadas precisa estar carregada antes do canvas)
 await carregarFonte();
@@ -169,4 +178,5 @@ window.__sala = {
   get arrumacao() {
     return interacoes.arrumacao;
   },
+  modelosTrocados, // peças que viraram modelo glTF
 };
