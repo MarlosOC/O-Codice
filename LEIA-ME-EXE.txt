@@ -1,0 +1,132 @@
+COMO GERAR O .EXE DO CÓDICE DA CAMPANHA (sem instalador)
+============================================================
+
+No fim, você tem um único arquivo .exe — clica duas vezes e abre, sem instalar nada.
+
+
+PASSO 1 — O que é preciso
+---------------------------
+- Windows 10 ou 11.
+- Python 3.12 instalado (python.org). A versão 3.14 ainda não serve: uma das
+  peças da Teia do Destino (moderngl) não tem pacote pronto para ela.
+- A pasta do projeto inteira (codice\, assets\, empacotamento\, tests\, main.py,
+  requirements.txt, requirements-dev.txt e build_exe.bat).
+
+
+PASSO 2 — Gerar o executável
+-------------------------------
+Dê dois cliques em "build_exe.bat". Ele:
+  1. cria um ambiente Python isolado na pasta .venv (só na primeira vez);
+  2. instala o que é preciso (PySide6, moderngl, numpy, PyMuPDF e as ferramentas de build);
+  3. roda os testes — se algum falhar, o .exe NÃO é gerado;
+  4. gera  dist\CodiceDaCampanha.exe
+
+Se o Windows bloquear o .bat com o aviso de "Controle de Aplicativo
+Inteligente", abra o Prompt de Comando nesta pasta e rode à mão:
+    py -3.12 -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements-dev.txt
+    .venv\Scripts\python -m PyInstaller --noconfirm --clean empacotamento\codice.spec
+
+
+PASSO 3 — Usar o .exe
+------------------------
+O arquivo pronto está em dist\CodiceDaCampanha.exe (cerca de 36 MB) — mova-o
+para onde quiser. Fontes, texturas e ícones vão dentro dele; ele não depende
+mais da pasta do projeto nem do Python. Abre em 3 a 4 segundos.
+
+Quer um atalho na Área de Trabalho ou no Menu Iniciar?
+  • Área de trabalho: clique com o botão direito no .exe → Enviar para →
+    Área de trabalho (criar atalho).
+  • Menu Iniciar: clique com o botão direito no .exe → Fixar em Iniciar.
+
+Na primeira execução, o Windows SmartScreen provavelmente vai avisar que
+é um app de "editor desconhecido" — isso é normal para programas sem
+assinatura digital paga, não indica problema. Clique em "Mais
+informações" → "Executar assim mesmo".
+
+A Teia do Destino usa a placa de vídeo (OpenGL 3.3). Num computador sem
+driver de vídeo adequado, ela aparece numa versão simplificada, com um aviso
+discreto no canto — o resto do programa funciona igual.
+
+
+ONDE FICAM OS DADOS
+-----------------------
+Numa pasta de dados do Windows (não dentro da pasta do .exe), então você
+pode mover o .exe à vontade sem perder nada. Dentro do programa, o botão
+"⌂ Abrir pasta dos dados" leva direto até lá. A versão nova lê os mesmos
+dados da versão antiga, sem conversão nenhuma.
+
+Os livros da Biblioteca (PDFs), as capas e o índice de busca ficam na
+subpasta "biblioteca" dessa mesma pasta — NUNCA dentro do .exe, e fora do
+histórico de versões. "Exportar backup" leva só os dados da campanha; marque
+"Incluir também os livros" para gerar um .zip com os PDFs.
+
+
+OPCIONAL 1 — ORÁCULO (modelo de linguagem local, via Ollama)
+---------------------------------------------------------------
+O Oráculo (aba Oráculo e "Buscar nos livros" nas fichas) usa um modelo de
+linguagem que roda no SEU computador, pelo Ollama. Nada sai da sua máquina:
+o Códice só se conecta ao Ollama local (localhost).
+
+  1. Baixe e instale o Ollama: https://ollama.com/download (Windows).
+     Pouco espaço no disco C:? Antes de instalar, crie a variável de ambiente
+     do seu usuário OLLAMA_MODELS apontando para uma pasta em outro disco
+     (ex.: D:\Ollama\modelos) — os modelos ocupam uns 7 GB.
+  2. Deixe o Ollama aberto (ele fica perto do relógio do Windows).
+  3. No Códice: aba Biblioteca → "Configurar Oráculo" → "Testar conexão".
+  4. Clique em "Baixar modelos recomendados" e espere o fim do download:
+       qwen3.5:9b            (conversa, ~6,6 GB)
+       qwen3-embedding:0.6b  (busca por significado, ~0,6 GB)
+     Placa de vídeo com 8 GB ou mais deixa as respostas rápidas (alguns
+     segundos); sem ela funciona, mas bem mais devagar.
+  5. Pronto: a busca nos livros passa a entender o significado (uma pergunta
+     em português acha trechos em inglês) e o Oráculo responde.
+
+Os modelos podem ser trocados em "Configurar Oráculo" (trocar o modelo de
+busca por significado exige reindexar, e o Códice avisa).
+
+
+OPCIONAL 2 — OCR DE LIVROS ESCANEADOS (Tesseract)
+----------------------------------------------------
+Páginas escaneadas (só imagem, sem texto selecionável) precisam de OCR.
+
+  1. Baixe o instalador para Windows da UB Mannheim:
+     https://github.com/UB-Mannheim/tesseract/wiki
+  2. Na instalação, em "Additional language data (download)", marque
+     "Portuguese" (o inglês já vem marcado).
+  3. Reabra o Códice. Em Biblioteca → "Configurar OCR" deve aparecer
+     "OCR disponível (eng, por)". Se instalou em outra pasta, indique-a ali.
+  4. Livros adicionados antes: clique em "Reindexar" para ler as páginas
+     escaneadas.
+
+Sem o Ollama e sem o Tesseract, todo o resto do Códice funciona: a busca
+usa só palavras e as páginas escaneadas ficam marcadas como "sem texto".
+
+
+LAÇOS E PERSONAGENS NO JSON DE IMPORTAÇÃO
+--------------------------------------------
+Na janela "Importar sessão", cada entrada pode trazer, além dos campos de
+sempre:
+    "aliases": ["apelido", "título"]       (outros nomes, opcional)
+e cada item de "related" pode trazer um tipo:
+    {"name": "Águas Profundas", "category": "local", "type": "reside"}
+
+Tipos aceitos: ligado, aliado, familia, inimigo, membro, lidera, governa,
+reside, natural, localizado, ocorreu, possui, participou. Sem "type" (ou com um
+tipo desconhecido), o laço vale como "ligado".
+
+Personagens de Jogadores (categoria "jogador") podem trazer o objeto "pj":
+    "pj": {"raca": "Anão", "classe": "Guerreiro", "nascimento": "Mithral Hall",
+           "historia": "...",
+           "filiacoes": [{"name": "Harpistas", "category": "faccao",
+                          "desde": "Sessão 2", "ate": "", "nota": "..."}]}
+Ao atualizar um PJ, campos vazios não apagam o que já existe e as filiações
+se somam sem duplicar. Arquivos antigos, sem esses campos, continuam
+carregando normalmente.
+
+
+ATUALIZANDO DEPOIS
+----------------------
+Se o código mudar no futuro, repita só o Passo 2 — o .exe antigo pode ser
+substituído pelo novo (os dados continuam intactos, pois ficam fora da
+pasta do programa).

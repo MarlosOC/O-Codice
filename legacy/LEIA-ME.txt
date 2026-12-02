@@ -1,0 +1,16 @@
+VERSÃO ANTIGA (TKINTER) DO CÓDICE DA CAMPANHA
+=============================================
+
+Estes arquivos são a versão anterior do app, em Tkinter, guardados só como referência:
+
+    codice.py                     a versão Tkinter final (tema medieval + laços)
+    codice_backup.py              cópia de antes do tema medieval
+    codice_backup_antes_lacos.py  cópia de antes dos laços
+
+O app atual é o pacote codice/ (Qt), aberto por main.py ou pelo .exe.
+
+Os testes em tests/test_paridade_legado.py usam legacy/codice.py para conferir que a lógica
+nova (sugestões de laços, laços nos dois lados, busca) continua igual à antiga.
+
+Atenção: a versão antiga não conhece a categoria "Personagens de Jogadores". Se os seus
+dados tiverem algum PJ, ela trava ao abrir — use sempre a versão nova.

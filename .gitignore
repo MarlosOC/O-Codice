@@ -1,0 +1,11 @@
+# gerados pelo PyInstaller
+build/
+dist/
+/*.spec
+
+# ambiente e caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist_novo/

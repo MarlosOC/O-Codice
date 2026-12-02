@@ -1,0 +1,7 @@
+# Quebras de linha: LF em tudo (o Python e o Qt leem sem problema); CRLF só nos .bat,
+# que o cmd.exe do Windows exige.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.ttf binary
+*.ico binary
