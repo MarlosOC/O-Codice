@@ -18,6 +18,11 @@ function daUrl(nome, padrao) {
   return n.some(Number.isNaN) ? padrao : Array.isArray(padrao) ? n : n[0];
 }
 
+function foraDoZoom(o) {
+  for (; o; o = o.parent) if (o.userData.foraDoZoom) return true;
+  return false;
+}
+
 export function criarCamera(aspecto) {
   const C = CONFIG.camera;
   const Z = C.zoom;
@@ -27,6 +32,9 @@ export function criarCamera(aspecto) {
   const offsetBase = posBase.clone().sub(alvoBase);
   camera.position.copy(posBase);
   camera.lookAt(alvoBase);
+  // a mesma câmera SEM a paralaxe (só zoom e foco): o que é levado "na mão" (castiçal) se
+  // prende a ela, para não escorregar quando a câmera gira um pouco seguindo o mouse
+  const estavel = camera.clone();
 
   // deslocamento do zoom (translação aplicada à posição e ao alvo)
   const deslocDesejado = new THREE.Vector3();
@@ -58,7 +66,8 @@ export function criarCamera(aspecto) {
       camVirtual.lookAt(alvoBase.clone().add(deslocDesejado));
       camVirtual.updateMatrixWorld();
       raycaster.setFromCamera(ndc, camVirtual);
-      const hit = raycaster.intersectObjects(alvosZoom, true)[0];
+      // o que está na mão (castiçal segurado) não conta: o zoom mira o que está atrás
+      const hit = raycaster.intersectObjects(alvosZoom, true).find((h) => !foraDoZoom(h.object));
       const dir = raycaster.ray.direction;
       const dist = hit ? hit.distance : 3;
       // anda uma fração do caminho até o ponto, sem chegar mais perto que a distância mínima
@@ -104,6 +113,7 @@ export function criarCamera(aspecto) {
   };
   return {
     camera,
+    estavel,
     alvo: alvoBase,
     ligarZoom(elemento, objetos) {
       alvosZoom = objetos;
@@ -168,6 +178,15 @@ export function criarCamera(aspecto) {
         alvoAtualFinal.copy(alvoAtual);
         posFinal.copy(posLivre);
       }
+
+      estavel.position.copy(posFinal);
+      estavel.lookAt(alvoAtualFinal);
+      if (estavel.aspect !== camera.aspect || estavel.fov !== camera.fov) {
+        estavel.aspect = camera.aspect;
+        estavel.fov = camera.fov;
+        estavel.updateProjectionMatrix();
+      }
+      estavel.updateMatrixWorld();
 
       // paralaxe: giro de poucos graus em torno do alvo; menor de perto
       const fPar = (1 - 0.7 * Math.min(1, this.nivelZoom)) * (1 - 0.75 * e);

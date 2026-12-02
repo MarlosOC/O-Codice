@@ -158,21 +158,35 @@ const cenas = {
       await foto('painel-teia');
       await pagina.keyboard.press('Escape');
     }
-    // castiçal: segurar e levar diante da estante
+    // castiçal: segurar só o ergue; subir o cursor e usar o zoom o leva até os livros
     {
+      const posVela = () => pagina.evaluate(() => window.__sala.mesa.castical.position.toArray().map((v) => +v.toFixed(3)));
+      const inicio = await posVela();
       const [x, y] = await tela('castical', -0.06);
       await pagina.mouse.move(x, y);
       await pagina.mouse.down();
+      await quadros(40);
+      const erguida = await posVela();
+      await foto('vela-erguida');
+      // sobe o cursor (o castiçal vai junto, à mesma distância) e aproxima com a roda
       const [ex, ey] = await tela('2-personagem-1');
       for (let i = 1; i <= 20; i++) {
         await pagina.mouse.move(x + ((ex - x) * i) / 20, y + ((ey - y) * i) / 20);
         await pagina.waitForTimeout(25);
       }
-      await quadros(40);
+      for (let i = 0; i < 8; i++) {
+        await pagina.mouse.wheel(0, -100);
+        await pagina.waitForTimeout(60);
+      }
+      await quadros(60);
+      const levada = await posVela();
       await foto('vela-na-mao');
       await pagina.mouse.up();
+      await pagina.waitForTimeout(1800);
+      await pagina.keyboard.press('Escape'); // câmera de volta à vista inicial
       await pagina.waitForTimeout(1200);
       await foto('vela-de-volta');
+      console.log(`castiçal: no lugar ${inicio} · erguido ${erguida} · levado ${levada} · de volta ${await posVela()}`);
     }
     // laços pendentes: o ciano crepita (o primeiro raio vem ~0,4 s depois de ligar)
     {

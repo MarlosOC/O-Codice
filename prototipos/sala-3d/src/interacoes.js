@@ -1,7 +1,8 @@
 // Interações da sala (Fase 3):
 // - passar o mouse: brilho suave e nome do objeto; Espaço (segurado) destaca todos;
 // - clicar: painel provisório (livro, mesa com o mapa, Acervo, Teia, baú);
-// - castiçal: clicar e segurar leva a vela diante da estante; ao soltar, ela volta;
+// - castiçal: clicar e segurar o ergue do lugar; ele acompanha o cursor e a roda (zoom) o
+//   leva junto para perto dos livros; ao soltar, ele volta;
 // - livros: arrastar move o GRUPO do tema dentro da era (arrumação salva no navegador);
 // - Ctrl+K: busca; o livro escolhido desliza para fora e a câmera se aproxima; Esc volta;
 // - L (depuração): liga/desliga "há laços pendentes" (a luz ciano crepita como um raio).
@@ -10,6 +11,7 @@ import { CONFIG } from './config.js';
 import { criarBrilho } from './brilho.js';
 import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso } from './interface.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
+import { velaNaMao } from './apoios.js';
 
 const CHAVE_ARRUMACAO = 'codice-sala3d:ordem-temas-por-era';
 
@@ -131,7 +133,16 @@ export function criarInteracoes(ctx) {
   let estado = 'livre'; // livre | vela | talvez-arrastar | arrastando | talvez-clicar
   let pressao = null; // { x, y, alvo }
   let foco = null; // { volumeId, capitulo }
-  const vela = { origem: mesa.castical.position.clone(), alvo: new THREE.Vector3(), voltando: 0, de: new THREE.Vector3(), anterior: new THREE.Vector3() };
+  const vela = {
+    origem: mesa.castical.position.clone(),
+    alvo: new THREE.Vector3(),
+    voltando: 0,
+    duracao: I.vela.retorno,
+    de: new THREE.Vector3(),
+    anterior: new THREE.Vector3(),
+    profundidade: 0, // do ponto pego, ao longo da direção da câmera
+    pega: [0, 0, 0], // castiçal − ponto pego
+  };
   let arrasto = null;
 
   function definirCursor(c) {
@@ -290,8 +301,16 @@ export function criarInteracoes(ctx) {
       return;
     }
     if (alvo.tipo === 'objeto' && alvo.obj.chave === 'castical') {
+      // pega o castiçal onde ele está: guarda a que distância da câmera foi pego e onde
+      // a mão o segurou, para só erguê-lo (sem salto) e depois levá-lo junto com o zoom
       estado = 'vela';
       vela.voltando = 0;
+      const est = cam.estavel;
+      vela.profundidade = alvo.ponto.clone().sub(est.position).dot(est.getWorldDirection(tmp));
+      vela.pega = [0, 0, 0];
+      const pego = velaSegurada(0, null);
+      vela.pega = mesa.castical.position.toArray().map((v, i) => v - pego[i]);
+      mesa.castical.userData.foraDoZoom = true; // o zoom mira o que está atrás dele
       vela.alvo.copy(mesa.castical.position);
       definirCursor('segurando');
     } else if (alvo.tipo === 'livro') {
@@ -307,6 +326,8 @@ export function criarInteracoes(ctx) {
     if (antes === 'vela') {
       vela.voltando = 1e-6; // começa a animação de volta
       vela.de.copy(mesa.castical.position);
+      vela.duracao = I.vela.retorno * THREE.MathUtils.clamp(vela.de.distanceTo(vela.origem) / 0.6, 1, 2.2);
+      mesa.castical.userData.foraDoZoom = false;
     } else if (antes === 'arrastando') {
       soltarArrasto();
     } else if (antes === 'talvez-arrastar' && pressao?.alvo) {
@@ -363,23 +384,35 @@ export function criarInteracoes(ctx) {
     return c ? c.add(new THREE.Vector3(0, livro.tema.altura / 2 + 0.015, livro.tema.profundidade / 2)) : null;
   }
 
+  // onde fica o castiçal segurado (ver velaNaMao), pelo raio do cursor na câmera sem paralaxe
+  const raioEstavel = new THREE.Raycaster();
+  const semLimite = { x: [-Infinity, Infinity], y: [-Infinity, Infinity], z: [-Infinity, Infinity] };
+  function velaSegurada(levantar, limites) {
+    const est = cam.estavel;
+    raioEstavel.setFromCamera(ndc, est);
+    const r = raioEstavel.ray;
+    return velaNaMao({
+      origem: r.origin.toArray(),
+      direcao: r.direction.toArray(),
+      frente: est.getWorldDirection(new THREE.Vector3()).toArray(),
+      profundidade: vela.profundidade,
+      pega: vela.pega,
+      levantar,
+      limites: limites || semLimite,
+    });
+  }
+
   let hoverLivroId = null;
   function atualizar(dt, tempo) {
-    // castiçal na mão: segue o mouse no plano diante da estante
+    // castiçal na mão: erguido, segue o cursor à mesma distância da câmera (o zoom o leva)
     const V = I.vela;
     if (estado === 'vela') {
-      const p = pontoNoPlanoZ(V.zPlano);
-      if (p) {
-        p.x = THREE.MathUtils.clamp(p.x, ...V.limitesX);
-        p.y = THREE.MathUtils.clamp(p.y, ...V.limitesY);
-        // a chama fica na ponta do cursor
-        vela.alvo.copy(p).sub(mesa.pontoChama.position);
-      }
+      vela.alvo.fromArray(velaSegurada(V.levantar, { x: V.limitesX, y: [vela.origem.y + V.acimaDoTampo, V.alturaMaxima], z: [V.zMinimo, V.zMaximo] }));
       vela.anterior.copy(mesa.castical.position);
       mesa.castical.position.lerp(vela.alvo, 1 - Math.exp(-V.seguir * dt));
     } else if (vela.voltando > 0) {
       vela.anterior.copy(mesa.castical.position);
-      vela.voltando = Math.min(1, vela.voltando + dt / V.retorno);
+      vela.voltando = Math.min(1, vela.voltando + dt / vela.duracao);
       const s = vela.voltando;
       const e = s * s * (3 - 2 * s);
       mesa.castical.position.lerpVectors(vela.de, vela.origem, e);

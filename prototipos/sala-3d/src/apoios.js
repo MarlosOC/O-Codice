@@ -35,6 +35,33 @@ export function dentroDoMapa(lx, ly, largura, comprimento) {
   return Math.abs(lx) <= largura / 2 && Math.abs(ly) <= comprimento / 2;
 }
 
+// ------------------------------------------------------------------ castiçal na mão
+// Onde fica o castiçal segurado. O ponto em que ele foi pego segue o cursor a uma
+// profundidade FIXA em relação à câmera (a que tinha ao ser pego), e o castiçal fica
+// "levantar" metros acima disso. Assim, clicar só o ergue do lugar; o zoom, que anda com a
+// câmera, leva-o junto para perto dos livros. Nunca desce abaixo do tampo nem entra nas
+// paredes ou na estante (limites: { x: [min, max], y: [...], z: [...] }).
+// - origem, direcao: o raio do cursor (direção unitária); frente: para onde a câmera olha;
+// - profundidade: distância do ponto pego ao plano da câmera, medida ao longo de "frente";
+// - pega: castiçal − ponto pego (para não dar um salto ao segurar).
+// Ao bater num limite, o castiçal recua pelo raio do cursor (fica sob a mão, mais perto da
+// câmera), em vez de escorregar para fora dele; no mínimo a "pertoMinimo" da câmera.
+export function velaNaMao({ origem, direcao, frente, profundidade, pega, levantar, limites, pertoMinimo = 0.35 }) {
+  const cosseno = direcao[0] * frente[0] + direcao[1] * frente[1] + direcao[2] * frente[2];
+  let t = profundidade / Math.max(cosseno, 1e-3);
+  const k = [0, 1, 2].map((i) => origem[i] + pega[i] + (i === 1 ? levantar : 0)); // p = k + direção·t
+  const lim = [limites.x, limites.y, limites.z];
+  for (let i = 0; i < 3; i++) {
+    const [a, b] = lim[i];
+    const v = k[i] + direcao[i] * t;
+    if (v < a && direcao[i] < 0) t = Math.min(t, (a - k[i]) / direcao[i]);
+    if (v > b && direcao[i] > 0) t = Math.min(t, (b - k[i]) / direcao[i]);
+  }
+  t = Math.max(t, pertoMinimo);
+  const prender = (v, [a, b]) => Math.min(b, Math.max(a, v));
+  return [0, 1, 2].map((i) => prender(k[i] + direcao[i] * t, lim[i]));
+}
+
 // ------------------------------------------------------------------ teias
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const soma = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

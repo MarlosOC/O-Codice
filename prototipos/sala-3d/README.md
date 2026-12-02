@@ -34,7 +34,7 @@ npm run dev          # abre em http://localhost:5173
 | **Espaço** (segurado) | destaca todos os pontos interativos |
 | clicar num livro | painel provisório com título, volume e capítulos |
 | clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
-| clicar e segurar o castiçal | leva a vela diante da estante; ao soltar, ela volta |
+| clicar e segurar o castiçal | ergue o castiçal; ele segue o cursor e a roda o leva até os livros; ao soltar, ele volta |
 | arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
 | **Ctrl+K** | busca (tolera acentos e pequenos erros); Enter leva até o livro |
 | **Esc** | fecha o painel / volta à vista inicial |

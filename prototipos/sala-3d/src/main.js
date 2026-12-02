@@ -159,6 +159,7 @@ window.__sala = {
   camera: cam.camera,
   luzes,
   livros,
+  mesa,
   interacoes,
   pos,
   poeira,

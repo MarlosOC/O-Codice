@@ -52,13 +52,17 @@ export const CONFIG = {
     saidaLivro: 0.13,
     levantarArrasto: 0.035,
     limiarArrastoPx: 6,
-    // castiçal: plano diante da estante onde a vela acompanha o mouse
+    // castiçal: clicar e segurar só o ergue do lugar; ele acompanha o cursor à mesma
+    // distância da câmera, e o zoom (roda) o leva junto para perto dos livros
     vela: {
-      zPlano: -1.95,
-      limitesX: [-1.95, 1.95],
-      limitesY: [0.35, 2.75],
+      levantar: 0.15, // metros que sobe ao ser pego
+      acimaDoTampo: 0.04, // nunca desce mais que isto acima de onde estava (o tampo)
+      limitesX: [-1.95, 1.95], // longe das paredes
+      alturaMaxima: 2.75,
+      zMinimo: -2.42, // diante da estante (frente dos livros em -2.58)
+      zMaximo: 2.2,
       seguir: 12, // rapidez com que acompanha o mouse
-      retorno: 0.7, // segundos para voltar ao lugar
+      retorno: 0.7, // segundos para voltar ao lugar (mais, se estiver longe; até 2,2×)
     },
     // "há laços pendentes": a luz ciano crepita como um raio de tempos em tempos
     raio: { intervalo: [2.5, 6.5], forca: 9, alcanceExtra: 2.5 },

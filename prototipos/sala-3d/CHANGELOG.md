@@ -1,5 +1,22 @@
 # Sala 3D — o que mudou
 
+## Interação — o castiçal se ergue no lugar e vai com o zoom
+
+- Antes, ao segurar o castiçal, ele ia para um plano fixo diante da estante, a 1,2 m de onde
+  estava. Para um cursor sobre a mesa, o ponto naquele plano ficava abaixo do tampo, e o
+  castiçal saltava para fora da mesa e para baixo dela.
+- Agora, ao segurar, ele só se ergue 15 cm, no mesmo lugar. Continua acompanhando o cursor,
+  mas à mesma distância da câmera em que foi pego, e com o ponto pego sob a mão (sem salto).
+- Para levá-lo até os livros: suba o cursor e use a roda. O zoom anda com a câmera e leva o
+  castiçal junto; o zoom mira o que está atrás dele, não o próprio castiçal.
+- Limites: nunca abaixo da altura do tampo, nem dentro das paredes ou da estante. Ao bater
+  num limite, ele recua pelo raio do cursor (mais perto da câmera) em vez de escorregar para
+  o lado. Ao soltar, volta ao lugar no papel, mais devagar se estiver longe.
+- Ele se prende à câmera sem a paralaxe, porque o leve giro que segue o mouse o fazia
+  escorregar 8 cm só de segurar.
+- Conta em `src/apoios.js` (`velaNaMao`), com teste (35 no total). Ajustes em
+  `CONFIG.interacao.vela`. Capturas: `*-vela-erguida`, `*-vela-na-mao`, `*-vela-de-volta`.
+
 ## Física — teias presas de verdade, castiçal sobre o mapa
 
 **Teias de aranha**
