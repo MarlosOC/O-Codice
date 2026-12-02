@@ -1,29 +1,24 @@
-// Gera data/exemplo.json: a era 1 com as entradas reais do app (copiadas uma vez) e
-// eras fictícias, determinísticas, para testar várias eras e o transbordo de volumes.
+// Gera data/exemplo.json: oito eras fictícias, determinísticas, para testar várias eras e o
+// transbordo de volumes. A era 1 vem de ferramentas/primeira-era-ficticia.json: poucas
+// entradas completas, no formato do codice_dados.json (laços, crônica, ficha de jogador).
 //
 // Uso:
-//   node ferramentas/gerar-exemplo.mjs --real "%APPDATA%\CodiceDaCampanha\codice_dados.json"
-//       copia as entradas reais (só leitura do arquivo do app) para a era 1
 //   node ferramentas/gerar-exemplo.mjs
-//       mantém a era 1 que já está em data/exemplo.json e refaz as fictícias
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+//   node ferramentas/gerar-exemplo.mjs --real "%APPDATA%\CodiceDaCampanha\codice_dados.json"
+//       põe as entradas REAIS do app na era 1 (só lê o arquivo do app). Só para olhar no
+//       próprio computador: o repositório é público, NÃO faça commit do resultado.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const destino = join(raiz, 'data', 'exemplo.json');
 const i = process.argv.indexOf('--real');
+const real = i >= 0;
 
-let primeira;
-if (i >= 0) {
-  const app = JSON.parse(readFileSync(process.argv[i + 1], 'utf8'));
-  primeira = app.entries;
-} else if (existsSync(destino)) {
-  primeira = JSON.parse(readFileSync(destino, 'utf8')).eras[0].entradas;
-} else {
-  console.error('Sem data/exemplo.json: rode uma vez com --real <arquivo do app>.');
-  process.exit(1);
-}
+const primeira = real
+  ? JSON.parse(readFileSync(process.argv[i + 1], 'utf8')).entries
+  : JSON.parse(readFileSync(join(raiz, 'ferramentas', 'primeira-era-ficticia.json'), 'utf8'));
 
 // ---------------------------------------------------------------- nomes fictícios
 let s = 20261201;
@@ -64,7 +59,7 @@ const plano = [
   { nome: 'Oitava Era', qtd: { personagem: 2, jogador: 1, local: 3, evento: 1, faccao: 2, item: 1, lore: 1 } },
 ];
 
-const eras = [{ numero: 1, nome: 'Primeira Era', ficticia: false, entradas: primeira }];
+const eras = [{ numero: 1, nome: 'Primeira Era', ficticia: !real, entradas: primeira }];
 plano.forEach((p, k) => {
   const numero = k + 2;
   const entradas = [];
@@ -91,8 +86,10 @@ plano.forEach((p, k) => {
 });
 
 const saida = {
-  descricao: 'Dados de exemplo do protótipo da sala 3D. A era 1 tem as entradas reais do app ' +
-    '(cópia, no formato do codice_dados.json); as demais eras são fictícias (ferramentas/gerar-exemplo.mjs).',
+  descricao: real
+    ? 'Dados de exemplo do protótipo da sala 3D. A era 1 tem as entradas REAIS do app: não faça commit.'
+    : 'Dados de exemplo do protótipo da sala 3D, todos fictícios (ferramentas/gerar-exemplo.mjs). ' +
+      'A era 1 tem poucas entradas completas, no formato do codice_dados.json.',
   eras,
 };
 writeFileSync(destino, JSON.stringify(saida, null, 1) + '\n', 'utf8');

@@ -43,8 +43,11 @@ npm run dev          # abre em http://localhost:5173
 | **F2** (depuração) | contador de FPS |
 
 ## Dados e testes
-- `data/exemplo.json`: eras com entradas no formato do app. A era 1 tem as entradas reais
-  (copiadas uma vez); as outras são fictícias. Refazer: `node ferramentas/gerar-exemplo.mjs`.
+- `data/exemplo.json`: eras com entradas fictícias no formato do app. A era 1
+  (`ferramentas/primeira-era-ficticia.json`) tem poucas entradas completas, com laços,
+  crônica e ficha de jogador. Refazer: `node ferramentas/gerar-exemplo.mjs`. Com
+  `--real <codice_dados.json>`, a era 1 recebe as entradas reais do app, só para olhar no
+  computador: o repositório é público, não faça commit disso.
 - `src/acervo.js`: regras da estante (capítulo = entrada, volume por tema, até 200 capítulos,
   tamanhos por tema, ordem dos temas e das eras, reordenação à mão), sem three.js.
 - `src/busca.js`: busca tolerante (acentos, maiúsculas, letras trocadas/faltando), sem DOM.

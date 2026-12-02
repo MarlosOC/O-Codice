@@ -208,7 +208,7 @@ const cenas = {
     {
       await pagina.keyboard.press('Control+k');
       await quadros(10);
-      await pagina.keyboard.type('pahndalim', { delay: 40 });
+      await pagina.keyboard.type('pedarvali', { delay: 40 }); // Pedravale, com dois erros
       await quadros(10);
       await foto('busca');
       await pagina.keyboard.press('Enter');

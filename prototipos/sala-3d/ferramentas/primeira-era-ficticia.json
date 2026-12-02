@@ -1,0 +1,166 @@
+[
+ {
+  "id": "e1a0000001",
+  "category": "local",
+  "name": "Pedravale",
+  "summary": "Ponto de partida na sessão 1: a cidade onde os aventureiros foram chamados para uma missão em Vau de Sálvia pelo regente Aldren Vasquel.",
+  "tags": ["Cidade"],
+  "related": [{ "name": "Aldren Vasquel", "category": "personagem" }],
+  "log": [
+   {
+    "session": "01/01/2100",
+    "text": "A Cidade das Pontes\n\nI. Do Princípio\n\nOnde o rio Lento se abre em sete braços antes de chegar ao mar, ergueram os primeiros pedreiros uma ponte de pedra cinzenta, e depois outra, e outra, até que a cidade inteira passou a viver sobre a água. Os barqueiros dizem que Pedravale tem mais pontes que ruas, e mais segredos que pontes.\n\nII. Dos Dias Presentes\n\nHoje a cidade é governada por um conselho de mestres de guilda, presidido pelo regente. Nas noites de névoa, as lanternas das pontes se acendem uma a uma, e quem as acende nunca é visto."
+   }
+  ],
+  "createdAt": "2100-01-01T15:00:00.000000",
+  "updatedAt": "2100-01-01T15:02:00.000000"
+ },
+ {
+  "id": "e1a0000002",
+  "category": "personagem",
+  "name": "Aldren Vasquel",
+  "summary": "Regente de Pedravale, presidente do Conselho das Guildas.",
+  "tags": ["Líder", "Regente", "Cavaleiro"],
+  "related": [{ "name": "Pedravale", "category": "local" }],
+  "log": [
+   {
+    "session": "01/01/2100",
+    "text": "Aldren Vasquel tem a postura de quem passou a juventude de armadura e a velhice atrás de uma mesa. Fala pouco, ouve muito e nunca esquece uma dívida, seja de ouro ou de honra."
+   }
+  ],
+  "createdAt": "2100-01-01T15:01:00.000000",
+  "updatedAt": "2100-01-01T15:01:00.000000"
+ },
+ {
+  "id": "e1a0000003",
+  "category": "jogador",
+  "name": "Corvan",
+  "summary": "Chamado por Aldren Vasquel para investigar os desaparecimentos em Vau de Sálvia.",
+  "tags": ["Jogador", "Necromante"],
+  "aliases": [],
+  "related": [],
+  "log": [
+   {
+    "session": "01/01/2100",
+    "text": "Corvan cresceu entre os coveiros de Pedravale e aprendeu cedo que os mortos falam, para quem sabe perguntar."
+   }
+  ],
+  "createdAt": "2100-01-01T19:00:00.000000",
+  "updatedAt": "2100-01-01T19:10:00.000000",
+  "pj": {
+   "raca": "Humano",
+   "classe": "Necromante",
+   "nascimento": "Pedravale",
+   "historia": "Corvan cresceu entre os coveiros de Pedravale e aprendeu cedo que os mortos falam, para quem sabe perguntar.",
+   "filiacoes": []
+  }
+ },
+ {
+  "id": "e1a0000004",
+  "category": "jogador",
+  "name": "Ilsa",
+  "summary": "Chamada por Aldren Vasquel para guiar o grupo pelas trilhas do norte.",
+  "tags": ["Druida"],
+  "aliases": [],
+  "related": [],
+  "log": [],
+  "createdAt": "2100-01-01T19:05:00.000000",
+  "updatedAt": "2100-01-01T19:05:00.000000",
+  "pj": {
+   "raca": "Humana",
+   "classe": "Druida",
+   "nascimento": "Pedravale",
+   "historia": "Ilsa conhece cada pedra das trilhas do norte e não confia em ninguém que nunca dormiu ao relento.",
+   "filiacoes": []
+  }
+ },
+ {
+  "id": "e1a0000005",
+  "category": "jogador",
+  "name": "Mirto",
+  "summary": "Chamado por Aldren Vasquel; diz que veio pelo ouro, e talvez seja verdade.",
+  "tags": ["Ladino"],
+  "aliases": [],
+  "related": [],
+  "log": [],
+  "createdAt": "2100-01-01T19:10:00.000000",
+  "updatedAt": "2100-01-01T19:10:00.000000",
+  "pj": {
+   "raca": "Meio-elfo",
+   "classe": "Ladino",
+   "nascimento": "",
+   "historia": "Mirto não conta a mesma história duas vezes, e nenhuma delas explica as cicatrizes nas mãos.",
+   "filiacoes": []
+  }
+ },
+ {
+  "id": "e1a0000006",
+  "category": "personagem",
+  "name": "Bram Telhado",
+  "summary": "Taverneiro de Vau de Sálvia, dono da Estalagem do Telhado Torto.",
+  "tags": ["Taverneiro", "Vau de Sálvia"],
+  "aliases": [],
+  "related": [{ "name": "Vau de Sálvia", "category": "local", "type": "ligado" }],
+  "log": [
+   {
+    "session": "01/01/2100",
+    "text": "Bram Telhado tem o rosto largo e corado de quem passa o dia entre o fogão e o barril. Sabe de tudo o que se diz em Vau de Sálvia, e de metade do que não se diz."
+   },
+   {
+    "session": "",
+    "text": "Ofereceu quartos pela metade do preço em troca de notícias de Pedravale."
+   }
+  ],
+  "createdAt": "2100-01-01T20:30:00.000000",
+  "updatedAt": "2100-01-01T20:40:00.000000"
+ },
+ {
+  "id": "e1a0000007",
+  "category": "local",
+  "name": "Vau de Sálvia",
+  "summary": "Vila ao norte de Pedravale, construída sobre as ruínas de uma cidade mais antiga.",
+  "tags": ["Vila"],
+  "aliases": [],
+  "related": [],
+  "log": [
+   {
+    "session": "01/01/2100",
+    "text": "I. Do Que Foi\n\nNo sopé das colinas de sálvia, onde o rio pode ser atravessado a pé no verão, havia uma cidade que ninguém mais sabe nomear. Os camponeses ainda acham moedas de um rei esquecido quando aram a terra.\n\nII. Do Que É\n\nA vila de hoje tem uma estalagem, um moinho e um templo pequeno demais para o sino que carrega."
+   }
+  ],
+  "createdAt": "2100-01-01T20:35:00.000000",
+  "updatedAt": "2100-01-01T20:35:00.000000"
+ },
+ {
+  "id": "e1a0000008",
+  "category": "item",
+  "name": "Medalhão de Durnok",
+  "summary": "Encontrado numa mina abandonada a um dia de Vau de Sálvia.",
+  "tags": ["Medalhão", "Religião", "Anão"],
+  "aliases": [],
+  "related": [{ "name": "Vau de Sálvia", "category": "local", "type": "ligado" }],
+  "log": [
+   { "session": "08/01/2100", "text": "Medalhão de bronze com o símbolo de um deus anão da forja." },
+   { "session": "", "text": "Valor estimado: 50 peças de ouro." }
+  ],
+  "createdAt": "2100-01-08T23:00:00.000000",
+  "updatedAt": "2100-01-08T23:01:00.000000"
+ },
+ {
+  "id": "e1a0000009",
+  "category": "evento",
+  "name": "Morte de Edra",
+  "summary": "",
+  "tags": ["Curandeira", "Vau de Sálvia"],
+  "aliases": [],
+  "related": [],
+  "log": [
+   {
+    "session": "15/01/2100",
+    "text": "Edra, a curandeira da vila, foi atacada de surpresa na estrada do moinho. Ninguém viu o agressor, só as marcas de garras na terra molhada."
+   }
+  ],
+  "createdAt": "2100-01-15T23:00:00.000000",
+  "updatedAt": "2100-01-15T23:00:00.000000"
+ }
+]
