@@ -1,0 +1,123 @@
+// Lógica pura do acervo (sem three.js): transforma eras e entradas em volumes e decide
+// onde cada volume fica na estante. Testada em tests/acervo.test.mjs.
+//
+// Regras (pedido da Fase 2):
+// - cada entrada é um capítulo; cada tema (categoria) de cada era tem seus volumes;
+// - um volume comporta até CAPITULOS_POR_VOLUME capítulos; a entrada seguinte abre o
+//   próximo volume do mesmo tema (em ordem de criação);
+// - dentro de cada era, os volumes ficam agrupados por tema, na ordem de TEMAS;
+// - o tamanho do volume é fixo por tema (não engrossa com os capítulos).
+
+export const CAPITULOS_POR_VOLUME = 200;
+
+// Ordem = da esquerda para a direita na prateleira (escolhida pelo usuário: por tamanho,
+// do maior para o menor). Medidas em metros: altura, espessura (lombada), profundidade.
+// Cores do couro: as cores "tinta" das categorias do app (codice/modelo.py), escurecidas e
+// dessaturadas para parecerem couro envelhecido.
+export const TEMAS = [
+  { chave: 'lore', rotulo: 'Lore', lombada: 'LORE', altura: 0.335, espessura: 0.07, profundidade: 0.25, couro: '#4b3656' },
+  { chave: 'local', rotulo: 'Locais', lombada: 'LOCAIS', altura: 0.315, espessura: 0.065, profundidade: 0.235, couro: '#2f4936' },
+  { chave: 'faccao', rotulo: 'Facções', lombada: 'FACÇÕES', altura: 0.3, espessura: 0.06, profundidade: 0.225, couro: '#343f5e' },
+  { chave: 'personagem', rotulo: 'Personagens', lombada: 'PERSONAGENS', altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#62302f' },
+  { chave: 'jogador', rotulo: 'Personagens de Jogadores', lombada: 'JOGADORES', altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#234650' },
+  { chave: 'evento', rotulo: 'Eventos', lombada: 'EVENTOS', altura: 0.255, espessura: 0.05, profundidade: 0.195, couro: '#5f4a22' },
+  { chave: 'item', rotulo: 'Itens', lombada: 'ITENS', altura: 0.255, espessura: 0.05, profundidade: 0.195, couro: '#55391f' },
+];
+export const TEMA = Object.fromEntries(TEMAS.map((t) => [t.chave, t]));
+const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no app)
+
+export function romano(n) {
+  const tabela = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
+    [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let s = '';
+  for (const [v, r] of tabela) while (n >= v) { s += r; n -= v; }
+  return s;
+}
+
+function quando(e) {
+  return e.createdAt || e.updatedAt || '';
+}
+
+// Volumes de uma era, na ordem da prateleira (tema a tema, volume a volume).
+export function volumesDaEra(era, capitulosPorVolume = CAPITULOS_POR_VOLUME) {
+  const porTema = new Map(TEMAS.map((t) => [t.chave, []]));
+  for (const e of era.entradas || []) {
+    const chave = TEMA[e.category] ? e.category : TEMA_PADRAO;
+    porTema.get(chave).push(e);
+  }
+  const volumes = [];
+  for (const t of TEMAS) {
+    // ordem de criação; o índice original desempata (sort é estável)
+    const entradas = porTema.get(t.chave).slice().sort((a, b) => (quando(a) < quando(b) ? -1 : quando(a) > quando(b) ? 1 : 0));
+    for (let i = 0; i < entradas.length; i += capitulosPorVolume) {
+      const capitulos = entradas.slice(i, i + capitulosPorVolume);
+      const numero = i / capitulosPorVolume + 1;
+      volumes.push({
+        id: `${era.numero}-${t.chave}-${numero}`,
+        era: era.numero,
+        nomeEra: era.nome,
+        tema: t.chave,
+        rotuloTema: t.rotulo,
+        numero,
+        titulo: `${t.rotulo}, volume ${romano(numero)}`,
+        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '' })),
+        cheio: capitulos.length >= capitulosPorVolume,
+      });
+    }
+  }
+  return volumes;
+}
+
+// Ordem das eras nas metades de prateleira: lista de códigos "<nível><lado>", com o nível
+// contado de cima (1) para baixo (6) e o lado E (esquerda) ou D (direita).
+// Posição i da lista = era i+1.
+export const ORDENS_ERAS = {
+  'linha-a-linha': ['1E', '1D', '2E', '2D', '3E', '3D', '4E', '4D', '5E', '5D', '6E', '6D'],
+  'coluna-esquerda-primeiro': ['1E', '2E', '3E', '4E', '5E', '6E', '1D', '2D', '3D', '4D', '5D', '6D'],
+  'de-baixo-para-cima': ['6E', '6D', '5E', '5D', '4E', '4D', '3E', '3D', '2E', '2D', '1E', '1D'],
+};
+
+export function codigoMetade(m) {
+  return `${m.nivel + 1}${m.lado === 'esquerda' ? 'E' : 'D'}`;
+}
+
+// Distribui os volumes de cada era na sua metade de prateleira.
+// metades: [{ nivel, lado, x0, x1, yPiso, zFrente }] (de estante.js)
+// Devolve { livros: [{ volume, tema, x, y, z, ... }], avisos: [texto] }.
+export function arrumar(eras, metades, ordem, opcoes = {}) {
+  const { margem = 0.02, folga = 0.003, entreTemas = 0.025, recuo = 0.012 } = opcoes;
+  const porCodigo = new Map(metades.map((m) => [codigoMetade(m), m]));
+  const livros = [];
+  const avisos = [];
+  const eraPorNumero = new Map(eras.map((e) => [e.numero, e]));
+  ordem.forEach((codigo, i) => {
+    const era = eraPorNumero.get(i + 1);
+    if (!era) return;
+    const m = porCodigo.get(codigo);
+    if (!m) {
+      avisos.push(`Era ${era.numero}: metade "${codigo}" não existe na estante.`);
+      return;
+    }
+    let x = m.x0 + margem;
+    let temaAnterior = null;
+    for (const v of volumesDaEra(era)) {
+      const t = TEMA[v.tema];
+      if (temaAnterior && temaAnterior !== v.tema) x += entreTemas;
+      temaAnterior = v.tema;
+      if (x + t.espessura > m.x1 - margem) {
+        avisos.push(`Era ${era.numero}: não cabem todos os volumes na metade ${codigo}; ${v.titulo} e os seguintes ficaram de fora.`);
+        break;
+      }
+      livros.push({
+        volume: v,
+        tema: t,
+        metade: codigo,
+        x: x + t.espessura / 2,
+        y: m.yPiso + t.altura / 2,
+        z: m.zFrente - recuo - t.profundidade / 2,
+      });
+      x += t.espessura + folga;
+    }
+  });
+  return { livros, avisos };
+}

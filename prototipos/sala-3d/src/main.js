@@ -9,6 +9,10 @@ import { criarPoeira } from './particulas.js';
 import { criarCamera } from './camera.js';
 import { criarPos } from './pos.js';
 import { criarDepuracao } from './depuracao.js';
+import { arrumar, ORDENS_ERAS } from './acervo.js';
+import { criarLivros } from './livros.js';
+import { carregarFonte } from './lombadas.js';
+import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
@@ -35,6 +39,24 @@ const estante = criarEstante();
 const mesa = criarMesa();
 cena.add(sala.grupo, estante.grupo, mesa.grupo);
 
+// livros a partir dos dados (a fonte das lombadas precisa estar carregada antes do canvas)
+await carregarFonte();
+const ordemEras = ORDENS_ERAS[params.get('ordem')] || CONFIG.estante.ordemEras;
+// ?estresse: as 12 eras cheias (3 volumes de cada tema), para medir a estante lotada
+const eras = params.has('estresse')
+  ? Array.from({ length: 12 }, (_, k) => ({
+      numero: k + 1,
+      nome: `Era ${k + 1}`,
+      entradas: ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item'].flatMap((cat) =>
+        Array.from({ length: 600 }, (_, i) => ({ id: `${k}-${cat}-${i}`, category: cat, name: `${cat} ${i}`, createdAt: String(i).padStart(5, '0') }))
+      ),
+    }))
+  : dados.eras;
+const arrumacao = arrumar(eras, estante.metades, ordemEras);
+for (const a of arrumacao.avisos) console.warn(a);
+const livros = criarLivros(arrumacao, renderer);
+cena.add(livros.grupo);
+
 const luzes = criarLuzes(cena, {
   contJanela: sala.contJanela,
   pontoChama: mesa.pontoChama,
@@ -46,7 +68,7 @@ const poeira = criarPoeira(luzes.feixe);
 cena.add(poeira.pontos);
 
 const cam = criarCamera(window.innerWidth / window.innerHeight);
-cam.ligarZoom(renderer.domElement, [sala.grupo, estante.grupo, mesa.grupo]);
+cam.ligarZoom(renderer.domElement, [sala.grupo, estante.grupo, mesa.grupo, livros.grupo]);
 const pos = criarPos(renderer, cena, cam.camera);
 const depuracao = criarDepuracao(renderer);
 
@@ -115,4 +137,6 @@ window.__sala = {
   cena,
   camera: cam.camera,
   luzes,
+  livros,
+  arrumacao,
 };

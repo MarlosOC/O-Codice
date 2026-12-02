@@ -1,0 +1,101 @@
+// Testes da lógica do acervo: node --test (ou npm test)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { volumesDaEra, arrumar, romano, ORDENS_ERAS, TEMAS, CAPITULOS_POR_VOLUME } from '../src/acervo.js';
+
+const entrada = (category, n, dia = n) => ({
+  id: `${category}-${n}`,
+  category,
+  name: `${category} ${n}`,
+  createdAt: `2026-01-01T00:00:${String(dia % 60).padStart(2, '0')}.${String(n).padStart(6, '0')}`,
+});
+
+test('romanos', () => {
+  assert.equal(romano(1), 'I');
+  assert.equal(romano(4), 'IV');
+  assert.equal(romano(9), 'IX');
+  assert.equal(romano(12), 'XII');
+  assert.equal(romano(40), 'XL');
+});
+
+test('um volume por tema enquanto não passa de 200 capítulos', () => {
+  const era = { numero: 1, nome: 'I', entradas: [entrada('local', 1), entrada('personagem', 2), entrada('local', 3)] };
+  const v = volumesDaEra(era);
+  assert.deepEqual(v.map((x) => x.id), ['1-local-1', '1-personagem-1']);
+  assert.equal(v[0].capitulos.length, 2);
+});
+
+test('a entrada 201 abre o volume seguinte', () => {
+  const entradas = Array.from({ length: 401 }, (_, i) => entrada('evento', i + 1));
+  const v = volumesDaEra({ numero: 3, nome: 'III', entradas });
+  assert.deepEqual(v.map((x) => x.capitulos.length), [200, 200, 1]);
+  assert.deepEqual(v.map((x) => x.numero), [1, 2, 3]);
+  assert.equal(v[1].capitulos[0].numero, 201);
+  assert.equal(v[0].cheio, true);
+  assert.equal(v[2].cheio, false);
+  assert.equal(CAPITULOS_POR_VOLUME, 200);
+});
+
+test('capítulos em ordem de criação, não na ordem do arquivo', () => {
+  const entradas = [entrada('item', 3), entrada('item', 1), entrada('item', 2)];
+  const [v] = volumesDaEra({ numero: 1, nome: 'I', entradas });
+  assert.deepEqual(v.capitulos.map((c) => c.id), ['item-1', 'item-2', 'item-3']);
+});
+
+test('volumes agrupados por tema, na ordem de TEMAS (por tamanho)', () => {
+  const entradas = [entrada('item', 1), entrada('lore', 2), entrada('personagem', 3), entrada('lore', 4), entrada('local', 5)];
+  const temas = volumesDaEra({ numero: 1, nome: 'I', entradas }).map((v) => v.tema);
+  assert.deepEqual(temas, ['lore', 'local', 'personagem', 'item']);
+  assert.deepEqual(TEMAS.map((t) => t.chave), ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item']);
+});
+
+test('tamanho fixo por tema, com as relações pedidas', () => {
+  const t = Object.fromEntries(TEMAS.map((x) => [x.chave, x]));
+  assert.equal(t.personagem.altura, t.jogador.altura);
+  assert.equal(t.personagem.espessura, t.jogador.espessura);
+  assert.equal(t.evento.altura, t.item.altura);
+  assert.ok(t.lore.altura > t.local.altura && t.lore.altura > t.personagem.altura);
+  assert.ok(t.evento.altura < t.personagem.altura);
+  assert.ok(t.faccao.altura !== t.local.altura && t.faccao.altura !== t.personagem.altura);
+});
+
+test('categoria desconhecida vira personagem (como no app)', () => {
+  const [v] = volumesDaEra({ numero: 1, nome: 'I', entradas: [{ id: 'x', category: 'dragao', name: 'X' }] });
+  assert.equal(v.tema, 'personagem');
+});
+
+test('arrumar: cada era na sua metade, em ordem, sem sobreposição', () => {
+  const metades = [];
+  for (let nivel = 0; nivel < 6; nivel++) for (const lado of ['esquerda', 'direita']) {
+    metades.push({ nivel, lado, x0: lado === 'esquerda' ? -1.8 : 0.1, x1: lado === 'esquerda' ? -0.1 : 1.8, yPiso: 2 - nivel * 0.4, zFrente: 0 });
+  }
+  const eras = [
+    { numero: 1, nome: 'I', entradas: [entrada('local', 1), entrada('lore', 2)] },
+    { numero: 2, nome: 'II', entradas: Array.from({ length: 450 }, (_, i) => entrada('personagem', i)) },
+  ];
+  const { livros, avisos } = arrumar(eras, metades, ORDENS_ERAS['linha-a-linha']);
+  assert.deepEqual(avisos, []);
+  assert.deepEqual(livros.filter((l) => l.volume.era === 1).map((l) => l.metade), ['1E', '1E']);
+  assert.ok(livros.filter((l) => l.volume.era === 2).every((l) => l.metade === '1D'));
+  // da esquerda para a direita, sem encostar
+  const e2 = livros.filter((l) => l.volume.era === 2);
+  for (let i = 1; i < e2.length; i++) {
+    assert.ok(e2[i].x - e2[i].tema.espessura / 2 >= e2[i - 1].x + e2[i - 1].tema.espessura / 2);
+  }
+  // apoiados no piso da prateleira
+  for (const l of livros) assert.ok(Math.abs(l.y - l.tema.altura / 2 - metades.find((m) => `${m.nivel + 1}${m.lado[0].toUpperCase()}` === l.metade).yPiso) < 1e-9);
+});
+
+test('arrumar: avisa quando os volumes não cabem na metade', () => {
+  const metades = [{ nivel: 0, lado: 'esquerda', x0: 0, x1: 0.2, yPiso: 0, zFrente: 0 }];
+  const eras = [{ numero: 1, nome: 'I', entradas: TEMAS.map((t, i) => entrada(t.chave, i)) }];
+  const { livros, avisos } = arrumar(eras, metades, ['1E']);
+  assert.ok(livros.length < TEMAS.length);
+  assert.equal(avisos.length, 1);
+});
+
+test('as ordens de eras usam as 12 metades, cada uma uma vez', () => {
+  for (const [nome, ordem] of Object.entries(ORDENS_ERAS)) {
+    assert.equal(new Set(ordem).size, 12, nome);
+  }
+});

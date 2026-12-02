@@ -1,5 +1,38 @@
 # Sala 3D — o que mudou
 
+## Fase 2 — a estante gerada por dados
+
+**Antes da fase (ajustes pedidos)**
+- Zoom com a roda do mouse: a câmera desliza na direção do ponto sob o cursor, de forma
+  contínua (sem degraus) e chega bem perto da estante; afastando, volta exatamente à vista inicial.
+- A poeira se espalha por todo o feixe de luar (antes se acumulava perto da janela).
+
+**Os dados**
+- `data/exemplo.json` com 8 eras e 1.793 entradas. A Primeira Era tem as 9 entradas reais do
+  app (copiadas, no mesmo formato); da Segunda à Oitava são fictícias, com quantidades
+  variadas — a Terceira tem 430 personagens e 215 locais, a Quinta 410 eventos — para testar
+  volumes que enchem. As eras 9 a 12 ficam vazias.
+
+**As regras**
+- Cada entrada é um capítulo. Cada tema de cada era tem seus volumes; um volume leva até 200
+  capítulos, em ordem de criação, e a entrada 201 abre o volume seguinte.
+- Dentro da era, os volumes ficam agrupados por tema, do maior para o menor: Lore, Locais,
+  Facções, Personagens, Jogadores, Eventos, Itens.
+- Tamanho fixo por tema (o volume não engrossa): Lore o maior; Locais; Facções com tamanho
+  próprio, entre Locais e Personagens; Personagens e Jogadores iguais; Eventos e Itens os menores.
+- As eras ocupam as metades de prateleira linha a linha (era 1 no alto à esquerda, era 2 no
+  alto à direita…). A ordem é uma configuração (`estante.ordemEras` em `src/config.js`), com
+  outras duas prontas para testar pela URL.
+- Essas regras ficam em `src/acervo.js`, separadas do 3D, com 10 testes (`npm test`).
+
+**Os livros**
+- Couro na cor de cada categoria do app, escurecida para parecer envelhecida, com nervuras,
+  filetes dourados e, na lombada, a era no alto, o tema em letras empilhadas (fonte Cinzel, a
+  mesma do app) e o volume embaixo. O dourado é metálico e reflete a luz.
+- As lombadas são desenhadas em canvas e reunidas em um atlas; todos os livros de um atlas
+  são uma única malha instanciada. Com as 12 eras cheias (252 volumes) a sala segue a
+  60 FPS em 1920×1080 com pixel ratio 2.
+
 ## Fase 1 — estrutura, câmera e luz
 
 **A sala**

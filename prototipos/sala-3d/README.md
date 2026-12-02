@@ -18,6 +18,16 @@ npm run dev          # abre em http://localhost:5173
 | `?t=3` | congela o tempo (vela, ciano, poeira) — capturas reprodutíveis |
 | `?claro` | luz forte para inspecionar a geometria |
 | `?cam=1.05,1.45,2.3&alvo=-1.05,1.33,-3&fov=50` | experimenta outra câmera sem editar o config |
+| `?ordem=coluna-esquerda-primeiro` | outra ordem das eras nas prateleiras (também `de-baixo-para-cima`) |
+| `?estresse` | as 12 eras cheias (252 volumes), para medir desempenho |
+
+Roda do mouse: zoom suave na direção do cursor; afastando, volta à vista inicial.
+
+## Dados e testes
+- `data/exemplo.json`: eras com entradas no formato do app. A era 1 tem as entradas reais
+  (copiadas uma vez); as outras são fictícias. Refazer: `node ferramentas/gerar-exemplo.mjs`.
+- `src/acervo.js`: regras da estante (capítulo = entrada, volume por tema, até 200 capítulos,
+  tamanhos por tema, ordem dos temas e das eras), sem three.js. Testes: `npm test`.
 
 ## Capturas
 ```
@@ -34,7 +44,9 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
 ## Onde ajustar
 - `src/config.js` — TODAS as medidas (metros), cores, intensidades, câmera, pós-processamento.
 - `src/materiais.js` — ponto único das texturas (madeira, pedra, tapete, mapa).
-- Um módulo por parte: `sala`, `estante`, `mesa`, `luzes`, `particulas`, `camera`, `pos`, `depuracao`.
+- `src/acervo.js` (TEMAS) — tamanho, cor do couro e texto de lombada de cada tema.
+- Um módulo por parte: `sala`, `estante`, `livros` + `lombadas`, `mesa`, `luzes`, `particulas`,
+  `camera`, `pos`, `depuracao`.
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

@@ -103,6 +103,20 @@ const cenas = {
     console.log(`zoom: ${trilha.length} quadros, maior passo ${(maior * 100).toFixed(1)} cm/quadro, ` +
       `saltos ${saltos}, distância que restou da vista inicial: ${(resto * 100).toFixed(1)} cm`);
   },
+  // De perto: a metade da era 1 (dados reais) e a da era 3 (transbordo: 3 volumes de
+  // Personagens, 2 de Locais), para conferir lombadas e legibilidade.
+  async estante() {
+    const vistas = [
+      ['era1', 'cam=-1.0,2.38,-1.15&alvo=-1.0,2.38,-3&fov=40'],
+      ['era2', 'cam=1.0,2.38,-1.15&alvo=1.0,2.38,-3&fov=40'],
+      ['era3', 'cam=-1.0,1.98,-1.15&alvo=-1.0,1.98,-3&fov=40'],
+      ['lombadas', 'cam=-1.45,2.4,-2.15&alvo=-1.45,2.4,-3&fov=35'],
+    ];
+    for (const [nome, q] of vistas) {
+      await abrir(`t=3&${q}`);
+      await pagina.screenshot({ path: join(saida, `${prefixo}-estante-${nome}.png`) });
+    }
+  },
   async comparacao() {
     // lado a lado: arte oficial | protótipo
     const ref = readFileSync(join(raiz, 'referencias', 'sala-v1.1.jpg')).toString('base64');
@@ -137,9 +151,9 @@ try {
   // Desempenho em 1920x1080, com pixel ratio 1 e 2 (o limite configurado).
   // Indicativo: o navegador sem cabeça usa a GPU real, mas sem outros programas abertos.
   if (!cenasPedidas || cenasPedidas.includes('desempenho')) {
-    for (const dpr of [1, 2]) {
+    for (const [dpr, extra] of [[1, ''], [2, ''], [2, '&estresse']]) {
       const p = await navegador.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: dpr });
-      await p.goto(`${url}?depurar`);
+      await p.goto(`${url}?depurar${extra}`);
       await p.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
       const amostras = [];
       for (let i = 0; i < 8; i++) {
@@ -147,8 +161,10 @@ try {
         amostras.push(await p.evaluate(() => window.__sala.fps));
       }
       const media = amostras.slice(2).reduce((a, b) => a + b, 0) / (amostras.length - 2);
-      console.log(`FPS 1920x1080 @${dpr}x: ${media.toFixed(1)} (mín ${Math.min(...amostras.slice(2)).toFixed(1)})`);
-      if (dpr === 2) await p.screenshot({ path: join(saida, `${prefixo}-depuracao.png`), clip: { x: 0, y: 0, width: 520, height: 60 } });
+      const nLivros = await p.evaluate(() => window.__sala.arrumacao.livros.length);
+      console.log(`FPS 1920x1080 @${dpr}x${extra ? ' (estante cheia)' : ''}: ${media.toFixed(1)} (mín ${Math.min(...amostras.slice(2)).toFixed(1)}), ${nLivros} volumes`);
+      if (dpr === 2 && !extra) await p.screenshot({ path: join(saida, `${prefixo}-depuracao.png`), clip: { x: 0, y: 0, width: 520, height: 60 } });
+      if (extra) await p.screenshot({ path: join(saida, `${prefixo}-estante-cheia.png`) });
       await p.close();
     }
   }

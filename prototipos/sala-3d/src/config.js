@@ -72,6 +72,17 @@ export const CONFIG = {
     espessuraMontante: 0.2,
     rodape: 0.12,
     cornija: 0.27,
+    // Ordem em que as eras ocupam as metades de prateleira: posição i = era i+1.
+    // Código "<nível><lado>": nível 1 (alto) a 6 (baixo), lado E (esquerda) ou D (direita).
+    // Padrão escolhido: linha a linha, como quem lê uma página. Outras prontas em
+    // acervo.js (ORDENS_ERAS): 'coluna-esquerda-primeiro', 'de-baixo-para-cima'.
+    ordemEras: ['1E', '1D', '2E', '2D', '3E', '3D', '4E', '4D', '5E', '5D', '6E', '6D'],
+  },
+
+  // ---------------------------------------------------------------- livros
+  // Tamanhos por tema e cores do couro ficam em acervo.js (TEMAS), junto das regras.
+  livros: {
+    reflexoAmbiente: 0.25, // brilho do dourado das lombadas sem luz direta
   },
 
   // ---------------------------------------------------------------- mesa e objetos
