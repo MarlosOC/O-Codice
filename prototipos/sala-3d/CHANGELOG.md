@@ -58,8 +58,10 @@
   - Na estante cheia @2x, a medida de `npm run capturas` marca 56 a 58. Ela começa logo
     depois de a sala abrir, e o primeiro segundo ainda envia texturas e atlas para a GPU.
   - Amostrada por 10 s, a estante cheia fica em 60 do segundo quadro de medida em diante.
-- **Ainda para decidir**: em **Eventos**, o ouro sobre o couro mostarda tem pouco contraste na
-  luz clara.
+- **Rótulo em Eventos** (decidido com o usuário): o ouro sobre o couro mostarda se lia mal na
+  luz clara. O título de Eventos agora fica numa etiqueta de couro escuro, com filete de ouro.
+  - A etiqueta vem do campo opcional `etiqueta` em `TEMAS`.
+  - Ela é desenhada no canal alfa do atlas das lombadas.
 - `src/lombadas.js` saiu: as lombadas agora fazem parte do material do livro.
 - Testes: 47 no total. Os novos cobrem a geometria, a cópia dos emblemas e os tamanhos e a ordem dos temas.
 - Capturas: `livros1-*`. Os close-ups ficam em `livros1-livros-*`: conjunto, lombada, capa,

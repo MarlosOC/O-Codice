@@ -130,6 +130,8 @@ function materialCouro(tema, deco, couro, renderer) {
     corCouro: { value: new THREE.Color(tema.couro) },
     corDesgaste: { value: new THREE.Color(tema.desgaste) },
     corOuro: { value: new THREE.Color(L.ouro.cor) },
+    corRotulo: { value: new THREE.Color(tema.etiqueta || '#000000') },
+    temRotulo: { value: tema.etiqueta ? 1 : 0 },
     corDestaque: { value: new THREE.Color(CONFIG.interacao.corBrilho) },
     medidas: { value: new THREE.Vector3(tema.espessura, tema.altura, tema.profundidade) },
     capaZ: { value: new THREE.Vector2() }, // preenchido abaixo (frente e vinco da capa)
@@ -154,7 +156,8 @@ function materialCouro(tema, deco, couro, renderer) {
         uniform sampler2D tCouroCor, tCouroNormal, tCouroArm, tLombadas, tCapas, tNumerais;
         uniform vec4 rectLombada, rectFrente, rectTras, rectEra, rectVolume;
         uniform vec2 gradeNumerais, capaZ, ouroAjuste;
-        uniform vec3 corCouro, corDesgaste, corOuro, medidas, variacao, desgasteAjuste;
+        uniform vec3 corCouro, corDesgaste, corOuro, corRotulo, medidas, variacao, desgasteAjuste;
+        uniform float temRotulo;
         uniform vec4 couroAjuste;
         uniform float relevoDecoracao;
         ${GLSL_RUIDO}
@@ -170,7 +173,7 @@ function materialCouro(tema, deco, couro, renderer) {
           vec2 q = (uv - r.xy) / tam;
           if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return d;
           vec4 c = numeral(n, q, gx / tam, gy / tam);
-          return vec4(max(d.r, c.r), d.g + c.g - 0.5, max(d.b, c.b), 1.0);
+          return vec4(max(d.r, c.r), d.g + c.g - 0.5, max(d.b, c.b), d.a);
         }
         // decoração no ponto uv (da lombada ou da capa); gx, gy = derivadas de uv na tela
         vec4 decoracao(vec2 uv, vec2 gx, vec2 gy) {
@@ -250,6 +253,9 @@ function materialCouro(tema, deco, couro, renderer) {
         // ---- decoração dourada (com falhas no ouro)
         vec2 gxD = dFdx(vUvD), gyD = dFdy(vUvD);
         vec4 dec = decoracao(vUvD, gxD, gyD);
+        // rótulo de couro escuro atrás do título (só nos temas que têm; gasta menos que o couro)
+        float rotulo = clamp((1.0 - dec.a) * 2.0, 0.0, 1.0) * temRotulo;
+        cor = mix(cor, corRotulo * mix(1.0, lumFoto / couroAjuste.x, couroAjuste.y) * mix(0.85, 1.1, manchas), rotulo * (1.0 - desg * 0.5));
         // o ruído do ouro só é calculado onde há douração (a maior parte do couro não tem)
         float ouro = 0.0;
         if (dec.r > 0.002) {

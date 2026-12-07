@@ -6,7 +6,9 @@
 //   numerais — I a XL, para a era e o volume de cada exemplar (o shader escolhe a célula
 //              por instância, então o número de livros não pesa na memória).
 // Canais de cada textura: R = ouro, G = altura (0,5 = couro liso; menos = gravado, mais =
-// em relevo), B = sulco sem ouro ("gravação cega", escurece o couro).
+// em relevo), B = sulco sem ouro ("gravação cega", escurece o couro), A = rótulo
+// de couro escuro (255 = sem rótulo, 128 = rótulo; nunca 0, para o canvas não perder o RGB
+// ao pré-multiplicar o alfa).
 // O desgaste do ouro e do couro é feito no shader (livros.js), diferente em cada exemplar.
 import * as THREE from 'three';
 import { romano } from './acervo.js';
@@ -68,7 +70,7 @@ function camadas(L, A) {
     x.fillRect(0, 0, L, A);
     return x;
   };
-  return { ouro: nova('#000'), altura: nova('rgb(128,128,128)'), cego: nova('#000'), L, A };
+  return { ouro: nova('#000'), altura: nova('rgb(128,128,128)'), cego: nova('#000'), rotulo: nova('#000'), L, A };
 }
 
 function juntar(cm) {
@@ -76,6 +78,7 @@ function juntar(cm) {
   const o = cm.ouro.getImageData(0, 0, L, A).data;
   const h = cm.altura.getImageData(0, 0, L, A).data;
   const c = cm.cego.getImageData(0, 0, L, A).data;
+  const r = cm.rotulo.getImageData(0, 0, L, A).data;
   const saida = document.createElement('canvas');
   saida.width = L;
   saida.height = A;
@@ -86,7 +89,7 @@ function juntar(cm) {
     d[i] = o[i];
     d[i + 1] = h[i];
     d[i + 2] = c[i];
-    d[i + 3] = 255;
+    d[i + 3] = 255 - Math.round((r[i] * 127) / 255);
   }
   sx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(saida);
@@ -228,8 +231,18 @@ function desenharLombada(cm, x0, w, h, tema, flor) {
     moldura(cm, mx0, y0, mx1, y1, 1.6);
     const cy = (y0 + y1) / 2, cx = x0 + w / 2, larg = mx1 - mx0, alt = y1 - y0;
     if (p.tipo === 'ornamento') ornamento(cm, flor, cx, cy, larg, alt);
-    else if (p.tipo === 'titulo') texto(cm, tema.titulo, cx, cy, larg * 0.7, alt * 0.62, { tamanhoMax: larg * 0.22 });
-    else if (p.tipo === 'era' || p.tipo === 'volume') {
+    else if (p.tipo === 'titulo') {
+      if (tema.etiqueta) {
+        // etiqueta de couro escuro colada no painel, levemente em relevo, com filete de ouro
+        const ins = 7;
+        cm.rotulo.fillStyle = '#fff';
+        cm.rotulo.fillRect(mx0 + ins, y0 + ins, larg - 2 * ins, alt - 2 * ins);
+        cm.altura.fillStyle = 'rgb(140,140,140)';
+        cm.altura.fillRect(mx0 + ins, y0 + ins, larg - 2 * ins, alt - 2 * ins);
+        moldura(cm, mx0 + ins + 5, y0 + ins + 5, mx1 - ins - 5, y1 - ins - 5, 1.2, { altura: 150 });
+      }
+      texto(cm, tema.titulo, cx, cy, larg * 0.7, alt * 0.62, { tamanhoMax: larg * 0.22 });
+    } else if (p.tipo === 'era' || p.tipo === 'volume') {
       // a parte de baixo do painel recebe o numeral (do exemplar); em cima, o rótulo
       const rotulo = p.tipo === 'era' ? 'ERA' : 'VOL.';
       const tamR = Math.min(larg * 0.2, alt * 0.22);

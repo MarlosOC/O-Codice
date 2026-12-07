@@ -19,13 +19,15 @@ export const CAPITULOS_POR_VOLUME = 200;
 // do couro gasto nas quinas e na lombada (nas fotos, o couro gasto puxa para o castanho claro).
 // emblema: ícone da categoria no app (public/emblemas, copiado de assets/svg).
 // titulo: linhas do título na lombada (os longos com hífen, em duas linhas).
+// etiqueta (opcional): cor de uma etiqueta de couro escuro atrás do título, para o ouro se ler
+// sobre couro claro (decidido com o usuário: só em Eventos).
 export const TEMAS = [
   { chave: 'local', rotulo: 'Locais', titulo: ['LOCAIS'], altura: 0.325, espessura: 0.058, profundidade: 0.245, couro: '#26352a', desgaste: '#7d7a52', emblema: 'cat_local' },
   { chave: 'lore', rotulo: 'Lore', titulo: ['LORE'], altura: 0.305, espessura: 0.072, profundidade: 0.23, couro: '#432836', desgaste: '#8f6a6e', emblema: 'cat_lore' },
   { chave: 'faccao', rotulo: 'Facções', titulo: ['FACÇÕES'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#1b2338', desgaste: '#86704e', emblema: 'cat_faccao' },
   { chave: 'personagem', rotulo: 'Personagens', titulo: ['PERSO-', 'NAGENS'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#5a2a33', desgaste: '#a0705e', emblema: 'cat_personagem' },
   { chave: 'jogador', rotulo: 'Personagens de Jogadores', titulo: ['JOGA-', 'DORES'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#1c4448', desgaste: '#8a7258', emblema: 'cat_jogador' },
-  { chave: 'evento', rotulo: 'Eventos', titulo: ['EVEN-', 'TOS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#9a6820', desgaste: '#d4a052', emblema: 'cat_evento' },
+  { chave: 'evento', rotulo: 'Eventos', titulo: ['EVEN-', 'TOS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#9a6820', desgaste: '#d4a052', emblema: 'cat_evento', etiqueta: '#3a1c14' },
   { chave: 'item', rotulo: 'Itens', titulo: ['ITENS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#6e4128', desgaste: '#b08050', emblema: 'cat_item' },
 ];
 export const TEMA = Object.fromEntries(TEMAS.map((t) => [t.chave, t]));
