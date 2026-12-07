@@ -89,6 +89,32 @@ export function caixaDoFeixe(j, C = CONFIG) {
   };
 }
 
+// Onde o meio do feixe bate no chão (ou na frente da estante, se chegar nela antes), e a
+// posição da luz de rebote: o luar que volta desse ponto, "acima" metros mais alto e
+// "frente" metros em direção à câmera (CONFIG.luzes.rebote). Devolve { pouso, luz }.
+export function pontoDoRebote(j, C = CONFIG) {
+  const v = j.vidraca;
+  const R = C.luzes.rebote;
+  const y0 = v.peitoril + (v.reta + v.meia) / 2; // meio da vidraça, contando o arco
+  const s = y0 / j.dir[1]; // metros ao longo da luz até o chão
+  const pouso = [v.x - s * j.dir[0], 0, v.z - s * j.dir[2]];
+  const zEstante = C.sala.fundo + C.estante.profundidade;
+  if (pouso[2] < zEstante) {
+    // bate na estante antes do chão: para no plano da frente dela
+    const s2 = (v.z - zEstante) / j.dir[2];
+    pouso[0] = v.x - s2 * j.dir[0];
+    pouso[1] = y0 - s2 * j.dir[1];
+    pouso[2] = zEstante;
+  }
+  const meia = C.sala.largura / 2 - 0.1;
+  const luz = [
+    Math.min(meia, Math.max(-meia, pouso[0])),
+    pouso[1] + R.acima,
+    Math.min(C.sala.frente - 0.1, pouso[2] + R.frente),
+  ];
+  return { pouso, luz };
+}
+
 // uniforms para os shaders (THREE não é necessário: valores simples)
 export function uniformesJanela(j) {
   const arco = (a) => [a.z, a.peitoril, a.meia, a.reta];

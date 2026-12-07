@@ -91,6 +91,10 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
   Ajustes em `CONFIG.luzes.feixe` (densidade, borda suave, espalhamento) e `CONFIG.poeira`.
 - Névoa ciano da passagem: `src/nevoa.js` (a forma; JS + GLSL, com testes), somada no mesmo passe
   de `src/volume.js`. Ajustes em `CONFIG.luzes.ciano.nevoa`.
+- Luz geral: exposição em `CONFIG.render.exposicao`, luz ambiente em `CONFIG.luzes.ambiente` e o
+  rebote do luar (o ponto onde o feixe bate no chão, `pontoDoRebote` em `src/feixe.js`) em
+  `CONFIG.luzes.rebote`. O rebote é quem clareia a estante e o forro; a ambiente fica baixa para
+  os cantos continuarem escuros.
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

@@ -10,7 +10,7 @@ export const CONFIG = {
     // antisserrilhado (MSAA) da cena: amostras por pixel. O pós-processamento desenha a
     // cena numa textura própria; o "antialias" do renderer só vale para a tela final.
     msaa: 4,
-    exposicao: 1.35,
+    exposicao: 1.6,
     sombraMapaLuar: 2048,
     sombraMapaVela: 1024,
     sombraRaio: 4, // suavização (amostras em disco do PCF)
@@ -205,7 +205,10 @@ export const CONFIG = {
 
   // ---------------------------------------------------------------- luzes
   luzes: {
-    ambiente: { cor: 0x56658c, chao: 0x2a2018, intensidade: 4.5 },
+    // Luz geral (ajustada pela arte, medindo brilho e tom por região): ambiente neutra e
+    // contida, para os cantos continuarem escuros; quem clareia a estante, o chão e o forro
+    // é o rebote do luar, abaixo.
+    ambiente: { cor: 0x6e6e6e, chao: 0x48423c, intensidade: 3.5 },
     luar: {
       cor: 0x9ab6ff,
       intensidade: 4.0,
@@ -219,17 +222,22 @@ export const CONFIG = {
     // feixe volumétrico (volume.js): luz espalhada pelo ar onde o luar alcança
     feixe: {
       cor: 0xa8c2ff,
-      intensidade: 1.1, // densidade do ar (quanto o feixe aparece)
+      intensidade: 1.5, // densidade do ar (quanto o feixe aparece)
       passos: 48, // amostras por pixel ao longo do raio
       penumbra: 0.05, // a borda suave abre tantos metros por metro percorrido
       anisotropia: 0.45, // 0 = igual em todas as direções; perto de 1 = só contra a luz
       esmaecimento: 0.55, // 0 = constante; 1 = some com a distância da janela
       ruido: 0.3, // variação lenta da densidade (camadas de poeira)
     },
+    // rebote: o luar que bate no chão diante da estante (feixe.js, pontoDoRebote) e volta
+    // para a sala, frio e sem sombra. Clareia a estante de baixo, a cadeira e o forro, e
+    // enfraquece com a distância: os cantos longe da janela ficam na penumbra, como na arte.
+    // acima / frente: metros acima do ponto de pouso e em direção à câmera.
+    rebote: { cor: 0x9aa8c8, intensidade: 6, alcance: 8, queda: 1, acima: 0.6, frente: 0.65 },
     vela: {
       cor: 0xff9a45,
       intensidade: 2.2,
-      alcance: 6,
+      alcance: 3.5, // mais que isto, a vela tinge de laranja a parede da janela inteira
       tremulacao: 0.16, // fração da intensidade
       chama: 7.0, // brilho HDR da chama (alimenta o bloom)
     },

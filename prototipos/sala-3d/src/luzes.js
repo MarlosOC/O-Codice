@@ -1,7 +1,9 @@
 // As três fontes de luz da sala: luar (janela, com feixe visível), vela (castiçal,
-// tremulando) e ciano (passagem da Teia, cintilando). Mais uma luz ambiente fraca.
+// tremulando) e ciano (passagem da Teia, cintilando). Mais o rebote do luar no chão e uma
+// luz ambiente fraca.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { parametrosJanela, pontoDoRebote } from './feixe.js';
 
 // Ruído 1D suave (soma de senos incomensuráveis): barato e sem padrão visível.
 export function ruido1(t, semente = 0) {
@@ -45,6 +47,12 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   cena.add(luar, luar.target);
 
   // o feixe visível (volume no ar) é um passe de pós-processamento: volume.js
+
+  // rebote do luar: luz fria e sem sombra, no ponto onde o feixe bate no chão
+  const RB = L.rebote;
+  const rebote = new THREE.PointLight(RB.cor, RB.intensidade, RB.alcance, RB.queda);
+  rebote.position.set(...pontoDoRebote(parametrosJanela()).luz);
+  cena.add(rebote);
 
   // ---------------------------------------------------------------- vela
   const vela = new THREE.PointLight(L.vela.cor, L.vela.intensidade, L.vela.alcance, 2);
@@ -129,7 +137,7 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
 
   const branco = new THREE.Color(0xd8fbff);
   return {
-    luar, vela, ciano, cianoSala, ambiente, chama, atualizar,
+    luar, rebote, vela, ciano, cianoSala, ambiente, chama, atualizar,
     // força da névoa da passagem neste instante (cintilação, destaque e raio)
     get forcaNevoa() {
       return forcaNevoa;

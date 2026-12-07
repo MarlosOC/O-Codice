@@ -1,5 +1,41 @@
 # Sala 3D — o que mudou
 
+## Visual — luz geral e tom mais perto da arte
+
+- A sala tinha metade do brilho da arte. O forro e as vigas ficavam quase pretos, e a estante
+  e o chão mal se liam. A parede da janela puxava para o vermelho, porque a vela a tingia
+  inteira de laranja.
+- Medição por região, comparando com a arte (brilho médio de 0 a 255). Cada região foi marcada
+  na sua própria imagem, porque a câmera não tem o mesmo enquadramento:
+
+  | região | arte | antes | agora |
+  |---|---|---|---|
+  | quadro todo | 45 | 24 | 48 |
+  | estante | 36 | 18 | 46 |
+  | parede da janela | 39 | 25 | 49 |
+  | alto da parede (canto) | 29 | 15 | 33 |
+  | forro | 23 | 3 | 18 |
+  | chão (quase todo tapete) | 64 | 24 | 61 |
+
+- **Rebote do luar**: uma luz nova, fria e sem sombra, no ponto onde o feixe bate no chão diante
+  da estante (calculado pela janela e pela direção do luar; se a janela mudar, ele acompanha).
+  Ela clareia a estante de baixo, a cadeira e o forro, e enfraquece com a distância.
+- **Luz ambiente** mais baixa e neutra (era azulada): os cantos longe da janela ficam na
+  penumbra, como na arte, em vez de a sala inteira clarear por igual.
+- **Exposição** de 1,35 para 1,6.
+- **Vela**: o alcance caiu de 6 m para 3,5 m. Ela continua aquecendo a mesa e a parede perto
+  do castiçal, mas a pedra voltou ao cinza (na arte o azul é o canal mais fraco, sem o
+  vermelho de antes).
+- **Feixe de luar** um pouco mais denso (1,1 para 1,5), para não perder destaque na sala mais clara.
+- Conta do ponto de pouso em `src/feixe.js` (`pontoDoRebote`), com 2 testes (40 no total).
+  Ajustes em `CONFIG.luzes.rebote`.
+- Desempenho igual: 60 FPS em 1920×1080 com pixel ratio 1 e 2, também com a estante cheia.
+- Capturas: `visual6-*`.
+
+**Ainda para depois**
+- O tapete, um retângulo bege liso, agora salta aos olhos; na arte ele é escuro e ornamentado.
+- A estante da arte tem pergaminhos e papéis soltos entre os livros.
+
 ## Visual — a luz ciano sai da passagem sem linha marcada
 
 - Dava para ver uma linha reta onde a luz começava, na soleira. Eram três causas somadas:

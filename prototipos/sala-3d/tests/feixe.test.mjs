@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parametrosJanela, sdArco, luzJanela, caixaDoFeixe } from '../src/feixe.js';
+import { parametrosJanela, sdArco, luzJanela, caixaDoFeixe, pontoDoRebote } from '../src/feixe.js';
 import { amostrarFeixe } from '../src/particulas.js';
 import { aleatorio } from '../src/texturas.js';
+import { CONFIG } from '../src/config.js';
 
 const j = parametrosJanela();
 // leva um ponto da vidraça para dentro da sala, s metros ao longo da luz
@@ -61,4 +62,29 @@ test('caixa do feixe: contém pontos acesos e fica dentro da sala', () => {
     assert.ok(luzJanela(p, j) >= 0.5);
   }
   assert.ok(c.min[1] >= 0);
+});
+
+test('rebote: nasce onde o feixe bate, dentro da sala, diante da estante', () => {
+  const C = CONFIG;
+  const { pouso, luz } = pontoDoRebote(j);
+  // o pouso fica na réstia de luar no chão (o meio exato pode cair na sombra do caixilho):
+  // luar forte a até 20 cm dele, nenhum a 1 m
+  const luzEm = (dx, dz) => luzJanela([pouso[0] + dx, 0.01, pouso[2] + dz], j);
+  let perto = 0;
+  for (let dx = -0.2; dx <= 0.2; dx += 0.05) for (let dz = -0.2; dz <= 0.2; dz += 0.05) perto = Math.max(perto, luzEm(dx, dz));
+  assert.ok(perto > 0.5, `luar perto do pouso: ${perto}`);
+  assert.equal(luzEm(1, 0) + luzEm(-1, 0), 0);
+  // a luz fica dentro da sala, acima do chão e diante da estante
+  assert.ok(Math.abs(luz[0]) < C.sala.largura / 2);
+  assert.ok(luz[1] > 0 && luz[1] < C.sala.altura);
+  assert.ok(luz[2] > C.sala.fundo + C.estante.profundidade && luz[2] < C.sala.frente);
+});
+
+test('rebote: com um luar mais baixo, o feixe para na frente da estante', () => {
+  const C = structuredClone(CONFIG);
+  C.luzes.luar.direcao = [-1.0, 0.2, 0.9]; // quase horizontal, vindo da frente
+  const jj = parametrosJanela(C);
+  const { pouso } = pontoDoRebote(jj, C);
+  assert.ok(Math.abs(pouso[2] - (C.sala.fundo + C.estante.profundidade)) < 1e-9);
+  assert.ok(pouso[1] > 0);
 });
