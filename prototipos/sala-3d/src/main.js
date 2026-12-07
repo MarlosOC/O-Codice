@@ -14,6 +14,7 @@ import { criarLivros } from './livros.js';
 import { criarInteracoes } from './interacoes.js';
 import { texturasProntas } from './materiais.js';
 import { aplicarModelos, modelosDaUrl } from './modelos.js';
+import { carregarFontesTexto } from './paginas.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -47,8 +48,9 @@ cena.add(sala.grupo, estante.grupo, mesa.grupo);
 // (?modelo=bau:modelos/bau.glb experimenta um modelo sem editar o config)
 const modelosTrocados = await Promise.all([
   texturasProntas(),
+  carregarFontesTexto(), // texto das páginas do livro aberto
   aplicarModelos(mesa.trocaveis, { ...CONFIG.modelos, ...modelosDaUrl(location.search) }),
-]).then(([, trocadas]) => trocadas);
+]).then(([, , trocadas]) => trocadas);
 
 // livros a partir dos dados (criarLivros espera as fontes, os emblemas e o couro)
 const ordemEras = ORDENS_ERAS[params.get('ordem')] || CONFIG.estante.ordemEras;
@@ -86,7 +88,7 @@ const depuracao = criarDepuracao(renderer);
 
 // ---------------------------------------------------------------- interações (Fase 3)
 const interacoes = criarInteracoes({
-  renderer, cam, cena, sala, estante, mesa, livros, luzes, eras, ordemEras, ordemTemas,
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas,
   tempo: () => tempo,
 });
 

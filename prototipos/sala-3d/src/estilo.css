@@ -353,3 +353,72 @@ body.cursor-segurando #palco canvas {
 .aviso.visivel {
   opacity: 1;
 }
+
+/* ---------------------------------------------------------------- leitura (livro aberto) */
+.leitura-barra {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+  z-index: 22;
+}
+.leitura-barra.visivel {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.leitura-titulo {
+  font: 600 12px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+  color: var(--texto-couro-suave);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+.leitura-botoes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: linear-gradient(180deg, #2f1d15, var(--couro));
+  border: 1px solid var(--ouro-fosco);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.3);
+}
+.leitura-botao {
+  font: 600 12px/1 'Cinzel', Georgia, serif;
+  letter-spacing: 0.05em;
+  color: var(--texto-couro);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.leitura-botao:hover:not(:disabled) {
+  border-color: rgba(193, 154, 73, 0.45);
+  background: var(--couro-claro);
+  color: #f3dc9e;
+}
+.leitura-botao:disabled {
+  color: rgba(236, 220, 184, 0.3);
+  cursor: default;
+}
+.leitura-botao.confirmar:not(:disabled) {
+  color: var(--ouro);
+}
+.leitura-paginas {
+  min-width: 150px;
+  text-align: center;
+  font: italic 14px/1 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro-suave);
+}
+.leitura-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: rgba(193, 154, 73, 0.35);
+}

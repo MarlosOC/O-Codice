@@ -1,5 +1,61 @@
 # Sala 3D — o que mudou
 
+## Livros, fase 2 — abrir um livro (branch `livros`)
+
+- **O caminho** (`src/leitura.js`). Clicar num livro (sem arrastar) faz o caminho todo:
+  - o livro sai da estante e é levado até a mesa num arco, com a câmera atrás dele;
+  - na mesa, ele se deita e a capa abre;
+  - as páginas passam depressa até a última página escrita. São no máximo 10 viradas
+    visíveis; num livro longo, cada uma leva um maço de folhas.
+  - **Sair** (ou Esc) faz o caminho ao contrário: folheia de volta, fecha, leva o livro à
+    estante e devolve a câmera à vista de antes, com o zoom que havia.
+- **Botões** numa barra de couro: primeira, anterior, próxima, última, Confirmar (desligado
+  até a fase 3) e Sair. Também pelo teclado: ← →, PageUp/PageDown, Home/End e Esc. O
+  indicador mostra "Páginas X e Y de N".
+- **O livro aberto em 3D** (`src/livro-aberto.js`), com o mesmo couro e as mesmas peças do
+  livro da estante:
+  - capa que gira na dobradiça e lombada que se curva;
+  - guarda colada na capa e fita marcadora de seda que cai do pé;
+  - duas pilhas de folhas. A espessura de cada uma mostra o quanto do volume já foi lido.
+- **Páginas curvas** (`src/folha.js`, 7 testes):
+  - as folhas sobem do vinco numa curva que se alarga com a espessura da pilha;
+  - a folha que vira enrola a borda no começo e assenta na outra pilha.
+- **Paginação** (`src/paginacao.js`, 11 testes):
+  - cada capítulo é uma entrada, com o resumo seguido da crônica;
+  - capítulos correm pelas páginas e cada um começa com o título "Nome - I";
+  - capitular vermelha de três linhas e parágrafos justificados com recuo;
+  - subtítulos em itálico e uma página em branco depois da última escrita.
+- **Papel e texto** (`src/paginas.js`), desenhados em canvas com IM Fell English (regular e
+  itálico):
+  - papel envelhecido com manchas, fibras, bordas tostadas, mofo e a sombra do vinco;
+  - o texto com um tremor leve de tinta.
+  As páginas que só passam ao folhear saem em resolução menor. As texturas ficam num cache com
+  as 28 últimas.
+- **Fundo desfocado** (`src/desfoque.js`, um passe a mais no pós-processamento):
+  - o livro fica nítido e o resto desfoca conforme a distância até a caixa do livro;
+  - só a profundidade não bastaria, porque vista de cima a mesa está à mesma distância que o
+    livro;
+  - fora da leitura o passe fica desligado.
+- Os capítulos levam a crônica (`acervo.js`, campo `cronica`), para as páginas.
+- O lugar do livro na mesa (`CONFIG.leitura.naMesa`) fica longe do livro do Acervo.
+- **Corrigido no caminho**:
+  - O desfoque às vezes pegava o livro também. O EffectComposer alterna os dois alvos de um
+    quadro para o outro, e o passe lia a profundidade do alvo errado. Agora lê a do alvo em
+    que a cena acabou de ser desenhada.
+  - A vela, baixa e longe, bate de raspão nas páginas. A subida do vinco ficava sem luz, com
+    um corte duro. Agora as normais das páginas deitadas são puxadas para cima, como faria o
+    papel de verdade (`Folha.forma`, `achatar`).
+  - Uma folha é uma superfície aberta e se sombrearia sozinha. Por isso as folhas que viram
+    projetam sombra e não a recebem; as deitadas recebem e não projetam (quem projeta é o
+    corpo da pilha).
+- **Capturas**:
+  - a cena nova `leitura` tira as fotos `livros2-leitura-*.png` e grava
+    `livros2-leitura.mp4` e `.gif` (com o ffmpeg);
+  - na cena `interacoes`, o clique no livro tira `*-leitura.png` em vez do painel.
+- **Desempenho**: 60 FPS com vsync durante a leitura, já na primeira virada. Sem vsync
+  (`medir-fps.mjs`), a sala ficou igual à fase 1 medida na mesma hora: 152 FPS @1x e 98
+  @2x antes, 152 e 99 depois.
+
 ## Livros, fase 1 — materiais (branch `livros`)
 
 - **Forma feita em código** (`src/livro-geometria.js`), uma por tema e instanciada:

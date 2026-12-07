@@ -141,3 +141,13 @@ test('as ordens de eras usam as 12 metades, cada uma uma vez', () => {
     assert.equal(new Set(ordem).size, 12, nome);
   }
 });
+
+test('o capítulo leva o resumo e os textos da crônica (log)', () => {
+  const e = { ...entrada('local', 1), summary: 'Resumo.', log: [{ session: '1', text: 'Primeiro.' }, { session: '2', text: '' }, { session: '3', text: 'Segundo.' }] };
+  const [v] = volumesDaEra({ numero: 1, nome: 'I', entradas: [e, entrada('local', 2)] });
+  assert.equal(v.capitulos[0].resumo, 'Resumo.');
+  assert.deepEqual(v.capitulos[0].cronica, ['Primeiro.', 'Segundo.']);
+  // JSON antigo, sem log nem summary: abre sem erro
+  assert.deepEqual(v.capitulos[1].cronica, []);
+  assert.equal(v.capitulos[1].resumo, '');
+});

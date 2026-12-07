@@ -33,6 +33,8 @@ repositório), copiados sem alteração por `ferramentas/copiar-emblemas.mjs`.
 
 - **Cinzel** (Natanael Gama) e **IM Fell English** (Igino Marini) — SIL Open Font License 1.1;
   textos completos em `public/fonts/OFL-Cinzel.txt` e `public/fonts/OFL-IMFellEnglish.txt`.
+  O itálico da IM Fell English (`IMFellEnglish-Italic.ttf`, usado nas páginas do livro aberto)
+  é a mesma família e licença, copiado de `assets/fonts/imfellenglish/IMFeENit28P.ttf` do app.
 
 ## Arquivos de teste (`tests/modelos/`, `tests/imagens/`)
 

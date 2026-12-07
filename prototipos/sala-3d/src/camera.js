@@ -43,6 +43,8 @@ export function criarCamera(aspecto) {
   const mouse = new THREE.Vector2(); // -1..1
   const atual = new THREE.Vector2();
   let ativa = true;
+  let fatorParalaxe = 1; // a leitura diminui a paralaxe (o texto não balança)
+  let duracaoFoco = C.foco.duracao;
 
   window.addEventListener('pointermove', (e) => {
     mouse.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
@@ -133,6 +135,10 @@ export function criarCamera(aspecto) {
       deslocDesejado.set(0, 0, 0);
       foco.alvoMistura = 0;
     },
+    // sai do foco e volta à vista livre, com o zoom que havia antes dele
+    sairDoFoco() {
+      foco.alvoMistura = 0;
+    },
     // Foco: leva a câmera até `pos`, olhando para `alvo`, com transição suave.
     irPara(pos, alvo) {
       // começa do ponto onde a câmera está agora (mesmo no meio de outra transição)
@@ -146,6 +152,19 @@ export function criarCamera(aspecto) {
     },
     get emFoco() {
       return foco.alvoMistura > 0;
+    },
+    // Durante um foco: muda o destino sem recomeçar a transição (a câmera segue um alvo que
+    // se move, como o livro levado até a mesa)
+    seguir(pos, alvo) {
+      foco.pos.copy(pos);
+      foco.alvo.copy(alvo);
+    },
+    // duração da próxima transição de foco (s); sem valor, a do config
+    definirDuracaoFoco(s) {
+      duracaoFoco = s ?? C.foco.duracao;
+    },
+    definirParalaxe(f) {
+      fatorParalaxe = f;
     },
     // fixa a paralaxe (capturas)
     definirMouse(x, y) {
@@ -165,7 +184,7 @@ export function criarCamera(aspecto) {
       posLivre.copy(alvoAtual).add(offsetBase);
 
       // mistura com o foco (smoothstep no tempo)
-      const passo = dt / C.foco.duracao;
+      const passo = dt / duracaoFoco;
       foco.mistura = foco.alvoMistura > foco.mistura ? Math.min(foco.alvoMistura, foco.mistura + passo) : Math.max(foco.alvoMistura, foco.mistura - passo);
       const e = foco.mistura * foco.mistura * (3 - 2 * foco.mistura);
       if (foco.trocando && foco.mistura >= 1) foco.trocando = false;
@@ -189,7 +208,7 @@ export function criarCamera(aspecto) {
       estavel.updateMatrixWorld();
 
       // paralaxe: giro de poucos graus em torno do alvo; menor de perto
-      const fPar = (1 - 0.7 * Math.min(1, this.nivelZoom)) * (1 - 0.75 * e);
+      const fPar = (1 - 0.7 * Math.min(1, this.nivelZoom)) * (1 - 0.75 * e) * fatorParalaxe;
       off.subVectors(posFinal, alvoAtualFinal);
       esf.setFromVector3(off);
       esf.theta += THREE.MathUtils.degToRad(P.guinadaGraus) * atual.x * fPar;

@@ -1,6 +1,7 @@
 // Interações da sala (Fase 3):
 // - passar o mouse: brilho suave e nome do objeto; Espaço (segurado) destaca todos;
-// - clicar: painel provisório (livro, mesa com o mapa, Acervo, Teia, baú);
+// - clicar num livro: ele é levado até a mesa e aberto (leitura.js);
+// - clicar nos outros objetos: painel provisório (mesa com o mapa, Acervo, Teia, baú);
 // - castiçal: clicar e segurar o ergue do lugar; ele acompanha o cursor e a roda (zoom) o
 //   leva junto para perto dos livros; ao soltar, ele volta;
 // - livros: arrastar move o GRUPO do tema dentro da era (arrumação salva no navegador);
@@ -12,6 +13,7 @@ import { criarBrilho } from './brilho.js';
 import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso } from './interface.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
 import { velaNaMao } from './apoios.js';
+import { criarLeitura } from './leitura.js';
 
 const CHAVE_ARRUMACAO = 'codice-sala3d:ordem-temas-por-era';
 
@@ -111,6 +113,18 @@ export function criarInteracoes(ctx) {
   const painel = criarPainel();
   criarDica();
   const aviso = criarAviso();
+  // livro aberto na mesa: enquanto dura, a sala não responde ao mouse nem às teclas
+  const leitura = criarLeitura({
+    cena, cam, livros, renderer, pos: ctx.pos,
+    interacao: {
+      aoComecar() {
+        painel.fechar();
+        if (busca.aberta) busca.fechar();
+        hover = null;
+        definirCursor(null);
+      },
+    },
+  });
 
   const itensBusca = [];
   for (const l of arrumacao.livros) {
@@ -207,7 +221,9 @@ export function criarInteracoes(ctx) {
     foco = null;
     if (voltarCamera) cam.voltarAoInicio();
   }
-  cam.aoSairDoFoco(() => soltarFoco(true));
+  cam.aoSairDoFoco(() => {
+    if (!leitura.ativa) soltarFoco(true);
+  });
 
   // ---------------------------------------------------------------- arrastar grupos de tema
   function grupoDe(livro) {
@@ -292,7 +308,7 @@ export function criarInteracoes(ctx) {
     ponteiroDentro = false;
   });
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || busca.aberta) return;
+    if (e.button !== 0 || busca.aberta || leitura.ativa) return;
     const alvo = alvoSobMouse();
     pressao = { x: e.clientX, y: e.clientY, alvo };
     canvas.setPointerCapture(e.pointerId);
@@ -331,7 +347,9 @@ export function criarInteracoes(ctx) {
     } else if (antes === 'arrastando') {
       soltarArrasto();
     } else if (antes === 'talvez-arrastar' && pressao?.alvo) {
-      abrirPainelLivro(pressao.alvo.livro);
+      // clique (sem arrastar) num livro: abre na mesa
+      if (foco) soltarFoco(false);
+      leitura.abrir(pressao.alvo.livro.volume.id);
     } else if (antes === 'talvez-clicar' && pressao?.alvo) {
       const agora = alvoSobMouse();
       if (agora?.tipo === 'objeto' && agora.obj === pressao.alvo.obj) abrirPainelObjeto(agora.obj);
@@ -340,6 +358,10 @@ export function criarInteracoes(ctx) {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (leitura.ativa) {
+      if (leitura.teclas(e)) e.preventDefault();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       busca.aberta ? busca.fechar() : busca.abrir();
@@ -430,7 +452,8 @@ export function criarInteracoes(ctx) {
     if (estado === 'arrastando') moverArrasto();
 
     // o que está sob o mouse
-    const ocupado = estado === 'vela' || estado === 'arrastando' || busca.aberta;
+    leitura.atualizar(dt);
+    const ocupado = estado === 'vela' || estado === 'arrastando' || busca.aberta || leitura.ativa;
     hover = ocupado ? null : alvoSobMouse();
     definirCursor(estado === 'vela' || estado === 'arrastando' ? 'segurando' : hover ? (hover.tipo === 'objeto' && hover.obj.chave === 'castical' ? 'segurar' : 'mao') : null);
 
@@ -482,6 +505,7 @@ export function criarInteracoes(ctx) {
     },
     // para capturas e testes
     busca,
+    leitura,
     painel,
     focarLivro,
     soltarFoco,

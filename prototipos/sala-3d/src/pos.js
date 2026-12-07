@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { CONFIG } from './config.js';
 import { PassoFeixe } from './volume.js';
+import { PassoDesfoque } from './desfoque.js';
 
 const VinhetaGrao = {
   uniforms: {
@@ -54,8 +55,13 @@ export function criarPos(renderer, cena, camera) {
   });
   const composer = new EffectComposer(renderer, alvo);
   composer.addPass(new RenderPass(cena, camera));
+  // fundo desfocado durante a leitura (desligado fora dela); antes do bloom, em HDR. O
+  // círculo de desfoque sai da profundidade antes do feixe (ver desfoque.js)
+  const desfoque = new PassoDesfoque(camera);
+  composer.addPass(desfoque.passoCirculo);
   const feixe = new PassoFeixe(camera);
   composer.addPass(feixe);
+  composer.addPass(desfoque);
   const tam = renderer.getSize(new THREE.Vector2());
   const bloom = new UnrealBloomPass(new THREE.Vector2(tam.x / 2, tam.y / 2), P.bloom.forca, P.bloom.raio, P.bloom.limiar);
   composer.addPass(bloom);
@@ -70,6 +76,7 @@ export function criarPos(renderer, cena, camera) {
     composer,
     bloom,
     feixe,
+    desfoque,
     renderizar(t, forcaNevoa = 1) {
       vg.uniforms.tempo.value = t;
       feixe.material.uniforms.tempo.value = t;

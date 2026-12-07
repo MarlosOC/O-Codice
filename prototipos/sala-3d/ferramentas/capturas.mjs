@@ -3,7 +3,8 @@
 // Saída em capturas/.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -178,13 +179,16 @@ const cenas = {
     await quadros(30);
     await foto('destacar-todos');
     await pagina.keyboard.up(' ');
-    // clique num livro: painel com título, volume e capítulos
+    // clique num livro: ele vai até a mesa e abre (a leitura tem a própria cena, abaixo)
     {
       const [x, y] = await tela('3-personagem-1');
       await pagina.mouse.click(x, y);
+      await pagina.waitForFunction(() => window.__sala.interacoes.leitura.fase === 'lendo', null, { timeout: 30000 });
       await quadros(25);
-      await foto('painel-livro');
+      await foto('leitura');
       await pagina.keyboard.press('Escape');
+      await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+      await pagina.waitForTimeout(1600);
     }
     // clique na passagem: painel da Teia
     {
@@ -335,6 +339,105 @@ const cenas = {
       </body>`);
     await comp.screenshot({ path: join(saida, `${prefixo}-comparacao.png`) });
     await comp.close();
+  },
+  // ---------------------------------------------------------------- livros, fase 2: leitura
+  // Fotos de cada momento (sair da estante, viagem, abrir folheando, ler, virar, voltar) e um
+  // vídeo do caminho todo (capturas/<prefixo>-leitura.mp4 e .gif com ffmpeg, no PATH ou em
+  // FFMPEG=caminho; sem ele, fica o .webm do Playwright).
+  async leitura() {
+    const fase = () => pagina.evaluate(() => window.__sala.interacoes.leitura.fase);
+    const esperarFase = (f) => pagina.waitForFunction((f) => window.__sala.interacoes.leitura.fase === f, f, { timeout: 30000 });
+    const foto = (nome) => pagina.screenshot({ path: join(saida, `${prefixo}-leitura-${nome}.png`) });
+    const clicarLivro = async (p, id) => {
+      const [x, y] = await p.evaluate((id) => window.__sala.naTela(window.__sala.pontoDe(id)), id);
+      await p.mouse.click(x, y);
+    };
+    const botao = (p, texto) => p.locator('.leitura-barra button', { hasText: texto }).click();
+    const id = '3-personagem-1'; // ~40 páginas: abre folheando em maços
+
+    // fotos (com a câmera parada a cada momento: o relógio da cena segue normalmente)
+    await abrir('arrumacao=padrao');
+    await clicarLivro(pagina, id);
+    await pagina.waitForTimeout(250);
+    await foto('1-saindo');
+    await esperarFase('levando');
+    await pagina.waitForTimeout(800);
+    await foto('2-levando');
+    await esperarFase('abrindo');
+    await pagina.waitForTimeout(500);
+    await foto('3-abrindo');
+    await pagina.waitForTimeout(700);
+    await foto('4-folheando');
+    await esperarFase('lendo');
+    await pagina.waitForTimeout(600);
+    await foto('5-lendo');
+    // virar: foto no meio da folha (o clique volta antes de a folha assentar)
+    await pagina.evaluate(() => window.__sala.interacoes.leitura.primeira());
+    await esperarFase('lendo');
+    await pagina.waitForTimeout(400);
+    await foto('6-primeira');
+    await botao(pagina, 'Próxima');
+    await pagina.waitForTimeout(260);
+    await foto('7-virando');
+    await esperarFase('lendo');
+    await pagina.waitForTimeout(400);
+    await foto('8-segunda');
+    await pagina.keyboard.press('Escape');
+    await pagina.waitForTimeout(500);
+    await foto('9-fechando');
+    await esperarFase('voltando');
+    await pagina.waitForTimeout(700);
+    await foto('10-voltando');
+    await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+    await pagina.waitForTimeout(1800);
+    await foto('11-de-volta');
+    console.log('leitura: fase final', await fase());
+
+    // vídeo: o caminho todo, sem fotos no meio (cada foto trava alguns quadros)
+    const ctx = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA }, recordVideo: { dir: saida, size: { width: LARGURA, height: ALTURA } } });
+    const v = await ctx.newPage();
+    v.on('pageerror', (e) => erros.push(`[pageerror] ${e.message}`));
+    await v.goto(`${url}?arrumacao=padrao`);
+    await v.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+    await v.waitForTimeout(1500);
+    const marca = Date.now();
+    const [x, y] = await v.evaluate((id) => window.__sala.naTela(window.__sala.pontoDe(id)), id);
+    await v.mouse.move(x, y, { steps: 12 });
+    await v.waitForTimeout(500);
+    await v.mouse.click(x, y);
+    const lendo = () => v.waitForFunction(() => window.__sala.interacoes.leitura.fase === 'lendo', null, { timeout: 30000 });
+    await lendo();
+    await v.waitForTimeout(1200);
+    for (const b of ['Anterior', 'Anterior', 'Próxima']) {
+      await botao(v, b);
+      await lendo();
+      await v.waitForTimeout(700);
+    }
+    await v.keyboard.press('Home');
+    await lendo();
+    await v.waitForTimeout(900);
+    await botao(v, 'Próxima');
+    await lendo();
+    await v.waitForTimeout(900);
+    await botao(v, 'Sair');
+    await v.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+    await v.waitForTimeout(2200);
+    const duracao = (Date.now() - marca) / 1000; // do clique ao fim da gravação
+    const video = v.video();
+    await ctx.close();
+    const webm = join(saida, `${prefixo}-leitura.webm`);
+    renameSync(await video.path(), webm);
+    console.log(`leitura: vídeo ${webm} (${duracao.toFixed(1)} s desde o clique)`);
+    const ffmpeg = process.env.FFMPEG || 'ffmpeg';
+    const rodar = (a) => spawnSync(ffmpeg, a, { stdio: 'ignore' }).status === 0;
+    // o começo da gravação é o carregamento da página: corta até 1,5 s antes do clique
+    const corte = ['-sseof', `-${(duracao + 1.5).toFixed(2)}`, '-i', webm];
+    if (rodar(['-y', ...corte, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', webm.replace('.webm', '.mp4')])) {
+      // gif leve (~8 MB): 10 quadros/s, 560 px, paleta de 128 cores
+      rodar(['-y', ...corte, '-vf', 'fps=10,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', webm.replace('.webm', '.gif')]);
+      unlinkSync(webm); // o .mp4 o substitui
+      console.log('leitura: .mp4 e .gif gerados');
+    } else console.log('leitura: sem ffmpeg (defina FFMPEG=caminho), só o .webm');
   },
 };
 

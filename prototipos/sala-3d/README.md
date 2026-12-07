@@ -32,12 +32,14 @@ npm run dev          # abre em http://localhost:5173
 |---|---|
 | passar o mouse | brilho suave e nome do objeto |
 | **Espaço** (segurado) | destaca todos os pontos interativos |
-| clicar num livro | painel provisório com título, volume e capítulos |
+| clicar num livro | ele sai da estante, vai até a mesa e abre na última página escrita (leitura) |
+| na leitura: botões, **← →**, **PageUp/PageDown**, **Home/End** | página anterior, próxima, primeira, última |
+| na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho |
 | clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
 | clicar e segurar o castiçal | ergue o castiçal; ele segue o cursor e a roda o leva até os livros; ao soltar, ele volta |
 | arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
 | **Ctrl+K** | busca (tolera acentos e pequenos erros); Enter leva até o livro |
-| **Esc** | fecha o painel / volta à vista inicial |
+| **Esc** | fecha o painel ou a leitura / volta à vista inicial |
 | roda do mouse | zoom suave na direção do cursor; afastando, volta à vista inicial |
 | **L** (depuração) | liga/desliga "há laços pendentes" (o ciano crepita como um raio) |
 | **F2** (depuração) | contador de FPS |
@@ -80,6 +82,11 @@ Gera a vista inicial, os dois extremos da paralaxe, a sobreposição com a arte,
 A cena `livros` (`--cenas livros`) tira os close-ups dos livros: o conjunto, a lombada, a capa
 (também com a luz clara) e de cima.
 
+A cena `leitura` (`--cenas leitura`) fotografa cada momento da leitura (sair da estante, viagem,
+abrir folheando, ler, virar, fechar, voltar) e grava um vídeo do caminho todo:
+`*-leitura.mp4` e `*-leitura.gif` com o ffmpeg (no PATH ou em `FFMPEG=caminho`); sem ele, fica o
+`.webm` do Playwright.
+
 `node ferramentas/medir-fps.mjs [--rotulo antes]` mede o FPS sem o limite do vsync (para comparar
 versões: com o limite, tudo que cabe em 16 ms marca 60).
 
@@ -98,6 +105,15 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
   Ajustes em `CONFIG.livros` (couro, variação entre exemplares, desgaste, ouro, papel).
   Os emblemas ficam em `public/emblemas/` (copiados de `assets/svg/` do app por
   `node ferramentas/copiar-emblemas.mjs`; um teste confere se estão iguais).
+- Leitura (livro aberto na mesa): `src/leitura.js` (o caminho: sair da estante, levar, abrir,
+  folhear, voltar; a câmera e os botões), `src/livro-aberto.js` (o livro aberto em 3D: capas,
+  pilhas cuja espessura mostra o quanto se leu, folhas que viram, guarda, fita),
+  `src/folha.js` (a curva das páginas junto ao vinco e a folha virando; com testes),
+  `src/paginacao.js` (capítulos em páginas: títulos "Nome - I", capitular, parágrafos
+  justificados, página em branco no fim; com testes), `src/paginas.js` (o papel envelhecido e
+  o texto, desenhados em canvas) e `src/desfoque.js` (o fundo desfocado, com o livro em foco).
+  Ajustes em `CONFIG.leitura` (lugar na mesa, câmera, tempos, papel, margens, tinta, fita,
+  desfoque).
 - Um módulo por parte: `sala`, `estante`, `livros`, `mesa`, `luzes`, `particulas`,
   `camera`, `pos`, `depuracao`.
 - Feixe de luar: `src/feixe.js` (onde o luar alcança: janela, nicho, caixilho; JS + GLSL, com

@@ -82,7 +82,8 @@ export function volumesDaEra(era, { capitulosPorVolume = CAPITULOS_POR_VOLUME, o
         rotuloTema: t.rotulo,
         numero,
         titulo: `${t.rotulo}, volume ${romano(numero)}`,
-        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '', apelidos: e.aliases || [] })),
+        // cronica: os textos do registro (log) da inscrição, na ordem; o livro aberto os mostra
+        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '', apelidos: e.aliases || [], cronica: (e.log || []).map((l) => l.text || '').filter(Boolean) })),
         cheio: capitulos.length >= capitulosPorVolume,
       });
     }

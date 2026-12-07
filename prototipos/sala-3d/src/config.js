@@ -137,6 +137,35 @@ export const CONFIG = {
     paginas: { cor: 0xd9c08c, sujeira: 0.28 },
   },
 
+  // ---------------------------------------------------------------- livro aberto (leitura)
+  // Clicar num livro: ele sai da estante, é levado até a mesa (a câmera acompanha), abre e
+  // folheia até a última página escrita. O fundo fica desfocado enquanto se lê.
+  leitura: {
+    // onde o livro aberto fica na mesa: [dx, dz] do centro do tampo (o vinco das páginas)
+    naMesa: [0.31, 0.78],
+    // câmera: elevação (graus acima do tampo) e folga em volta do livro aberto
+    elevacaoGraus: 64,
+    folga: 1.1,
+    // tempos (s)
+    tempos: { sair: 0.35, levar: 1.7, abrirCapa: 0.9, folha: 0.6, folhear: 0.42, intervaloFolhear: 0.085, fechar: 0.7, voltar: 1.4 },
+    maxFolhasFolheadas: 10, // ao abrir e em "primeira"/"última": passando disso, folheia em maços
+    folhasPorVolume: 240, // folhas de um volume (a espessura de papel que cada página ocupa)
+    // páginas: proporções da folha de texto (frações da largura e da altura da página)
+    pagina: {
+      pxLargura: 1200, // resolução da textura de uma página
+      pxFolhear: 480, // resolução das páginas que só passam ao folhear
+      margens: { dentro: 0.13, fora: 0.09, cima: 0.085, baixo: 0.115 },
+      entrelinha: 0.036, // fração da largura da página
+      corpo: 0.62, // tamanho da letra, em fração da entrelinha
+      papel: '#eadcbc',
+      guarda: '#d8c49e', // papel colado na capa (guarda)
+      tinta: '#2b1d12',
+      rubrica: '#7a2416', // capitular em vermelho
+    },
+    fitaCor: 0x6e1418, // marcador de seda
+    desfoque: { forca: 1, raio: 7 }, // fundo desfocado (px em meia resolução)
+  },
+
   // ---------------------------------------------------------------- mesa e objetos
   mesa: {
     centro: [-1.45, 0.05], // x, z

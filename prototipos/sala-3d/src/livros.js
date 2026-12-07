@@ -240,6 +240,8 @@ function materialCouro(tema, deco, couro, renderer) {
           borda = 1.0 - smoothstep(0.0, largura, e);
           borda = max(borda, 1.0 - smoothstep(0.0, largura * 2.6, length(vec2(dy, dz))));
           borda = max(borda, (1.0 - smoothstep(0.0, largura * 0.7, dj)) * 0.7);
+        } else if (vParte > 5.5) {
+          borda = 0.2; // couro liso (a lombada que dobra no livro aberto)
         } else {
           borda = 0.9; // bordas da capa e cabeceiras: onde o couro mais esfrega
         }
@@ -349,6 +351,7 @@ export async function criarLivros(arrumacao, renderer) {
   const paginas = materialPaginas();
 
   const porVolume = new Map(); // id do volume -> estado
+  const pecasTema = new Map(); // chave do tema -> { geometria, couro, paginas } (livro aberto)
   const estados = [];
   const malhas = [];
   const total = arrumacao.livros.length;
@@ -395,6 +398,7 @@ export async function criarLivros(arrumacao, renderer) {
     malha.castShadow = false; // quem projeta a sombra é a caixa (ver "sombras")
     malha.receiveShadow = true;
     malha.raycast = () => {}; // o raio testa as caixas
+    pecasTema.set(tema.chave, { geometria: geo, couro: mc, paginas, medidas: med });
     const largFoto = 1 - (med.capa.z1 - med.capa.z0) / CONFIG.livros.couro.metros; // a capa cabe na foto
     doTema.forEach((l, i) => {
       // sorteio por volume: sempre o mesmo para o mesmo volume
@@ -416,6 +420,7 @@ export async function criarLivros(arrumacao, renderer) {
         deslocAlvo: new THREE.Vector3(),
         destaque: 0,
         destaqueAlvo: 0,
+        escondido: false,
         sujo: true,
       };
       caixas.userData.livros[k] = l;
@@ -431,6 +436,7 @@ export async function criarLivros(arrumacao, renderer) {
   const eixoY = new THREE.Vector3(0, 1, 0);
   const p = new THREE.Vector3();
   const um = new THREE.Vector3(1, 1, 1);
+  const zero = new THREE.Vector3(1e-6, 1e-6, 1e-6);
   const tocadas = new Set();
 
   function posicionar(arr) {
@@ -448,8 +454,9 @@ export async function criarLivros(arrumacao, renderer) {
   function escrever(e) {
     q.setFromAxisAngle(eixoY, e.giro * (1 - Math.min(1, e.desloc.z / 0.05)));
     p.copy(e.base).add(e.desloc);
-    e.malha.setMatrixAt(e.indice, m4.compose(p, q, um));
-    caixas.setMatrixAt(e.caixa, m4.compose(p, q, e.medida));
+    // escondido (levado para a mesa): escala zero, nem a caixa do clique fica
+    e.malha.setMatrixAt(e.indice, m4.compose(p, q, e.escondido ? zero : um));
+    caixas.setMatrixAt(e.caixa, m4.compose(p, q, e.escondido ? zero : e.medida));
     e.malha.geometry.attributes.aDestaque.setX(e.indice, e.destaque);
     tocadas.add(e.malha);
   }
@@ -494,6 +501,49 @@ export async function criarLivros(arrumacao, renderer) {
     voltarTodos() {
       for (const e of estados) e.deslocAlvo.set(0, 0, 0);
     },
+    // ---- livro aberto (leitura.js)
+    // esconde/mostra o exemplar da estante (enquanto a cópia avulsa está fora)
+    esconder(idVolume, sim) {
+      const e = porVolume.get(idVolume);
+      if (e) {
+        e.escondido = sim;
+        e.sujo = true;
+      }
+    },
+    // pose atual do exemplar na estante (com o deslocamento): { posicao, quaternion }
+    poseDe(idVolume) {
+      const e = porVolume.get(idVolume);
+      if (!e) return null;
+      const giro = e.giro * (1 - Math.min(1, e.desloc.z / 0.05));
+      return {
+        posicao: e.base.clone().add(e.desloc),
+        quaternion: new THREE.Quaternion().setFromAxisAngle(eixoY, giro),
+      };
+    },
+    // o que o livro aberto usa do exemplar: tema, medidas, geometria e materiais do tema e
+    // os valores sorteados do exemplar (cor, desgaste, numerais), para sair idêntico
+    pecasDe(idVolume) {
+      const e = porVolume.get(idVolume);
+      if (!e) return null;
+      const g = e.malha.geometry.attributes;
+      const pt = pecasTema.get(e.livro.tema.chave);
+      return {
+        livro: e.livro,
+        tema: e.livro.tema,
+        medidas: pt.medidas,
+        geometria: pt.geometria,
+        couro: pt.couro,
+        paginas: pt.paginas,
+        variacao: [0, 1, 2, 3].map((k) => g.aVariacao.array[e.indice * 4 + k]),
+        aLivro: [0, 1, 2, 3].map((k) => g.aLivro.array[e.indice * 4 + k]),
+      };
+    },
+    // cópia avulsa do exemplar (InstancedMesh de 1, mesma geometria e materiais)
+    avulso(idVolume) {
+      const pc = this.pecasDe(idVolume);
+      if (!pc) return null;
+      return instanciaUnica(pc.geometria, [pc.couro, pc.paginas], pc);
+    },
     atualizar(dt) {
       const k = 1 - Math.exp(-10 * dt);
       const kd = 1 - Math.exp(-8 * dt);
@@ -530,6 +580,29 @@ export async function criarLivros(arrumacao, renderer) {
       }
     },
   };
+}
+
+// InstancedMesh de uma instância só, com os atributos sorteados de um exemplar. A geometria
+// nova compartilha os atributos da base (sem copiar os vértices).
+export function instanciaUnica(base, materiais, { variacao, aLivro }) {
+  const g = new THREE.BufferGeometry();
+  for (const [nome, a] of Object.entries(base.attributes)) {
+    if (!(a instanceof THREE.InstancedBufferAttribute)) g.setAttribute(nome, a);
+  }
+  g.setIndex(base.index);
+  for (const gr of base.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.setAttribute('aVariacao', new THREE.InstancedBufferAttribute(new Float32Array(variacao), 4));
+  g.setAttribute('aLivro', new THREE.InstancedBufferAttribute(new Float32Array(aLivro), 4));
+  g.setAttribute('aDestaque', new THREE.InstancedBufferAttribute(new Float32Array(1), 1));
+  g.boundingBox = base.boundingBox;
+  g.boundingSphere = base.boundingSphere;
+  const m = new THREE.InstancedMesh(g, materiais, 1);
+  m.setMatrixAt(0, new THREE.Matrix4());
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.frustumCulled = false;
+  m.raycast = () => {};
+  return m;
 }
 
 function hashTexto(t) {
