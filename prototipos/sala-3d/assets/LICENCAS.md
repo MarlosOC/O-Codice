@@ -17,6 +17,17 @@ alteração nas imagens: o tom é ajustado no material (`CONFIG.materiais`).
 | `weathered_planks` | Weathered Planks | https://polyhaven.com/a/weathered_planks | Dimitrios Savva (foto), Dario Barresi (processamento) | 1K | forro e fundo da estante |
 | `rough_wood` | Rough Wood | https://polyhaven.com/a/rough_wood | Rob Tuytel | 1K | vigas, poste e estrutura da estante |
 | `wood_table_worn` | Wood Table Worn | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva (foto), Rico Cilliers (processamento) | 1K | mesa, cadeira e baú |
+| `fabric_leather_02` | Fabric Leather 02 | https://polyhaven.com/a/fabric_leather_02 | Rob Tuytel | 2K | couro dos livros (tingido por tema no material) |
+
+`fabric_leather_02` (baixada em 06/12/2026) foi a única alterada além da recompressão: a foto tinha
+uma emenda vertical (colunas 805 a 812 de 2048). As colunas foram reordenadas (820 até o fim,
+depois 0 a 800), o que tira a emenda e deixa a imagem com 2029 × 2048 px. A cor é neutralizada e
+tingida no shader (`src/livros.js`), com a cor de cada tema em `src/acervo.js`.
+
+## Emblemas (`public/emblemas/`)
+
+Os ícones das categorias e os ornamentos são os do próprio app (`assets/svg/` na raiz do
+repositório), copiados sem alteração por `ferramentas/copiar-emblemas.mjs`.
 
 ## Fontes (`public/fonts/`)
 

@@ -77,14 +77,28 @@ Gera a vista inicial, os dois extremos da paralaxe, a sobreposição com a arte,
 (`*-antes-depois.png`), os pontos de troca (`*-trocas*.png`, com os arquivos de teste de
 `ferramentas/gerar-arquivos-de-troca.mjs`) e mede o FPS em 1920×1080 com pixel ratio 1 e 2.
 
+A cena `livros` (`--cenas livros`) tira os close-ups dos livros: o conjunto, a lombada, a capa
+(também com a luz clara) e de cima.
+
+`node ferramentas/medir-fps.mjs [--rotulo antes]` mede o FPS sem o limite do vsync (para comparar
+versões: com o limite, tudo que cabe em 16 ms marca 60).
+
 `node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
 e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição foi alinhada).
 
 ## Onde ajustar
 - `src/config.js` — TODAS as medidas (metros), cores, intensidades, câmera, pós-processamento.
 - `src/materiais.js` — ponto único das texturas (madeira, pedra, tapete, mapa); ajustes no config.
-- `src/acervo.js` (TEMAS) — tamanho, cor do couro e texto de lombada de cada tema.
-- Um módulo por parte: `sala`, `estante`, `livros` + `lombadas`, `mesa`, `luzes`, `particulas`,
+- `src/acervo.js` (TEMAS) — tamanho, cor do couro, cor do desgaste, emblema e título de lombada
+  de cada tema.
+- Livros: `src/livro-geometria.js` (a forma, feita em código: lombada curva com nervuras,
+  capas, miolo com bordas irregulares; com testes), `src/decoracao-livros.js` (douração e
+  gravação a seco desenhadas em canvas: lombadas, capas com o emblema, numerais romanos) e
+  `src/livros.js` (instâncias por tema, o shader do couro e do papel, a escolha pelo clique).
+  Ajustes em `CONFIG.livros` (couro, variação entre exemplares, desgaste, ouro, papel).
+  Os emblemas ficam em `public/emblemas/` (copiados de `assets/svg/` do app por
+  `node ferramentas/copiar-emblemas.mjs`; um teste confere se estão iguais).
+- Um módulo por parte: `sala`, `estante`, `livros`, `mesa`, `luzes`, `particulas`,
   `camera`, `pos`, `depuracao`.
 - Feixe de luar: `src/feixe.js` (onde o luar alcança: janela, nicho, caixilho; JS + GLSL, com
   testes) e `src/volume.js` (o volume no ar, um passe de pós-processamento em meia resolução).

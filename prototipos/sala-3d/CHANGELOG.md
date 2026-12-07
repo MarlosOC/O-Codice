@@ -1,5 +1,70 @@
 # Sala 3D — o que mudou
 
+## Livros, fase 1 — materiais (branch `livros`)
+
+- **Forma feita em código** (`src/livro-geometria.js`), uma por tema e instanciada:
+  - lombada arredondada com cinco nervuras em relevo e coifas no alto e no pé;
+  - capas com espessura de tábua, quinas levemente arredondadas e a sobra além do miolo;
+  - miolo com a frente côncava e bordas irregulares nas folhas.
+  Testes conferem medidas, painéis entre as nervuras, normais e determinismo (5 testes).
+- **Tamanhos novos** (escolhidos pela imagem `referencias/livros/livros-1.jpg`):
+  - personagens, jogadores e facções médios e iguais;
+  - locais o mais alto e um pouco mais largo;
+  - lore um pouco maior que os médios e o mais grosso;
+  - eventos e itens menores e mais finos.
+  A ordem "tamanho" passou a ser locais, lore, facções, personagens, jogadores, eventos, itens.
+- **Couro** (`src/livros.js`):
+  - foto CC0 de couro (Poly Haven, Fabric Leather 02) com o grão em relevo;
+  - tingido pela cor de cada tema, tirada das referências `referencias/livros/<tipo>.jpg`.
+- **Desgaste**: nas quinas, bordas, nervuras e lombada o couro clareia para um tom próprio de
+  cada tema (`desgaste` em `TEMAS`). As manchas são irregulares, em duas escalas.
+- **Douração** desenhada em canvas (`src/decoracao-livros.js`) e aplicada como folha de ouro
+  em relevo, com falhas de uso. A gravação a seco (sem ouro) fica afundada no couro.
+  - Lombada: título em IM Fell English, em painéis horizontais. Os longos vão em duas
+    linhas com hífen.
+  - Também na lombada: "ERA" e "VOL." com o numeral romano de cada volume (um atlas de
+    numerais, escolhido por instância).
+  - Ainda na lombada: filetes duplos junto às nervuras, ornamento de losango com flor-de-lis
+    e fileira de pontos nas pontas.
+  - Capas: moldura dupla com cantoneiras. Na frente vai o emblema da categoria, o mesmo
+    ícone do app (`public/emblemas/`, cópia de `assets/svg/`). Atrás, uma flor-de-lis
+    pequena.
+- **Papel**: bordas amareladas, com folhas visíveis, cadernos e sujeira mais forte perto das
+  bordas.
+- **Variação sutil entre exemplares**: brilho, tom, posição do grão e intensidade do desgaste.
+  É sorteada pelo id do volume, por isso é a mesma a cada abertura.
+- **Leve**:
+  - uma `InstancedMesh` por tema;
+  - o clique escolhe o livro por caixas invisíveis, todas numa só `InstancedMesh`;
+  - as decorações são três atlas (lombadas, capas, numerais).
+- **Sombras pelas caixas**: o livro detalhado (~5.000 triângulos) não projeta sombra. Quem
+  projeta são as mesmas caixas do clique, que só escrevem no mapa de sombra.
+  - A sombra é desenhada 7 vezes por quadro (luar e as 6 faces da vela). Com a geometria
+    completa, a estante cheia passava de 10 milhões de triângulos por quadro.
+  - A diferença no desenho fica só no arredondado da lombada, que o mapa de sombra não
+    chega a mostrar.
+- **FPS sem vsync** (`node ferramentas/medir-fps.mjs`, RTX 3060, 1920×1080). As duas versões
+  foram medidas na mesma hora, porque a medida varia de uma rodada para outra:
+
+  | cena | antes (caixas) | depois |
+  |---|---|---|
+  | inicial @1x | 306 | 283 |
+  | inicial @2x | 103 | 99 |
+  | estante cheia (252 volumes) @2x | 100 | 100 |
+  | estante de perto @2x | 137 | 128 |
+  | cheia de perto @2x | 156 | 125 |
+
+  - Com vsync, todas as cenas ficam firmes em 60.
+  - Na estante cheia @2x, a medida de `npm run capturas` marca 56 a 58. Ela começa logo
+    depois de a sala abrir, e o primeiro segundo ainda envia texturas e atlas para a GPU.
+  - Amostrada por 10 s, a estante cheia fica em 60 do segundo quadro de medida em diante.
+- **Ainda para decidir**: em **Eventos**, o ouro sobre o couro mostarda tem pouco contraste na
+  luz clara.
+- `src/lombadas.js` saiu: as lombadas agora fazem parte do material do livro.
+- Testes: 47 no total. Os novos cobrem a geometria, a cópia dos emblemas e os tamanhos e a ordem dos temas.
+- Capturas: `livros1-*`. Os close-ups ficam em `livros1-livros-*`: conjunto, lombada, capa,
+  capa com luz clara e de cima.
+
 ## Visual — luz geral e tom mais perto da arte
 
 - A sala tinha metade do brilho da arte. O forro e as vigas ficavam quase pretos, e a estante

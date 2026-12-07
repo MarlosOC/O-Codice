@@ -117,7 +117,24 @@ export const CONFIG = {
   // ---------------------------------------------------------------- livros
   // Tamanhos por tema e cores do couro ficam em acervo.js (TEMAS), junto das regras.
   livros: {
-    reflexoAmbiente: 0.25, // brilho do dourado das lombadas sem luz direta
+    reflexoAmbiente: 0.25, // brilho do dourado sem luz direta
+    // couro: foto CC0 (assets/texturas/<textura>) tingida pela cor do tema (acervo.js, TEMAS)
+    couro: {
+      textura: 'fabric_leather_02',
+      metros: 0.5, // metros cobertos pela foto
+      luminanciaMedia: 0.106, // média da foto (linear): o detalhe é a foto dividida por ela
+      detalhe: 0.8, // 0 = cor lisa do tema; 1 = todas as manchas da foto
+      relevo: 0.9, // força do normal map (rugas e poros)
+      rugosidade: 0.8, // média; a foto varia em volta dela
+    },
+    // variação entre exemplares do mesmo tema (sorteada por volume, sempre a mesma)
+    variacao: { brilho: 0.14, tom: 0.1, desgaste: 0.5 },
+    // desgaste: o couro clareia nas quinas, nas bordas da capa, no alto e no pé da lombada e
+    // no alto das nervuras. largura em metros; forca multiplica tudo
+    desgaste: { largura: 0.006, forca: 1.0, manchasNaLombada: 0.45 },
+    ouro: { cor: 0xc9a24e, rugosidade: 0.42, falhas: 0.55 },
+    relevoDecoracao: 1.6, // altura das gravações (filetes afundados, emblema em relevo)
+    paginas: { cor: 0xd9c08c, sujeira: 0.28 },
   },
 
   // ---------------------------------------------------------------- mesa e objetos

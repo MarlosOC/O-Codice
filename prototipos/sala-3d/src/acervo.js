@@ -11,17 +11,22 @@
 export const CAPITULOS_POR_VOLUME = 200;
 
 // Tabela dos temas, do maior para o menor. Medidas em metros: altura, espessura (lombada),
-// profundidade. A ordem na prateleira é outra coisa: ver ORDENS_TEMAS.
-// Cores do couro: as cores "tinta" das categorias do app (codice/modelo.py), escurecidas e
-// dessaturadas para parecerem couro envelhecido.
+// profundidade (largura da capa). A ordem na prateleira é outra coisa: ver ORDENS_TEMAS.
+// Tamanhos (decididos com o usuário, pela imagem referencias/livros/livros-1.jpg):
+// personagens, jogadores e facções médios e iguais; locais o mais alto e um pouco mais largo;
+// lore um pouco maior que os médios e o mais grosso; eventos e itens menores e mais finos.
+// couro: mediana da capa de cada referência (referencias/livros/<tipo>.jpg); desgaste: o tom
+// do couro gasto nas quinas e na lombada (nas fotos, o couro gasto puxa para o castanho claro).
+// emblema: ícone da categoria no app (public/emblemas, copiado de assets/svg).
+// titulo: linhas do título na lombada (os longos com hífen, em duas linhas).
 export const TEMAS = [
-  { chave: 'lore', rotulo: 'Lore', lombada: 'LORE', altura: 0.335, espessura: 0.07, profundidade: 0.25, couro: '#4b3656' },
-  { chave: 'local', rotulo: 'Locais', lombada: 'LOCAIS', altura: 0.315, espessura: 0.065, profundidade: 0.235, couro: '#2f4936' },
-  { chave: 'faccao', rotulo: 'Facções', lombada: 'FACÇÕES', altura: 0.3, espessura: 0.06, profundidade: 0.225, couro: '#343f5e' },
-  { chave: 'personagem', rotulo: 'Personagens', lombada: 'PERSONAGENS', altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#62302f' },
-  { chave: 'jogador', rotulo: 'Personagens de Jogadores', lombada: 'JOGADORES', altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#234650' },
-  { chave: 'evento', rotulo: 'Eventos', lombada: 'EVENTOS', altura: 0.255, espessura: 0.05, profundidade: 0.195, couro: '#5f4a22' },
-  { chave: 'item', rotulo: 'Itens', lombada: 'ITENS', altura: 0.255, espessura: 0.05, profundidade: 0.195, couro: '#55391f' },
+  { chave: 'local', rotulo: 'Locais', titulo: ['LOCAIS'], altura: 0.325, espessura: 0.058, profundidade: 0.245, couro: '#26352a', desgaste: '#7d7a52', emblema: 'cat_local' },
+  { chave: 'lore', rotulo: 'Lore', titulo: ['LORE'], altura: 0.305, espessura: 0.072, profundidade: 0.23, couro: '#432836', desgaste: '#8f6a6e', emblema: 'cat_lore' },
+  { chave: 'faccao', rotulo: 'Facções', titulo: ['FACÇÕES'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#1b2338', desgaste: '#86704e', emblema: 'cat_faccao' },
+  { chave: 'personagem', rotulo: 'Personagens', titulo: ['PERSO-', 'NAGENS'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#5a2a33', desgaste: '#a0705e', emblema: 'cat_personagem' },
+  { chave: 'jogador', rotulo: 'Personagens de Jogadores', titulo: ['JOGA-', 'DORES'], altura: 0.285, espessura: 0.055, profundidade: 0.215, couro: '#1c4448', desgaste: '#8a7258', emblema: 'cat_jogador' },
+  { chave: 'evento', rotulo: 'Eventos', titulo: ['EVEN-', 'TOS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#9a6820', desgaste: '#d4a052', emblema: 'cat_evento' },
+  { chave: 'item', rotulo: 'Itens', titulo: ['ITENS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#6e4128', desgaste: '#b08050', emblema: 'cat_item' },
 ];
 export const TEMA = Object.fromEntries(TEMAS.map((t) => [t.chave, t]));
 const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no app)
@@ -30,7 +35,7 @@ const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no ap
 // é fixo por tema, a ordem define o perfil da fileira de livros.
 export const ORDENS_TEMAS = {
   // do maior para o menor: os degraus descem sempre para o mesmo lado ("escada")
-  tamanho: ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item'],
+  tamanho: ['local', 'lore', 'faccao', 'personagem', 'jogador', 'evento', 'item'],
   // alturas alternadas: zigue-zague irregular, como numa estante de verdade
   alternado: ['lore', 'personagem', 'local', 'evento', 'faccao', 'jogador', 'item'],
   // altos nas pontas, baixos no meio, como livros entre dois tomos grandes

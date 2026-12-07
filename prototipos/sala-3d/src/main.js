@@ -11,7 +11,6 @@ import { criarPos } from './pos.js';
 import { criarDepuracao } from './depuracao.js';
 import { arrumar, ORDENS_ERAS, ORDENS_TEMAS } from './acervo.js';
 import { criarLivros } from './livros.js';
-import { carregarFonte } from './lombadas.js';
 import { criarInteracoes } from './interacoes.js';
 import { texturasProntas } from './materiais.js';
 import { aplicarModelos, modelosDaUrl } from './modelos.js';
@@ -51,8 +50,7 @@ const modelosTrocados = await Promise.all([
   aplicarModelos(mesa.trocaveis, { ...CONFIG.modelos, ...modelosDaUrl(location.search) }),
 ]).then(([, trocadas]) => trocadas);
 
-// livros a partir dos dados (a fonte das lombadas precisa estar carregada antes do canvas)
-await carregarFonte();
+// livros a partir dos dados (criarLivros espera as fontes, os emblemas e o couro)
 const ordemEras = ORDENS_ERAS[params.get('ordem')] || CONFIG.estante.ordemEras;
 // ?estresse: as 12 eras cheias (3 volumes de cada tema), para medir a estante lotada
 const eras = params.has('estresse')
@@ -68,7 +66,7 @@ const eras = params.has('estresse')
 const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
 const arrumacao = arrumar(eras, estante.metades, ordemEras, { ordemTemas });
 for (const a of arrumacao.avisos) console.warn(a);
-const livros = criarLivros(arrumacao, renderer);
+const livros = await criarLivros(arrumacao, renderer);
 cena.add(livros.grupo);
 
 const luzes = criarLuzes(cena, {

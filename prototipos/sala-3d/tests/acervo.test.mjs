@@ -45,8 +45,8 @@ test('capítulos em ordem de criação, não na ordem do arquivo', () => {
 test('volumes agrupados por tema, na ordem de TEMAS (por tamanho)', () => {
   const entradas = [entrada('item', 1), entrada('lore', 2), entrada('personagem', 3), entrada('lore', 4), entrada('local', 5)];
   const temas = volumesDaEra({ numero: 1, nome: 'I', entradas }).map((v) => v.tema);
-  assert.deepEqual(temas, ['lore', 'local', 'personagem', 'item']);
-  assert.deepEqual(TEMAS.map((t) => t.chave), ['lore', 'local', 'faccao', 'personagem', 'jogador', 'evento', 'item']);
+  assert.deepEqual(temas, ['local', 'lore', 'personagem', 'item']);
+  assert.deepEqual(TEMAS.map((t) => t.chave), ['local', 'lore', 'faccao', 'personagem', 'jogador', 'evento', 'item']);
 });
 
 test('a ordem dos temas é configurável e mantém o agrupamento', () => {
@@ -83,12 +83,22 @@ test('arrumação à mão vale só para a sua era', () => {
 
 test('tamanho fixo por tema, com as relações pedidas', () => {
   const t = Object.fromEntries(TEMAS.map((x) => [x.chave, x]));
-  assert.equal(t.personagem.altura, t.jogador.altura);
-  assert.equal(t.personagem.espessura, t.jogador.espessura);
-  assert.equal(t.evento.altura, t.item.altura);
-  assert.ok(t.lore.altura > t.local.altura && t.lore.altura > t.personagem.altura);
-  assert.ok(t.evento.altura < t.personagem.altura);
-  assert.ok(t.faccao.altura !== t.local.altura && t.faccao.altura !== t.personagem.altura);
+  const medida = (x) => [x.altura, x.espessura, x.profundidade];
+  // personagens, jogadores e facções: médios e iguais
+  assert.deepEqual(medida(t.jogador), medida(t.personagem));
+  assert.deepEqual(medida(t.faccao), medida(t.personagem));
+  // locais: o mais alto e um pouco mais largo que os médios
+  for (const x of TEMAS) if (x !== t.local) assert.ok(t.local.altura > x.altura, x.chave);
+  assert.ok(t.local.profundidade > t.personagem.profundidade);
+  // lore: um pouco maior que os médios e o mais grosso
+  assert.ok(t.lore.altura > t.personagem.altura && t.lore.profundidade > t.personagem.profundidade);
+  for (const x of TEMAS) if (x !== t.lore) assert.ok(t.lore.espessura > x.espessura, x.chave);
+  // eventos e itens: iguais, os menores e mais finos
+  assert.deepEqual(medida(t.evento), medida(t.item));
+  for (const x of TEMAS) {
+    if (x === t.evento || x === t.item) continue;
+    assert.ok(t.evento.altura < x.altura && t.evento.espessura < x.espessura, x.chave);
+  }
 });
 
 test('categoria desconhecida vira personagem (como no app)', () => {

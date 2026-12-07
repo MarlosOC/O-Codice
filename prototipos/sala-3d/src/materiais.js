@@ -320,6 +320,26 @@ export function materiais() {
   return cache;
 }
 
+// Couro dos livros (livros.js): a foto CC0 dá só o detalhe (rugas, poros, manchas); a cor
+// de cada tema é aplicada no shader. u espelha ao repetir (a costura da foto original foi
+// recortada; ver assets/LICENCAS.md), v repete.
+export function texturasCouro(nome = CONFIG.livros.couro.textura) {
+  const carregar = (mapa, reserva, srgb) => {
+    const t = new THREE.Texture();
+    t.wrapS = THREE.MirroredRepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    carregarEm(t, urlTextura(nome, mapa), reserva, `${nome}_${mapa}`);
+    return t;
+  };
+  return {
+    cor: carregar('diff', () => pixel(150, 110, 70), true),
+    normal: carregar('nor_gl', () => pixel(128, 128, 255)),
+    arm: carregar('arm', () => pixel(255, 190, 0)),
+  };
+}
+
 // Resolve quando todas as imagens terminaram (com sucesso ou não). O main espera por
 // isto antes de mostrar a sala, para não aparecer a troca de texturas.
 export function texturasProntas() {

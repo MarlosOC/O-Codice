@@ -117,6 +117,42 @@ const cenas = {
       await pagina.screenshot({ path: join(saida, `${prefixo}-estante-${nome}.png`) });
     }
   },
+  // ---------------------------------------------------------------- livros de perto
+  // Close-ups em resolução dobrada, com a câmera posta pelas posições da arrumação: os sete
+  // tipos lado a lado (era 2), uma lombada, a capa do último livro da fileira (vista de lado)
+  // e o alto das páginas. "-claro" = a mesma vista com a luz de inspeção (?claro).
+  async livros() {
+    await abrir('t=3');
+    const era = await pagina.evaluate(() =>
+      window.__sala.arrumacao.livros
+        .filter((l) => l.volume.era === 2)
+        .map((l) => ({ x: l.x, y: l.y, z: l.z, tema: l.tema.chave, alt: l.tema.altura, prof: l.tema.profundidade, esp: l.tema.espessura }))
+    );
+    const f = (n) => n.toFixed(3);
+    const x0 = Math.min(...era.map((l) => l.x - l.esp / 2)), x1 = Math.max(...era.map((l) => l.x + l.esp / 2));
+    const piso = era[0].y - era[0].alt / 2;
+    const zf = Math.max(...era.map((l) => l.z + l.prof / 2));
+    const cx = (x0 + x1) / 2, cy = piso + 0.15;
+    const pers = era.find((l) => l.tema === 'personagem') || era[0];
+    const ult = era[era.length - 1];
+    const vistas = [
+      ['conjunto', `cam=${f(cx)},${f(cy)},${f(zf + 0.62)}&alvo=${f(cx)},${f(cy)},${f(zf - 1)}&fov=36`],
+      ['conjunto-claro', `cam=${f(cx)},${f(cy)},${f(zf + 0.62)}&alvo=${f(cx)},${f(cy)},${f(zf - 1)}&fov=36&claro`],
+      ['lombada', `cam=${f(pers.x)},${f(pers.y + 0.01)},${f(zf + 0.2)}&alvo=${f(pers.x)},${f(pers.y)},${f(zf - 1)}&fov=40`],
+      ['capa', `cam=${f(ult.x + 0.34)},${f(ult.y + 0.03)},${f(ult.z + 0.2)}&alvo=${f(ult.x + ult.esp / 2)},${f(ult.y)},${f(ult.z)}&fov=40`],
+      ['capa-claro', `cam=${f(ult.x + 0.34)},${f(ult.y + 0.03)},${f(ult.z + 0.2)}&alvo=${f(ult.x + ult.esp / 2)},${f(ult.y)},${f(ult.z)}&fov=40&claro`],
+      ['de-cima', `cam=${f(cx)},${f(piso + 0.62)},${f(zf + 0.32)}&alvo=${f(cx)},${f(piso + 0.2)},${f(zf - 0.12)}&fov=40`],
+    ];
+    const grande = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA }, deviceScaleFactor: 2 });
+    grande.on('pageerror', (e) => erros.push(`[pageerror] ${e.message}`));
+    for (const [nome, q] of vistas) {
+      await grande.goto(`${url}?t=3&${q}`);
+      await grande.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+      await grande.waitForTimeout(1200);
+      await grande.screenshot({ path: join(saida, `${prefixo}-livros-${nome}.png`) });
+    }
+    await grande.close();
+  },
   // ---------------------------------------------------------------- Fase 3: interações
   async interacoes() {
     const tela = (nome, dy = 0) =>
