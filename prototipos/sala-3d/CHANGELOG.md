@@ -68,6 +68,14 @@
     mais fechado, mais grosso e de ida e volta.
   - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
     (rodapé) somem.
+- **Capitular menor**:
+  - A primeira letra ocupava três linhas e, nos capítulos de uma ou duas linhas, ficava
+    desproporcional. Agora ocupa duas: o alto dela fica no alto das maiúsculas da 1ª linha e a
+    base, na base da 2ª.
+  - O número de linhas está em `CONFIG.leitura.pagina.capitularLinhas`.
+  - Como os capítulos ocupam menos espaço, os livros de exemplo têm menos páginas. A cena
+    `escrita` passou a achar a página em branco e o capítulo corrigido pelo conteúdo.
+  - Antes e depois em `livros3-capitular-antes-depois.png`.
 - **Cursor da adaga de serpente** (`assets/cursor-adaga/`, conforme o `LEIA-ME.txt`):
   - em toda a sala vale a adaga normal; sobre o que se clica, a de olhos acesos (objetos e
     livros da cena, botões, itens das listas, Restaurar exemplo);

@@ -169,6 +169,7 @@ export const CONFIG = {
       guarda: '#d8c49e', // papel colado na capa (guarda)
       tinta: '#2b1d12',
       rubrica: '#7a2416', // capitular em vermelho
+      capitularLinhas: 2, // linhas de texto que a capitular ocupa (do alto da 1ª à base da última)
       // correções escritas à mão (fase 3 dos livros): letra Italianno, tinta de outra pena
       mao: { tinta: '#1f2a44', escala: 1.12 }, // escala: altura do "x" à mão / impresso
       selecao: 'rgba(196, 150, 70, 0.38)', // fundo do texto selecionado (ao escrever)

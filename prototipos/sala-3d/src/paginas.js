@@ -58,10 +58,13 @@ export function criarImpressor(larguraM, alturaM) {
     numero: `${tamanho * 0.82}px "${FONTE_TITULO}", Georgia, serif`,
   };
   const ctxMedida = document.createElement('canvas').getContext('2d');
-  // capitular: o alto dela no alto das maiúsculas da 1ª linha, a base na base da 3ª
+  // capitular: o alto dela no alto das maiúsculas da 1ª linha, a base na base da última das
+  // linhas que ocupa (P.capitularLinhas)
   ctxMedida.font = `100px "${FONTE_TITULO}", Georgia, serif`;
   const maiuscula = ctxMedida.measureText('H').actualBoundingBoxAscent / 100 || 0.66;
-  fontes.capitular = `${((2 * entrelinha + maiuscula * tamanho) / maiuscula).toFixed(1)}px "${FONTE_TITULO}", Georgia, serif`;
+  const linhasCap = Math.max(2, P.capitularLinhas || 3);
+  const alturaCap = (linhasCap - 1) * entrelinha + maiuscula * tamanho; // px, do alto à base
+  fontes.capitular = `${(alturaCap / maiuscula).toFixed(1)}px "${FONTE_TITULO}", Georgia, serif`;
   // letra à mão: o "x" dela um pouco maior que o do texto impresso (a Italianno é miúda)
   const alturaX = (fonte) => {
     ctxMedida.font = `100px ${fonte}`;
@@ -80,7 +83,7 @@ export function criarImpressor(larguraM, alturaM) {
     }
     return w;
   }
-  const layout = { largura: area.largura, linhas, recuo: tamanho * 1.6, linhasCapitular: 3, espacoCapitular: tamanho * 0.35, minLinhasAposTitulo: 3 };
+  const layout = { largura: area.largura, linhas, recuo: tamanho * 1.6, linhasCapitular: linhasCap, espacoCapitular: tamanho * 0.35, minLinhasAposTitulo: 3 };
 
   // ---------------------------------------------------------------- papel
   // base de papel (uma por lado e variante), desenhada uma vez
@@ -313,12 +316,13 @@ export function criarImpressor(larguraM, alturaM) {
       x.font = fontes.capitular;
       x.fillStyle = P2.rubrica;
       x.globalAlpha = 0.92;
-      // a base da capitular fica na base da 3ª linha
-      x.fillText(l.texto, x0 - tamanho * 0.04, y0 + (l.linha + l.linhas - 1 + 0.78) * entrelinha);
+      // a base da capitular fica na base da última linha que ela ocupa
+      const baseCap = y0 + (l.linha + l.linhas - 1 + 0.78) * entrelinha;
+      x.fillText(l.texto, x0 - tamanho * 0.04, baseCap);
       if (opcoes.selecao && l.sel) {
         x.fillStyle = P2.selecao;
         x.globalAlpha = 1;
-        x.fillRect(x0 - tamanho * 0.06, y0 + (l.linha + l.linhas - 1) * entrelinha - tamanho * 1.6, medir(l.texto, 'capitular') + tamanho * 0.04, tamanho * 2.6);
+        x.fillRect(x0 - tamanho * 0.06, baseCap - alturaCap - tamanho * 0.15, medir(l.texto, 'capitular') + tamanho * 0.04, alturaCap + tamanho * 0.4);
       }
       if (opcoes.cursor && l.cursor) {
         const cx = l.cursor === 'antes' ? x0 - tamanho * 0.12 : x0 - tamanho * 0.04 + medir(l.texto, 'capitular');

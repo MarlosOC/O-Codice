@@ -512,16 +512,32 @@ const cenas = {
       await p.mouse.click(pt[0], pt[1]);
       await p.waitForTimeout(250);
     };
+    // a página em que começa um capítulo (pelo título) e a dupla que a mostra
+    const paginaDoCapitulo = (p, nome) =>
+      p.evaluate((nome) => {
+        const pag = window.__sala.interacoes.leitura.paginacao;
+        const i = pag.capitulos.findIndex((c) => c.titulo.startsWith(nome));
+        return pag.paginas.findIndex((pg) => pg.linhas.some((l) => l.capitulo === i)) + 1;
+      }, nome);
+    const irParaDupla = async (p, d) => {
+      for (let k = 0; k < 20; k++) {
+        const atual = await p.evaluate(() => window.__sala.interacoes.leitura.dupla);
+        if (atual === d) return;
+        await botao(p, atual < d ? 'Próxima' : 'Anterior');
+        await lendo(p);
+      }
+    };
     // os passos (com fotos ou, no vídeo, sem); devagar: a digitação aparece letra a letra
     async function passos(p, f, devagar) {
       const digitar = (t) => p.keyboard.type(t, { delay: devagar ? 55 : 0 });
       const pausa = (ms) => p.waitForTimeout(devagar ? ms : Math.min(ms, 450));
       await abrirLivro(p);
-      await botao(p, 'Próxima'); // a página em branco, com a dica
-      await lendo(p);
+      // a página em branco (com a dica): a seguinte à última escrita
+      const branca = (await p.evaluate(() => window.__sala.interacoes.leitura.paginacao.escritas)) + 1;
+      await irParaDupla(p, Math.floor(branca / 2));
       await pausa(900);
       await f('1-pagina-branca');
-      await clicar(p, { pagina: 8, abaixo: true });
+      await clicar(p, { pagina: branca, abaixo: true });
       await digitar('Bre');
       await pausa(900);
       await f('2-assunto');
@@ -532,14 +548,11 @@ const cenas = {
       await botao(p, 'Confirmar');
       await pausa(1200);
       await f('4-confirmado');
-      // correção num capítulo da página 7: "crônicas" -> "lendas", e uma frase no fim (o
-      // capítulo novo coube na página 7: o livro já voltou para ela enquanto se escrevia)
-      if ((await p.evaluate(() => window.__sala.interacoes.leitura.dupla)) !== 3) {
-        await botao(p, 'Anterior');
-        await lendo(p);
-        await pausa(700);
-      }
-      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      // correção em Ornarpel Vordun: "crônicas" -> "lendas", e uma frase no fim
+      const pOrn = await paginaDoCapitulo(p, 'Ornarpel');
+      await irParaDupla(p, Math.floor(pOrn / 2));
+      await pausa(700);
+      await clicar(p, { pagina: pOrn, capitulo: 'Ornarpel', texto: true });
       await p.keyboard.press('Control+Home');
       for (let i = 0; i < 4; i++) await p.keyboard.press('Control+ArrowRight');
       await p.keyboard.press('Control+Shift+ArrowRight');
@@ -554,7 +567,7 @@ const cenas = {
       await pausa(1200);
       await f('7-rasura');
       // a palavra escrita à mão também é riscada se mudar de novo
-      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      await clicar(p, { pagina: pOrn, capitulo: 'Ornarpel', texto: true });
       await p.keyboard.press('Control+Home');
       for (let i = 0; i < 4; i++) await p.keyboard.press('Control+ArrowRight');
       await p.keyboard.press('Control+Shift+ArrowRight');
@@ -564,7 +577,7 @@ const cenas = {
       await pausa(1200);
       await f('8-rasura-da-correcao');
       // sair com uma alteração não confirmada: a pergunta
-      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      await clicar(p, { pagina: pOrn, capitulo: 'Ornarpel', texto: true });
       await p.keyboard.press('End');
       await digitar(' Talvez.');
       await p.keyboard.press('Escape'); // para de escrever
@@ -583,7 +596,8 @@ const cenas = {
     await passos(pagina, foto, false);
     // a página corrigida em alta resolução (como na textura)
     await abrirLivro(pagina);
-    const png = await pagina.evaluate(() => window.__sala.interacoes.leitura.imagemDaPagina(7));
+    const pOrn = await paginaDoCapitulo(pagina, 'Ornarpel');
+    const png = await pagina.evaluate((p) => window.__sala.interacoes.leitura.imagemDaPagina(p), pOrn);
     writeFileSync(join(saida, `${prefixo}-escrita-pagina.png`), Buffer.from(png.split(',')[1], 'base64'));
     await botao(pagina, 'Sair');
     await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
@@ -593,7 +607,7 @@ const cenas = {
     await abrir('arrumacao=padrao');
     await abrirLivro(pagina);
     await foto('11-reaberto');
-    const png2 = await pagina.evaluate(() => window.__sala.interacoes.leitura.imagemDaPagina(7));
+    const png2 = await pagina.evaluate((p) => window.__sala.interacoes.leitura.imagemDaPagina(p), pOrn);
     console.log('escrita: a página reaberta é idêntica:', png2 === png);
     await botao(pagina, 'Sair');
     await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
