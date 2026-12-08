@@ -58,12 +58,14 @@ export function criarImpressor(larguraM, alturaM) {
     numero: `${tamanho * 0.82}px "${FONTE_TITULO}", Georgia, serif`,
   };
   const ctxMedida = document.createElement('canvas').getContext('2d');
-  // capitular: o alto dela no alto das maiúsculas da 1ª linha, a base na base da última das
-  // linhas que ocupa (P.capitularLinhas)
+  // capitular: o alto dela no alto das maiúsculas da 1ª linha; a altura, em linhas
+  // (P.capitularLinhas, pode ser fracionária): com 2, a base fica na base da 2ª linha; com
+  // menos, ela é menor e a base fica entre as duas (o texto ao lado ainda recua 2 linhas)
   ctxMedida.font = `100px "${FONTE_TITULO}", Georgia, serif`;
   const maiuscula = ctxMedida.measureText('H').actualBoundingBoxAscent / 100 || 0.66;
-  const linhasCap = Math.max(2, P.capitularLinhas || 3);
-  const alturaCap = (linhasCap - 1) * entrelinha + maiuscula * tamanho; // px, do alto à base
+  const alturaLinhas = Math.max(1, P.capitularLinhas || 3);
+  const linhasCap = Math.ceil(alturaLinhas - 1e-9);
+  const alturaCap = (alturaLinhas - 1) * entrelinha + maiuscula * tamanho; // px, do alto à base
   fontes.capitular = `${(alturaCap / maiuscula).toFixed(1)}px "${FONTE_TITULO}", Georgia, serif`;
   // letra à mão: o "x" dela um pouco maior que o do texto impresso (a Italianno é miúda)
   const alturaX = (fonte) => {
@@ -316,8 +318,8 @@ export function criarImpressor(larguraM, alturaM) {
       x.font = fontes.capitular;
       x.fillStyle = P2.rubrica;
       x.globalAlpha = 0.92;
-      // a base da capitular fica na base da última linha que ela ocupa
-      const baseCap = y0 + (l.linha + l.linhas - 1 + 0.78) * entrelinha;
+      // o alto da capitular no alto das maiúsculas da 1ª linha
+      const baseCap = y0 + (l.linha + 0.78) * entrelinha - maiuscula * tamanho + alturaCap;
       x.fillText(l.texto, x0 - tamanho * 0.04, baseCap);
       if (opcoes.selecao && l.sel) {
         x.fillStyle = P2.selecao;

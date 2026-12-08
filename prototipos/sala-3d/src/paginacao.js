@@ -5,7 +5,7 @@
 // - os capítulos correm pelas páginas, um depois do outro (um capítulo pode começar no meio
 //   de uma página e terminar na seguinte);
 // - cada capítulo abre com o título "Nome - I" (o numeral conta os capítulos do mesmo assunto
-//   no volume) e uma letra capitular (de duas linhas, CONFIG.leitura.pagina.capitularLinhas);
+//   no volume) e uma letra capitular (CONFIG.leitura.pagina.capitularLinhas);
 // - depois da última página escrita vem uma página em branco.
 //
 // A medida do texto vem de fora (medir(texto, estilo) -> largura em px), para a mesma conta
