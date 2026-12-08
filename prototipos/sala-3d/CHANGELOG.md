@@ -68,6 +68,14 @@
     mais fechado, mais grosso e de ida e volta.
   - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
     (rodapé) somem.
+- **Cursor da adaga de serpente** (`assets/cursor-adaga/`, conforme o `LEIA-ME.txt`):
+  - em toda a sala vale a adaga normal; sobre o que se clica, a de olhos acesos (objetos e
+    livros da cena, botões, itens das listas, Restaurar exemplo);
+  - a ponta da lâmina (1, 1) é o ponto do clique; 48 px, e 96 px nas telas com escala de
+    200% (`image-set`);
+  - continuam como eram a mão de segurar e arrastar (castiçal, livros, vista de perto) e a
+    barra de texto nos campos e nas páginas do livro aberto, onde se escreve;
+  - as regras estão em `src/estilo.css`, e o Vite leva as imagens para o build.
 - **De perto** (botão na barra de leitura, ou Z):
   - A câmera vai para cima do livro, quase na vertical (86°), mostrando as duas páginas.
     A roda aproxima até ~9 cm do papel, mantendo parado o ponto sob o cursor, e arrastar
