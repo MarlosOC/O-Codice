@@ -352,6 +352,8 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoes
   const folhas = []; // folhas virando: { f: Folha, t, de, ate, dir, maco, ... }
   const livres = [];
   let perfilD = null, perfilE = null;
+  const formaD = { ...FOLHA_PADRAO, arco: L.arcoPaginas?.direita ?? FOLHA_PADRAO.arco };
+  const formaE = { ...FOLHA_PADRAO, arco: L.arcoPaginas?.esquerda ?? FOLHA_PADRAO.arco };
 
   function espessuras() {
     // as folhas no ar não estão em nenhuma das pilhas
@@ -364,8 +366,8 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoes
 
   function refazerPilhas() {
     const { eE, eD } = espessuras();
-    perfilD = perfil(eD, largura, FOLHA_PADRAO, N, abertura);
-    perfilE = perfil(eE, largura, FOLHA_PADRAO, N, abertura);
+    perfilD = perfil(eD, largura, formaD, N, abertura);
+    perfilE = perfil(eE, largura, formaE, N, abertura);
     direita.forma(perfilD.q, perfilD.h, 0, ACHATAR);
     const qE = perfilE.q.map((v) => -v);
     esquerda.forma(qE, perfilE.h, 0, ACHATAR);

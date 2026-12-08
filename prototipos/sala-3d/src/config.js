@@ -150,6 +150,10 @@ export const CONFIG = {
     tempos: { sair: 0.35, levar: 1.7, abrirCapa: 0.9, folha: 0.6, folhear: 0.42, intervaloFolhear: 0.085, fechar: 0.7, voltar: 1.4 },
     maxFolhasFolheadas: 10, // ao abrir e em "primeira"/"última": passando disso, folheia em maços
     folhasPorVolume: 240, // folhas de um volume (a espessura de papel que cada página ocupa)
+    // quanto as folhas sobem acima da pilha junto ao vinco (m) e descem até a borda da frente,
+    // em cada lado. Na direita (a pilha grossa enquanto se lê), quase plana: mais que isso
+    // parece haver algo embaixo das páginas
+    arcoPaginas: { direita: 0.0006, esquerda: 0.006 },
     // páginas: proporções da folha de texto (frações da largura e da altura da página)
     pagina: {
       pxLargura: 1200, // resolução da textura de uma página

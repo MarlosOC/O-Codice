@@ -68,6 +68,13 @@
     mais fechado, mais grosso e de ida e volta.
   - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
     (rodapé) somem.
+- **Página da direita mais plana**:
+  - As folhas subiam 6 mm acima da pilha junto ao vinco e desciam de novo até a borda da
+    frente. Na direita, a pilha grossa enquanto se lê, isso parecia um volume embaixo das
+    páginas.
+  - Agora cada lado tem a sua altura (`CONFIG.leitura.arcoPaginas`): 0,6 mm na direita, e a
+    esquerda continua com 6 mm.
+  - Antes e depois em `livros3-pagina-direita-antes-depois.png`.
 - **Limites conhecidos**:
   - ↑ e ↓ andam pelos parágrafos do campo invisível, não pelas linhas da página.
   - Um volume que se enche escrevendo só ganha o seguinte na estante depois de recarregar.
