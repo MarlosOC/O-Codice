@@ -3,7 +3,7 @@
 // Saída em capturas/.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
-import { readFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -438,6 +438,164 @@ const cenas = {
       unlinkSync(webm); // o .mp4 o substitui
       console.log('leitura: .mp4 e .gif gerados');
     } else console.log('leitura: sem ffmpeg (defina FFMPEG=caminho), só o .webm');
+  },
+  // ---------------------------------------------------------------- livros, fase 3: escrita
+  // Capítulo novo (assunto com autocompletar), correções com rasura, sair com alterações não
+  // confirmadas, reabrir depois de recarregar (a mesma rasura) e "Restaurar exemplo". Fotos e
+  // vídeo (capturas/<prefixo>-escrita.mp4 e .gif). O que se escreve fica no localStorage da
+  // página: a cena o apaga no começo e no fim.
+  async escrita() {
+    const id = '2-personagem-1'; // 34 capítulos, 7 páginas: a 8ª, em branco, na dupla seguinte
+    const foto = (nome) => pagina.screenshot({ path: join(saida, `${prefixo}-escrita-${nome}.png`) });
+    const limpar = (p) => p.evaluate(() => localStorage.removeItem('codice-sala3d:escrita'));
+    const lendo = (p) => p.waitForFunction(() => window.__sala.interacoes.leitura.fase === 'lendo', null, { timeout: 30000 });
+    const botao = (p, texto) => p.locator('.leitura-barra button', { hasText: texto }).click();
+    const abrirLivro = async (p) => {
+      const [x, y] = await p.evaluate((id) => window.__sala.naTela(window.__sala.pontoDe(id)), id);
+      await p.mouse.click(x, y);
+      await lendo(p);
+      await p.waitForTimeout(600);
+    };
+    // ponto da tela sobre o que se procura no livro aberto (varre a tela com o raio)
+    const pontoOnde = (p, criterio) =>
+      p.evaluate((criterio) => {
+        const L = window.__sala.interacoes.leitura;
+        const W = innerWidth, H = innerHeight;
+        const ok = (h) => h && (criterio.pagina === undefined || h.p === criterio.pagina) && (criterio.abaixo === undefined || !!h.abaixo === criterio.abaixo) && (criterio.capitulo === undefined || (h.tituloCapitulo || '').startsWith(criterio.capitulo)) && (criterio.texto === undefined || (!h.titulo && !h.inicio && h.capitulo !== undefined));
+        const achados = [];
+        for (let sx = 8; sx < W; sx += 10) for (let sy = 8; sy < H - 90; sy += 6) {
+          const h = L.paginaNoPonto((sx / W) * 2 - 1, -(sy / H) * 2 + 1);
+          if (ok(h)) achados.push([sx, sy]);
+        }
+        if (!achados.length) return null;
+        // o do meio (longe das bordas do que se procura)
+        achados.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+        return achados[Math.floor(achados.length / 2)];
+      }, criterio);
+    const clicar = async (p, criterio) => {
+      const pt = await pontoOnde(p, criterio);
+      if (!pt) throw new Error(`escrita: nada na tela com ${JSON.stringify(criterio)}`);
+      await p.mouse.click(pt[0], pt[1]);
+      await p.waitForTimeout(250);
+    };
+    // os passos (com fotos ou, no vídeo, sem); devagar: a digitação aparece letra a letra
+    async function passos(p, f, devagar) {
+      const digitar = (t) => p.keyboard.type(t, { delay: devagar ? 55 : 0 });
+      const pausa = (ms) => p.waitForTimeout(devagar ? ms : Math.min(ms, 450));
+      await abrirLivro(p);
+      await botao(p, 'Próxima'); // a página em branco, com a dica
+      await lendo(p);
+      await pausa(900);
+      await f('1-pagina-branca');
+      await clicar(p, { pagina: 8, abaixo: true });
+      await digitar('Bre');
+      await pausa(900);
+      await f('2-assunto');
+      await p.keyboard.press('Enter');
+      await digitar('Voltou a Pedravale no fim do inverno, com uma carta selada que não quis abrir diante de ninguém.');
+      await pausa(800);
+      await f('3-capitulo-novo');
+      await botao(p, 'Confirmar');
+      await pausa(1200);
+      await f('4-confirmado');
+      // correção num capítulo da página 7: "crônicas" -> "lendas", e uma frase no fim (o
+      // capítulo novo coube na página 7: o livro já voltou para ela enquanto se escrevia)
+      if ((await p.evaluate(() => window.__sala.interacoes.leitura.dupla)) !== 3) {
+        await botao(p, 'Anterior');
+        await lendo(p);
+        await pausa(700);
+      }
+      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      await p.keyboard.press('Control+Home');
+      for (let i = 0; i < 4; i++) await p.keyboard.press('Control+ArrowRight');
+      await p.keyboard.press('Control+Shift+ArrowRight');
+      await pausa(900);
+      await f('5-selecao');
+      await digitar('lendas ');
+      await p.keyboard.press('End');
+      await digitar(' Morreu no inverno.');
+      await pausa(800);
+      await f('6-correcao-por-confirmar');
+      await botao(p, 'Confirmar');
+      await pausa(1200);
+      await f('7-rasura');
+      // a palavra escrita à mão também é riscada se mudar de novo
+      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      await p.keyboard.press('Control+Home');
+      for (let i = 0; i < 4; i++) await p.keyboard.press('Control+ArrowRight');
+      await p.keyboard.press('Control+Shift+ArrowRight');
+      await digitar('canções ');
+      await pausa(500);
+      await botao(p, 'Confirmar');
+      await pausa(1200);
+      await f('8-rasura-da-correcao');
+      // sair com uma alteração não confirmada: a pergunta
+      await clicar(p, { pagina: 7, capitulo: 'Ornarpel', texto: true });
+      await p.keyboard.press('End');
+      await digitar(' Talvez.');
+      await p.keyboard.press('Escape'); // para de escrever
+      await pausa(400);
+      await p.keyboard.press('Escape'); // sair
+      await pausa(900);
+      await f('9-pergunta');
+      await p.locator('.escrita-dialogo button', { hasText: 'Descartar' }).click();
+      await p.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+      await pausa(1500);
+    }
+
+    await abrir('arrumacao=padrao');
+    await limpar(pagina);
+    await abrir('arrumacao=padrao');
+    await passos(pagina, foto, false);
+    // a página corrigida em alta resolução (como na textura)
+    await abrirLivro(pagina);
+    const png = await pagina.evaluate(() => window.__sala.interacoes.leitura.imagemDaPagina(7));
+    writeFileSync(join(saida, `${prefixo}-escrita-pagina.png`), Buffer.from(png.split(',')[1], 'base64'));
+    await botao(pagina, 'Sair');
+    await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+    await pagina.waitForTimeout(1500);
+    await foto('10-restaurar');
+    // recarregar: o que foi escrito volta, com as mesmas rasuras
+    await abrir('arrumacao=padrao');
+    await abrirLivro(pagina);
+    await foto('11-reaberto');
+    const png2 = await pagina.evaluate(() => window.__sala.interacoes.leitura.imagemDaPagina(7));
+    console.log('escrita: a página reaberta é idêntica:', png2 === png);
+    await botao(pagina, 'Sair');
+    await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+    // restaurar o exemplo
+    await pagina.locator('.restaurar').click();
+    await pagina.waitForTimeout(400);
+    await foto('12-pergunta-restaurar');
+    await pagina.locator('.escrita-dialogo button', { hasText: 'Restaurar' }).click();
+    await pagina.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+    console.log('escrita: restaurado:', (await pagina.evaluate(() => localStorage.getItem('codice-sala3d:escrita'))) === null);
+
+    // vídeo
+    const ctx = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA }, recordVideo: { dir: saida, size: { width: LARGURA, height: ALTURA } } });
+    const v = await ctx.newPage();
+    v.on('pageerror', (e) => erros.push(`[pageerror] ${e.message}`));
+    await v.goto(`${url}?arrumacao=padrao`);
+    await v.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
+    await v.waitForTimeout(1200);
+    const marca = Date.now();
+    await passos(v, async () => {}, true);
+    await limpar(v);
+    const duracao = (Date.now() - marca) / 1000;
+    const video = v.video();
+    await ctx.close();
+    const webm = join(saida, `${prefixo}-escrita.webm`);
+    renameSync(await video.path(), webm);
+    console.log(`escrita: vídeo ${webm} (${duracao.toFixed(1)} s)`);
+    const ffmpeg = process.env.FFMPEG || 'ffmpeg';
+    const rodar = (a) => spawnSync(ffmpeg, a, { stdio: 'ignore' }).status === 0;
+    const corte = ['-sseof', `-${(duracao + 1).toFixed(2)}`, '-i', webm];
+    if (rodar(['-y', ...corte, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', webm.replace('.webm', '.mp4')])) {
+      rodar(['-y', ...corte, '-vf', 'fps=10,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', webm.replace('.webm', '.gif')]);
+      unlinkSync(webm);
+      console.log('escrita: .mp4 e .gif gerados');
+    } else console.log('escrita: sem ffmpeg (defina FFMPEG=caminho), só o .webm');
+    await limpar(pagina);
   },
 };
 

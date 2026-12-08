@@ -35,6 +35,8 @@ repositório), copiados sem alteração por `ferramentas/copiar-emblemas.mjs`.
   textos completos em `public/fonts/OFL-Cinzel.txt` e `public/fonts/OFL-IMFellEnglish.txt`.
   O itálico da IM Fell English (`IMFellEnglish-Italic.ttf`, usado nas páginas do livro aberto)
   é a mesma família e licença, copiado de `assets/fonts/imfellenglish/IMFeENit28P.ttf` do app.
+- **Italianno** (Robert Leuschke, TypeSETit) — SIL Open Font License 1.1, texto completo em
+  `public/fonts/OFL-Italianno.txt`. É a letra à mão das correções no livro aberto.
 
 ## Arquivos de teste (`tests/modelos/`, `tests/imagens/`)
 

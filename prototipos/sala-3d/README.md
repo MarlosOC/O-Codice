@@ -34,7 +34,11 @@ npm run dev          # abre em http://localhost:5173
 | **Espaço** (segurado) | destaca todos os pontos interativos |
 | clicar num livro | ele sai da estante, vai até a mesa e abre na última página escrita (leitura) |
 | na leitura: botões, **← →**, **PageUp/PageDown**, **Home/End** | página anterior, próxima, primeira, última |
-| na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho |
+| na leitura: clicar na página em branco (ou abaixo do último capítulo) | capítulo novo: escolher o assunto (um do livro ou novo) e escrever |
+| na leitura: clicar num capítulo | corrigir o texto (as palavras removidas saem riscadas; as novas, à mão) |
+| na leitura: Confirmar | salva o capítulo novo e as correções (no navegador) |
+| na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho (com algo não confirmado, pergunta antes); escrevendo, o primeiro Esc só para de escrever |
+| Restaurar exemplo (canto inferior direito) | apaga o que foi escrito nos livros e volta aos dados de exemplo |
 | clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
 | clicar e segurar o castiçal | ergue o castiçal; ele segue o cursor e a roda o leva até os livros; ao soltar, ele volta |
 | arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
@@ -53,6 +57,9 @@ npm run dev          # abre em http://localhost:5173
 - `src/acervo.js`: regras da estante (capítulo = entrada, volume por tema, até 200 capítulos,
   tamanhos por tema, ordem dos temas e das eras, reordenação à mão), sem three.js.
 - `src/busca.js`: busca tolerante (acentos, maiúsculas, letras trocadas/faltando), sem DOM.
+- `src/escrita.js`: escrever e corrigir capítulos, sem DOM: comparação palavra a palavra,
+  histórico (`historico`, campo opcional), rasuras, capítulo novo (`assunto`, campo opcional) e
+  o que fica salvo no navegador (`codice-sala3d:escrita`). `src/rasura.js`: o rabisco da rasura.
 - `src/modelos.js`: troca de peças por modelos glTF.
 - Testes: `npm test`.
 
@@ -87,6 +94,10 @@ abrir folheando, ler, virar, fechar, voltar) e grava um vídeo do caminho todo:
 `*-leitura.mp4` e `*-leitura.gif` com o ffmpeg (no PATH ou em `FFMPEG=caminho`); sem ele, fica o
 `.webm` do Playwright.
 
+A cena `escrita` (`--cenas escrita`) escreve um capítulo novo, corrige outro duas vezes (rasura
+e rasura da correção), sai com uma alteração pendente, recarrega, reabre e restaura o exemplo;
+fotos `*-escrita-*.png`, a página corrigida em alta resolução e o vídeo `*-escrita.mp4`/`.gif`.
+
 `node ferramentas/medir-fps.mjs [--rotulo antes]` mede o FPS sem o limite do vsync (para comparar
 versões: com o limite, tudo que cabe em 16 ms marca 60).
 
@@ -111,9 +122,11 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
   `src/folha.js` (a curva das páginas junto ao vinco e a folha virando; com testes),
   `src/paginacao.js` (capítulos em páginas: títulos "Nome - I", capitular, parágrafos
   justificados, página em branco no fim; com testes), `src/paginas.js` (o papel envelhecido e
-  o texto, desenhados em canvas) e `src/desfoque.js` (o fundo desfocado, com o livro em foco).
-  Ajustes em `CONFIG.leitura` (lugar na mesa, câmera, tempos, papel, margens, tinta, fita,
-  desfoque).
+  o texto, desenhados em canvas: letra à mão, rasuras, cursor e seleção) e `src/desfoque.js`
+  (o fundo desfocado, com o livro em foco). Escrever e corrigir: `src/escrever.js` (cliques
+  nas páginas, campo invisível, caixa do assunto, confirmar, perguntar ao sair).
+  Ajustes em `CONFIG.leitura` (lugar na mesa, câmera, tempos, papel, margens, tinta, tinta e
+  tamanho da letra à mão, cor da seleção, fita, desfoque).
 - Um módulo por parte: `sala`, `estante`, `livros`, `mesa`, `luzes`, `particulas`,
   `camera`, `pos`, `depuracao`.
 - Feixe de luar: `src/feixe.js` (onde o luar alcança: janela, nicho, caixilho; JS + GLSL, com

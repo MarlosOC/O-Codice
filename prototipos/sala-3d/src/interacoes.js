@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { criarBrilho } from './brilho.js';
-import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso } from './interface.js';
+import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso, criarRestaurar } from './interface.js';
+import { CHAVE_ESCRITA, lerEscritaSalva, perguntar } from './escrever.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
 import { velaNaMao } from './apoios.js';
 import { criarLeitura } from './leitura.js';
@@ -115,31 +116,59 @@ export function criarInteracoes(ctx) {
   const aviso = criarAviso();
   // livro aberto na mesa: enquanto dura, a sala não responde ao mouse nem às teclas
   const leitura = criarLeitura({
-    cena, cam, livros, renderer, pos: ctx.pos,
+    cena, cam, livros, renderer, pos: ctx.pos, eras, guardarEscrita: ctx.guardarEscrita,
     interacao: {
       aoComecar() {
         painel.fechar();
         if (busca.aberta) busca.fechar();
         hover = null;
         definirCursor(null);
+        restaurar.mostrar(false);
+      },
+      aoTerminar() {
+        restaurar.mostrar(temEscritaSalva());
+      },
+      aoConfirmar(n) {
+        aviso(n === 1 ? 'Alteração confirmada' : `${n} alterações confirmadas`);
+        busca.recarregar(itensDaBusca()); // os capítulos novos entram na busca
       },
     },
   });
 
-  const itensBusca = [];
-  for (const l of arrumacao.livros) {
-    const v = l.volume;
-    for (const c of v.capitulos) {
-      itensBusca.push({
-        textos: [c.nome, ...(c.apelidos || [])],
-        titulo: c.nome,
-        detalhe: `${TEMA[v.tema].rotulo} · ${v.nomeEra}`,
-        volumeId: v.id,
-        capitulo: c,
-      });
+  // capítulos de todos os volumes (o volume de cada livro da estante é o que recebe os
+  // capítulos escritos: leitura/escrever.js)
+  function itensDaBusca() {
+    const itens = [];
+    for (const l of arrumacao.livros) {
+      const v = livros.pecasDe(l.volume.id)?.livro.volume || l.volume;
+      for (const c of v.capitulos) {
+        itens.push({
+          textos: [c.nome, ...(c.apelidos || [])],
+          titulo: c.nome,
+          detalhe: `${TEMA[v.tema].rotulo} · ${v.nomeEra}`,
+          volumeId: v.id,
+          capitulo: c,
+        });
+      }
     }
+    return itens;
   }
-  const busca = criarBusca(itensBusca, (item) => focarLivro(item.volumeId, item.capitulo));
+  const busca = criarBusca(itensDaBusca(), (item) => focarLivro(item.volumeId, item.capitulo));
+
+  // o que foi escrito nos livros fica no navegador; "Restaurar exemplo" apaga e recarrega
+  const temEscritaSalva = () => ctx.guardarEscrita !== false && !!lerEscritaSalva()?.entradas?.length;
+  const restaurar = criarRestaurar(async () => {
+    const sim = await perguntar({
+      titulo: 'Restaurar exemplo',
+      texto: 'Os capítulos escritos e as correções feitas nos livros serão apagados, e os dados de exemplo voltam como eram. Continuar?',
+      sim: 'Restaurar',
+      nao: 'Cancelar',
+    });
+    if (!sim) return;
+    localStorage.removeItem(CHAVE_ESCRITA);
+    location.reload();
+  });
+  restaurar.mostrar(temEscritaSalva());
 
   // ---------------------------------------------------------------- estado
   let hover = null; // { tipo: 'objeto', obj } | { tipo: 'livro', livro }

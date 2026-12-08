@@ -31,7 +31,7 @@ export const TEMAS = [
   { chave: 'item', rotulo: 'Itens', titulo: ['ITENS'], altura: 0.25, espessura: 0.044, profundidade: 0.19, couro: '#6e4128', desgaste: '#b08050', emblema: 'cat_item' },
 ];
 export const TEMA = Object.fromEntries(TEMAS.map((t) => [t.chave, t]));
-const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no app)
+export const TEMA_PADRAO = 'personagem'; // categoria desconhecida cai aqui (como no app)
 
 // Ordens dos grupos de tema dentro de cada era (da esquerda para a direita). Como o tamanho
 // é fixo por tema, a ordem define o perfil da fileira de livros.
@@ -83,7 +83,9 @@ export function volumesDaEra(era, { capitulosPorVolume = CAPITULOS_POR_VOLUME, o
         numero,
         titulo: `${t.rotulo}, volume ${romano(numero)}`,
         // cronica: os textos do registro (log) da inscrição, na ordem; o livro aberto os mostra
-        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, nome: e.name, resumo: e.summary || '', apelidos: e.aliases || [], cronica: (e.log || []).map((l) => l.text || '').filter(Boolean) })),
+        // assunto: o mesmo para "Guthos - I" e "Guthos - II" (campo opcional dos capítulos
+        // escritos no livro); entrada: a própria inscrição (correções e rasuras)
+        capitulos: capitulos.map((e, k) => ({ numero: i + k + 1, id: e.id, assunto: e.assunto || e.id, nome: e.name, resumo: e.summary || '', apelidos: e.aliases || [], cronica: (e.log || []).map((l) => l.text || '').filter(Boolean), entrada: e })),
         cheio: capitulos.length >= capitulosPorVolume,
       });
     }

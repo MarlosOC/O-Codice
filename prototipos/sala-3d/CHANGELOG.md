@@ -1,5 +1,85 @@
 # Sala 3D — o que mudou
 
+## Livros, fase 3 — escrever e corrigir (branch `livros`)
+
+- **Escrever direto na página 3D** (`src/escrever.js`). Um campo de texto invisível recebe as
+  teclas (acentos, seleção, Ctrl+Z, Home/End). A cada mudança, o livro é repaginado e só as
+  páginas que mudaram são redesenhadas. O cursor pisca na página, e a seleção aparece com o
+  fundo dourado.
+- **Capítulo novo**:
+  - Clicar na página em branco depois da última escrita (ela diz "Clique aqui para inscrever
+    um novo capítulo") ou abaixo do último capítulo abre uma caixa pequena acima do livro.
+  - Nela se escolhe o assunto: um do livro (autocompletar com a busca tolerante,
+    "capítulo seguinte") ou um novo ("assunto novo").
+  - O numeral é automático: um capítulo de "Breelta Vorma" já existente sai "Breelta Vorma - II".
+  - O texto sai impresso (IM Fell English), com capitular. Se o capítulo couber na página
+    anterior, o livro vira até ela enquanto se escreve.
+  - Num volume cheio (ou que não é o último do tema), a página em branco avisa que os
+    próximos capítulos vão no seguinte, e não se escreve nele.
+- **Correção**:
+  - Clicar num capítulo põe o cursor na letra clicada (no título ou na capitular, no começo).
+  - Enquanto se corrige, a página já mostra o resultado: as palavras que saem aparecem
+    riscadas e as novas, à mão. O que se escreve e se desfaz antes de confirmar não deixa
+    marca, porque só conta a diferença entre o texto salvo e o novo.
+- **Letra à mão**: Italianno, na tinta azul-escura de outra pena (`CONFIG.leitura.pagina.mao`).
+- **Rasura** (`src/rasura.js`): ziguezague fechado que vai e quase sempre volta sobre a área
+  exata da palavra, com espessura e inclinação variáveis e às vezes um traço por cima. A
+  semente vem do capítulo, do passo do histórico e da palavra, então a rasura reabre sempre
+  igual. Uma correção à mão que muda de novo também é riscada.
+- **Confirmar** salva o capítulo novo e as correções (de vários capítulos de uma vez). Sem nada
+  a confirmar, o botão fica desligado. Ao lado do título aparece "Escrevendo: …",
+  "Corrigindo: …" ou "Alterações por confirmar".
+- **Sair** (ou Esc) com alterações não confirmadas pergunta se deve descartá-las, numa caixa de
+  couro ("Continuar escrevendo" / "Descartar e sair"). Dentro do texto, o primeiro Esc só para
+  de escrever.
+- **Dados** (`src/escrita.js`, lógica pura):
+  - Um capítulo novo é uma entrada no formato do app. O texto vai num registro da crônica,
+    com a sessão de hoje. O campo opcional `assunto` (id da entrada do assunto) só existe
+    quando o assunto já existia. O `createdAt` fica logo depois do último capítulo do tema.
+  - Uma correção muda o resumo e a crônica (cada divisa entre as partes acompanha a palavra
+    em que estava) e acrescenta um passo ao campo opcional `historico`:
+    `[{ em, antes, depois }]`, com os textos inteiros. O primeiro `antes` é o original.
+  - As rasuras saem do histórico. Comparação palavra a palavra (LCS), com as removidas antes
+    das novas num trecho trocado.
+- **Salvo no navegador** (`localStorage`, chave `codice-sala3d:escrita`), como a arrumação.
+  `main.js` aplica o que foi salvo sobre `data/exemplo.json`: as corrigidas no lugar, as
+  novas no fim da era.
+  - **Restaurar exemplo** (canto inferior direito, só quando há algo salvo) pergunta antes,
+    apaga e recarrega.
+  - A busca (Ctrl+K) passa a achar os capítulos novos.
+  - No `?estresse`, nada é salvo.
+- **Testes**: `tests/escrita.test.mjs` (13 testes):
+  - palavras e posições, comparação, partes do capítulo;
+  - correção e histórico, divisas entre resumo e crônica;
+  - rasuras e sementes, edição pendente sem marca;
+  - cursor, seleção, capítulo novo, o que fica salvo no navegador;
+  - o rabisco.
+
+  A paginação ganhou 5 testes: numeral por assunto e rascunho, larguras da letra à mão,
+  cursor e seleção na capitular, blocos com rasuras. São 84 testes no total.
+- **Corrigido no caminho**:
+  - O campo invisível tinha 1 px de largura e quebrava o texto a cada letra; End e Home iam
+    para essas "linhas". Agora ele não quebra (`wrap="off"`), e End/Home vão ao fim e ao
+    começo do parágrafo.
+  - Repaginar refazia as texturas de todas as páginas, e cada tecla custava ~80 ms num volume
+    de 200 capítulos. Agora `definirPaginacao` compara página a página e só redesenha as
+    que mudaram (em geral uma): 16,7 ms por quadro na mediana enquanto se digita.
+  - A primeira rasura era leve demais, e a palavra continuava legível. Agora o ziguezague é
+    mais fechado, mais grosso e de ida e volta.
+  - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
+    (rodapé) somem.
+- **Limites conhecidos**:
+  - ↑ e ↓ andam pelos parágrafos do campo invisível, não pelas linhas da página.
+  - Um volume que se enche escrevendo só ganha o seguinte na estante depois de recarregar.
+- **Capturas**:
+  - a cena nova `escrita` tira as fotos `livros3-escrita-*.png`: página em branco, assunto,
+    capítulo novo, seleção, correção por confirmar, rasura, rasura da correção, pergunta ao
+    sair, botão e pergunta de restaurar, reaberto;
+  - `livros3-escrita-pagina.png` é a página corrigida em alta resolução, conferida igual
+    depois de recarregar;
+  - também grava `livros3-escrita.mp4` e `.gif`;
+  - `livros3-amostras-letra.png` mostra as amostras das fontes à mão.
+
 ## Livros, fase 2 — abrir um livro (branch `livros`)
 
 - **O caminho** (`src/leitura.js`). Clicar num livro (sem arrastar) faz o caminho todo:

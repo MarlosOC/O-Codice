@@ -353,6 +353,13 @@ body.cursor-segurando #palco canvas {
 .aviso.visivel {
   opacity: 1;
 }
+/* com um livro aberto: o aviso sobe acima da barra de leitura; as teclas da sala somem */
+body.lendo .aviso {
+  bottom: 104px;
+}
+body.lendo .dica {
+  opacity: 0;
+}
 
 /* ---------------------------------------------------------------- leitura (livro aberto) */
 .leitura-barra {
@@ -421,4 +428,178 @@ body.cursor-segurando #palco canvas {
   height: 20px;
   margin: 0 6px;
   background: rgba(193, 154, 73, 0.35);
+}
+.leitura-topo {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.leitura-estado {
+  font: italic 14px/1.2 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro-suave);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+.leitura-estado:empty {
+  display: none;
+}
+.leitura-estado.pendente {
+  color: var(--ouro);
+}
+
+/* ---------------------------------------------------------------- escrita no livro */
+/* o campo que recebe as teclas: invisível (o texto aparece na página 3D) */
+.escrita-campo {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+/* assunto do capítulo novo: caixa pequena acima do livro */
+.escrita-assunto {
+  position: fixed;
+  left: 50%;
+  top: 7vh;
+  width: min(420px, 80vw);
+  transform: translate(-50%, -8px);
+  background: linear-gradient(180deg, #2f1d15, var(--couro));
+  border: 1px solid var(--ouro-fosco);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 26;
+}
+.escrita-assunto.aberta {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.escrita-assunto-rotulo {
+  padding: 10px 16px 0;
+  font: 600 10px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--texto-couro-suave);
+}
+.escrita-assunto-campo {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 6px 16px 8px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(193, 154, 73, 0.45);
+  outline: none;
+  background: transparent;
+  font: 19px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro);
+}
+.escrita-assunto-campo::placeholder {
+  color: rgba(181, 159, 122, 0.55);
+  font-style: italic;
+}
+.escrita-assunto-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 4px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.escrita-assunto-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 6px 16px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.escrita-assunto-lista li.sel {
+  background: var(--couro-claro);
+  border-left-color: var(--ouro);
+}
+.escrita-assunto-nome {
+  font: 16px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro);
+}
+.escrita-assunto-tipo {
+  font: 600 9px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+  color: var(--texto-couro-suave);
+  white-space: nowrap;
+}
+.escrita-assunto-ajuda {
+  padding: 4px 16px 9px;
+  font: italic 12px 'IM Fell English', Georgia, serif;
+  color: rgba(181, 159, 122, 0.7);
+  border-top: 1px solid rgba(193, 154, 73, 0.2);
+}
+/* pergunta (descartar alterações, restaurar exemplo) */
+.escrita-dialogo-fundo {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 5, 3, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 40;
+}
+.escrita-dialogo-fundo.aberta {
+  opacity: 1;
+  pointer-events: auto;
+}
+.escrita-dialogo {
+  width: min(440px, 84vw);
+  padding: 18px 22px 14px;
+  background: linear-gradient(180deg, #2f1d15, var(--couro));
+  border: 1px solid var(--ouro-fosco);
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.35);
+}
+.escrita-dialogo-titulo {
+  font: 600 13px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+  color: var(--ouro);
+}
+.escrita-dialogo-texto {
+  margin: 10px 0 14px;
+  font: 17px/1.35 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro);
+}
+.escrita-dialogo-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.escrita-dialogo-botoes .leitura-botao {
+  border-color: rgba(193, 154, 73, 0.3);
+}
+/* restaurar os dados de exemplo (só com algo escrito nos livros) */
+.restaurar {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  padding: 4px 9px;
+  font: 600 10px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.06em;
+  color: rgba(236, 220, 184, 0.6);
+  background: rgba(26, 16, 11, 0.55);
+  border: 1px solid rgba(193, 154, 73, 0.3);
+  cursor: pointer;
+  display: none;
+  z-index: 5;
+}
+.restaurar.visivel {
+  display: block;
+}
+.restaurar:hover {
+  color: var(--texto-couro);
+  border-color: var(--ouro-fosco);
 }

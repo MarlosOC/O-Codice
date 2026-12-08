@@ -1,14 +1,16 @@
 // Leitura: clicar num livro o tira da estante, leva até a mesa (a câmera acompanha), abre a
 // capa e folheia até a última página escrita; o fundo fica desfocado. Botões: primeira,
-// anterior, próxima, última, confirmar (sem nada a confirmar até a escrita) e sair. Sair faz
-// o caminho de volta: folheia até o começo, fecha, leva o livro à estante e a câmera volta.
+// anterior, próxima, última, confirmar (o que foi escrito: escrever.js) e sair. Sair faz
+// o caminho de volta: folheia até o começo, fecha, leva o livro à estante e a câmera volta;
+// com alterações não confirmadas, antes pergunta se deve descartá-las.
 //
 // Fases: saindo -> levando -> abrindo -> lendo -> fechando -> voltando -> (nenhuma)
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { criarLivroAberto } from './livro-aberto.js';
 import { criarImpressor } from './paginas.js';
-import { duplaDeParada, ultimaDupla } from './paginacao.js';
+import { duplaDeParada, ultimaDupla, duplaDaPagina } from './paginacao.js';
+import { criarEscrita } from './escrever.js';
 import { TEMA, romano } from './acervo.js';
 
 const suave = (t) => t * t * (3 - 2 * t);
@@ -31,7 +33,8 @@ function bezier(p0, p1, p2, p3, t, alvo) {
     .addScaledVector(p3, t * t * t);
 }
 
-export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
+// interacao: { aoComecar(), aoTerminar(), aoConfirmar(n) }
+export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEscrita = true, interacao }) {
   const L = CONFIG.leitura;
   const I = CONFIG.interacao;
   const camera = cam.camera;
@@ -51,16 +54,22 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
   const indicador = el('span', 'leitura-paginas', '');
   const bProxima = mk('Próxima ▶', 'Próxima página (→)', () => api.proxima());
   const bUltima = mk('⏭', 'Última página escrita (End)', () => api.ultima());
-  const bConfirmar = mk('Confirmar', 'Nada a confirmar: ainda não há alterações', () => {}, 'confirmar');
+  const bConfirmar = mk('Confirmar', 'Guardar o que foi escrito e corrigido', () => api.confirmar(), 'confirmar');
   bConfirmar.disabled = true;
+  const estado = el('span', 'leitura-estado', '');
   const bSair = mk('Sair', 'Fechar o livro e devolvê-lo à estante (Esc)', () => api.sair(), 'sair');
   botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bConfirmar, bSair);
-  barra.append(titulo, botoes);
+  const topo = el('div', 'leitura-topo');
+  topo.append(titulo, estado);
+  barra.append(topo, botoes);
   for (const ev of ['pointerdown', 'wheel']) barra.addEventListener(ev, (e) => e.stopPropagation());
+  // os botões não tiram o foco do texto que se está escrevendo
+  barra.addEventListener('mousedown', (e) => e.preventDefault());
   document.body.appendChild(barra);
 
   // ---------------------------------------------------------------- estado
   let s = null; // a leitura em andamento
+  const escrita = criarEscrita({ eras, guardar: guardarEscrita });
   const v3 = () => new THREE.Vector3();
   const tmp = v3(), tmp2 = v3();
 
@@ -109,6 +118,11 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
     bProxima.disabled = ocupado || d >= ultimaDupla(escritas);
     bUltima.disabled = ocupado || d === duplaDeParada(escritas);
     bSair.disabled = ocupado;
+    const pendente = escrita.temPendencias();
+    bConfirmar.disabled = ocupado || !pendente;
+    bConfirmar.title = pendente ? 'Guardar o que foi escrito e corrigido' : 'Nada a confirmar';
+    estado.textContent = escrita.descricao || (pendente ? 'Alterações por confirmar' : '');
+    estado.classList.toggle('pendente', pendente);
   }
 
   async function abrir(idVolume) {
@@ -122,13 +136,14 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
     s = { id: idVolume, fase: 'saindo', t: 0, pecas, paginacao, impressor };
     titulo.textContent = `${TEMA[vol.tema].rotulo} — Volume ${romano(vol.numero)} · ${vol.nomeEra}`;
     interacao?.aoComecar?.();
+    document.body.classList.add('lendo');
     livros.destacar(idVolume, 0);
     livros.fixarDestaque(idVolume, 0);
     livros.deslocar(idVolume, 0, 0, I.saidaLivro);
     cam.definirParalaxe(0.35);
 
     // o livro aberto é montado já (as páginas do folhear são desenhadas durante a viagem)
-    const aberto = criarLivroAberto({ pecas, impressor, paginacao, renderer });
+    const aberto = criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoesPagina: (p) => escrita.opcoesPagina(p) });
     const mesa = poseNaMesa(m, aberto.medidas.paginas.z1);
     aberto.raiz.position.copy(mesa.posicao);
     aberto.raiz.quaternion.copy(mesa.quaternion);
@@ -140,6 +155,22 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
     s.parada = duplaDeParada(paginacao.escritas);
     aberto.preparar(s.parada);
     s.leitura = camLeitura(aberto.raiz, aberto);
+    // escrever e corrigir (os cliques só valem na fase "lendo")
+    escrita.comecar({
+      volume: vol, impressor, aberto, camera,
+      get paginacao() {
+        return s.paginacao;
+      },
+      repaginar(pag) {
+        s.paginacao = pag;
+        aberto.definirPaginacao(pag);
+      },
+      irParaPagina(p) {
+        const d = duplaDaPagina(p);
+        if (d !== aberto.dupla) navegar(d, { max: 1 });
+      },
+      mudou: atualizarBarra,
+    });
 
     // câmera: começa a ir para perto do livro na estante e o acompanha até a mesa
     const inicio = livros.poseDe(idVolume).posicao;
@@ -199,6 +230,16 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
 
   async function sair() {
     if (s?.fase !== 'lendo') return;
+    if (escrita.temPendencias()) {
+      s.fase = 'perguntando';
+      atualizarBarra();
+      const descartar = await escrita.perguntarDescartar();
+      s.fase = 'lendo';
+      atualizarBarra();
+      if (!descartar) return;
+    }
+    escrita.terminar();
+    canvas.style.cursor = '';
     s.fase = 'fechando';
     atualizarBarra();
     barra.classList.remove('visivel');
@@ -223,8 +264,34 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
     pos.desfoque.forca = 0;
     pos.desfoque.enabled = false;
     s = null;
+    document.body.classList.remove('lendo');
     interacao?.aoTerminar?.();
   }
+
+  function confirmar() {
+    if (s?.fase !== 'lendo' || !escrita.temPendencias()) return;
+    const n = escrita.confirmar();
+    atualizarBarra();
+    if (n) interacao?.aoConfirmar?.(n);
+  }
+
+  // ---------------------------------------------------------------- mouse nas páginas
+  const canvas = renderer.domElement;
+  const ndc = new THREE.Vector2();
+  const ndcDe = (e) => ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  // clicar no livro não tira o foco do campo de texto (a escrita o devolve ou não)
+  canvas.addEventListener('mousedown', (e) => {
+    if (s) e.preventDefault();
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || s?.fase !== 'lendo') return;
+    escrita.clique(ndcDe(e));
+    atualizarBarra();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (s?.fase !== 'lendo') return;
+    canvas.style.cursor = escrita.sobrePagina(ndcDe(e)) ? 'text' : '';
+  });
 
   // ---------------------------------------------------------------- por quadro
   function atualizar(dt) {
@@ -296,6 +363,7 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
   const api = {
     abrir,
     sair,
+    confirmar,
     atualizar,
     get ativa() {
       return !!s;
@@ -313,8 +381,30 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, interacao }) {
     anterior: () => navegar((s?.aberto.dupla ?? 0) - 1, { max: 1 }),
     primeira: () => navegar(0),
     ultima: () => s && navegar(duplaDeParada(s.paginacao.escritas)),
+    get escrita() {
+      return escrita;
+    },
+    // a página p desenhada em alta resolução (data URL); para capturas
+    imagemDaPagina(p) {
+      if (!s) return null;
+      return s.impressor.desenhar(s.paginacao.paginas[p - 1] || null, p, 1, escrita.opcoesPagina(p)).toDataURL('image/png');
+    },
+    // o que há sob um ponto da tela (NDC): página, ponto do canvas e o que paginas.posicaoEm
+    // diz dele, com o id e o título do capítulo; para testes e capturas
+    paginaNoPonto(x, y) {
+      if (!s?.aberto) return null;
+      const r = new THREE.Raycaster();
+      r.setFromCamera(new THREE.Vector2(x, y), camera);
+      const hit = s.aberto.paginaSob(r);
+      if (!hit) return null;
+      const q = s.impressor.posicaoEm(s.paginacao.paginas[hit.p - 1], hit.p, hit.x, hit.y);
+      const cap = q?.capitulo !== undefined ? s.paginacao.capitulos[q.capitulo] : null;
+      return { ...hit, ...q, id: cap?.id ?? null, tituloCapitulo: cap?.titulo ?? null };
+    },
     teclas(e) {
       if (!s) return false;
+      const r = escrita.teclas(e); // escrevendo: as teclas são do texto
+      if (r !== undefined) return r;
       if (e.key === 'Escape') sair();
       else if (e.key === 'ArrowRight' || e.key === 'PageDown') api.proxima();
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') api.anterior();

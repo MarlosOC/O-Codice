@@ -100,7 +100,7 @@ export function criarPainel() {
 // ---------------------------------------------------------------- busca (Ctrl+K)
 // itens: [{ textos: [nome, apelidos...], titulo, detalhe, ... }]
 export function criarBusca(itens, aoEscolher) {
-  const indice = criarIndice(itens);
+  let indice = criarIndice(itens);
   const fundo = el('div', 'busca-fundo');
   const caixa = el('div', 'busca');
   const topo = el('div', 'busca-topo');
@@ -190,6 +190,10 @@ export function criarBusca(itens, aoEscolher) {
       fundo.classList.remove('aberta');
       campo.blur();
     },
+    // os itens mudaram (capítulo escrito num livro)
+    recarregar(novos) {
+      indice = criarIndice(novos);
+    },
     // para testes/capturas
     digitar(texto) {
       campo.value = texto;
@@ -214,6 +218,20 @@ export function criarDica() {
   });
   document.body.appendChild(d);
   return d;
+}
+
+// "Restaurar exemplo": só aparece quando há algo escrito nos livros (guardado no navegador)
+export function criarRestaurar(aoClicar) {
+  const b = el('button', 'restaurar', 'Restaurar exemplo');
+  b.title = 'Apagar o que foi escrito nos livros e voltar aos dados de exemplo';
+  b.addEventListener('click', aoClicar);
+  for (const ev of ['pointerdown', 'mousedown', 'wheel']) b.addEventListener(ev, (e) => e.stopPropagation());
+  document.body.appendChild(b);
+  return {
+    mostrar(v) {
+      b.classList.toggle('visivel', !!v);
+    },
+  };
 }
 
 // aviso curto no rodapé (ex.: estado de depuração)

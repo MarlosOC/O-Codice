@@ -15,6 +15,8 @@ import { criarInteracoes } from './interacoes.js';
 import { texturasProntas } from './materiais.js';
 import { aplicarModelos, modelosDaUrl } from './modelos.js';
 import { carregarFontesTexto } from './paginas.js';
+import { aplicarSalvo } from './escrita.js';
+import { lerEscritaSalva } from './escrever.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -63,7 +65,9 @@ const eras = params.has('estresse')
         Array.from({ length: 600 }, (_, i) => ({ id: `${k}-${cat}-${i}`, category: cat, name: `${cat} ${i}`, createdAt: String(i).padStart(5, '0') }))
       ),
     }))
-  : dados.eras;
+  : aplicarSalvo(dados.eras, lerEscritaSalva()); // o que foi escrito nos livros (no navegador)
+// no ?estresse, o que se escreve não é guardado (os dados são inventados)
+const guardarEscrita = !params.has('estresse');
 // ?temas=alternado (ou vale, arco, tamanho) troca a ordem dos grupos de tema
 const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
 const arrumacao = arrumar(eras, estante.metades, ordemEras, { ordemTemas });
@@ -88,7 +92,7 @@ const depuracao = criarDepuracao(renderer);
 
 // ---------------------------------------------------------------- interações (Fase 3)
 const interacoes = criarInteracoes({
-  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas,
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita,
   tempo: () => tempo,
 });
 

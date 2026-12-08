@@ -161,6 +161,9 @@ export const CONFIG = {
       guarda: '#d8c49e', // papel colado na capa (guarda)
       tinta: '#2b1d12',
       rubrica: '#7a2416', // capitular em vermelho
+      // correções escritas à mão (fase 3 dos livros): letra Italianno, tinta de outra pena
+      mao: { tinta: '#1f2a44', escala: 1.12 }, // escala: altura do "x" à mão / impresso
+      selecao: 'rgba(196, 150, 70, 0.38)', // fundo do texto selecionado (ao escrever)
     },
     fitaCor: 0x6e1418, // marcador de seda
     desfoque: { forca: 1, raio: 7 }, // fundo desfocado (px em meia resolução)

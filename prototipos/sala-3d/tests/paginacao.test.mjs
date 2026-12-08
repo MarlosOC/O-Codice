@@ -178,3 +178,78 @@ test('determinística', () => {
   const caps = [capitulo('A - I', palavras(90)), capitulo('B - I', palavras(50, 2))];
   assert.deepEqual(paginar(caps, LAYOUT, medir), paginar(caps, LAYOUT, medir));
 });
+
+// ---------------------------------------------------------------- fase 3: escrita
+import { corrigir } from '../src/escrita.js';
+import { capitulosParaLivro as caps3, blocosDeTokens } from '../src/paginacao.js';
+
+const entradaG = { id: 'g1', name: 'Guthos', summary: '', log: [{ text: 'trazia a espada quebrada' }] };
+const volumeCom = (...entradas) => ({
+  capitulos: entradas.map((e, k) => ({ numero: k + 1, id: e.id, assunto: e.assunto, nome: e.name, resumo: e.summary || '', cronica: e.log.map((l) => l.text), entrada: e })),
+});
+
+test('numeral por assunto: um capítulo novo de um assunto que já existe continua a conta', () => {
+  const c = caps3(volumeCom(entradaG, { id: 'n1', assunto: 'g1', name: 'Guthos', log: [{ text: 'Voltou.' }] }));
+  assert.deepEqual(c.map((x) => x.titulo), ['Guthos - I', 'Guthos - II']);
+  // o capítulo que está sendo escrito entra no fim, já com o numeral
+  const d = caps3(volumeCom(entradaG), { nova: { nome: 'Guthos', assunto: 'g1', texto: 'Partiu.', cursor: 7 } });
+  assert.equal(d[1].titulo, 'Guthos - II');
+  assert.equal(d[1].nova, true);
+  const e = caps3(volumeCom(entradaG), { nova: { nome: 'Vau de Sálvia', assunto: null, texto: '', cursor: 0 } });
+  assert.equal(e[1].titulo, 'Vau de Sálvia - I');
+  // sem texto ainda: um parágrafo com a marca do cursor
+  assert.equal(e[1].blocos[0].palavras[0].vazia, true);
+});
+
+test('capítulo corrigido: palavras riscadas e à mão chegam às linhas, medidas na letra delas', () => {
+  const e1 = corrigir(entradaG, 'trazia a lança quebrada', '1');
+  const c = caps3(volumeCom(e1));
+  const toks = c[0].blocos[0].palavras;
+  assert.deepEqual(toks.map((t) => [t.t, !!t.riscada, !!t.mao]), [['trazia', false, false], ['a', false, false], ['espada', true, false], ['lança', false, true], ['quebrada', false, false]]);
+  // à mão, a letra é mais larga: a medida falsa conta 20 px por caractere no estilo 'mao'
+  const medirMao = (t, estilo) => (estilo === 'capitular' ? 30 : t.length * (estilo === 'mao' ? 20 : 10));
+  const r = paginar(c, { ...LAYOUT, largura: 200 }, medirMao);
+  const linhas = r.paginas[0].linhas.filter((l) => l.tipo === 'texto');
+  for (const l of linhas) {
+    const larg = l.tokens.reduce((s, t) => s + medirMao(t.t, t.mao ? 'mao' : 'texto'), 0) + (l.tokens.length - 1) * 10;
+    assert.ok(larg <= l.largura, `linha larga demais: ${l.palavras.join(' ')}`);
+  }
+  assert.ok(linhas.some((l) => l.tokens.some((t) => t.riscada && t.t === 'espada')));
+  assert.ok(linhas.some((l) => l.tokens.some((t) => t.mao && t.t === 'lança')));
+});
+
+test('correção em andamento: a prévia e o cursor, também na capitular', () => {
+  const c = caps3(volumeCom(entradaG), { id: 'g1', texto: 'trazia a lança quebrada', cursor: 14 });
+  const toks = c[0].blocos[0].palavras;
+  assert.equal(toks.find((t) => t.t === 'lança').cursor, 5);
+  // cursor no começo do texto: antes da capitular
+  const r = paginar(caps3(volumeCom(entradaG), { id: 'g1', texto: 'trazia a espada quebrada', cursor: 0 }), LAYOUT, medir);
+  assert.equal(r.paginas[0].linhas.find((l) => l.tipo === 'capitular').cursor, 'antes');
+  // logo depois da primeira letra: no começo do resto da palavra, colada à capitular
+  const r2 = paginar(caps3(volumeCom(entradaG), { id: 'g1', texto: 'trazia a espada quebrada', cursor: 1 }), LAYOUT, medir);
+  const t0 = r2.paginas[0].linhas.find((l) => l.tipo === 'texto').tokens[0];
+  assert.deepEqual([t0.t, t0.cursor], ['razia', 0]);
+});
+
+test('seleção: as letras escolhidas, também na capitular', () => {
+  // "trazia a espada": selecionadas "razia a es" (da 2ª letra ao meio de "espada")
+  const r = paginar(caps3(volumeCom(entradaG), { id: 'g1', texto: 'trazia a espada quebrada', cursor: 11, selecao: [1, 11] }), LAYOUT, medir);
+  const linhas = r.paginas[0].linhas;
+  assert.ok(!linhas.find((l) => l.tipo === 'capitular').sel); // o "t" ficou fora
+  const toks = linhas.find((l) => l.tipo === 'texto').tokens;
+  assert.deepEqual(toks.slice(0, 3).map((t) => [t.t, t.sel]), [['razia', [0, 5]], ['a', [0, 1]], ['espada', [0, 2]]]);
+  assert.equal(toks[3].sel, undefined);
+  // desde o começo: a capitular entra na seleção
+  const r2 = paginar(caps3(volumeCom(entradaG), { id: 'g1', texto: 'trazia a espada quebrada', cursor: 0, selecao: [0, 3] }), LAYOUT, medir);
+  assert.ok(r2.paginas[0].linhas.find((l) => l.tipo === 'capitular').sel);
+  assert.deepEqual(r2.paginas[0].linhas.find((l) => l.tipo === 'texto').tokens[0].sel, [0, 2]);
+});
+
+test('blocos com rasuras: subtítulo só se estiver limpo; resumo no primeiro parágrafo', () => {
+  const tok = (t, x = {}) => ({ t, ...x });
+  const Q = { t: '¶' };
+  const b = blocosDeTokens([tok('Do'), tok('Princípio'), Q, tok('Texto'), tok('aqui.'), Q, tok('Da'), tok('Guerra', { riscada: true }), tok('Paz', { mao: true })], { resumo: false });
+  assert.deepEqual(b.map((x) => x.tipo), ['subtitulo', 'texto', 'texto']);
+  const r = blocosDeTokens([tok('Curto'), Q, tok('Mais.')], { resumo: true });
+  assert.deepEqual(r.map((x) => x.tipo), ['resumo', 'texto']);
+});

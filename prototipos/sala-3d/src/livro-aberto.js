@@ -80,6 +80,8 @@ class Folha {
     this.verso = new THREE.Mesh(g, papel(THREE.BackSide));
     for (const m of [this.frente, this.verso]) {
       m.frustumCulled = false;
+      // o raio da sala não pega as folhas; o clique na página usa raycastReal
+      m.raycastReal = m.raycast.bind(m);
       m.raycast = () => {};
     }
     this.grupo = new THREE.Group();
@@ -194,8 +196,9 @@ function corpoDaPilha(g, q, h, base, vinco, y0, y1, lado) {
 
 const suave = (t) => t * t * (3 - 2 * t);
 
-// pecas: de livros.pecasDe(); impressor: de paginas.criarImpressor(); pag: impressor.paginar()
-export function criarLivroAberto({ pecas, impressor, paginacao, renderer }) {
+// pecas: de livros.pecasDe(); impressor: de paginas.criarImpressor(); paginacao:
+// impressor.paginar(); opcoesPagina(p): opções de desenho da página p (cursor, dica)
+export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoesPagina = () => ({}) }) {
   const L = CONFIG.leitura;
   const m = pecas.medidas;
   const P = m.paginas;
@@ -296,7 +299,7 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer }) {
     let t = cache.get(k);
     if (!t) {
       const pagina = paginacao.paginas[p - 1] || null;
-      t = texturaDePagina(impressor.desenhar(pagina, p, alta ? 1 : L.pagina.pxFolhear / L.pagina.pxLargura), renderer);
+      t = texturaDePagina(impressor.desenhar(pagina, p, alta ? 1 : L.pagina.pxFolhear / L.pagina.pxLargura, alta ? opcoesPagina(p) : {}), renderer);
       cache.set(k, t);
       ordem.push(k);
       // guarda as últimas; as outras são descartadas (as em uso continuam no material)
@@ -304,10 +307,42 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer }) {
         const velha = ordem.shift();
         const tv = cache.get(velha);
         cache.delete(velha);
-        if (![direita, esquerda, ...folhas.map((v) => v.f)].some((f) => f.frente.material.map === tv || f.verso.material.map?.source === tv.source)) tv.dispose();
+        if (!emUso(tv)) tv.dispose();
       }
     }
     return t;
+  }
+  const emUso = (tv) => [direita, esquerda, ...folhas.map((v) => v.f)].some((f) => f.frente.material.map === tv || f.verso.material.map?.source === tv.source);
+
+  // descarta as texturas das páginas (todas, ou só as da lista `ps`) e mostra as novas
+  function esquecer(ps = null) {
+    const velhas = [];
+    for (const k of [...cache.keys()]) {
+      if (ps !== null && !ps.includes(Number(k.split(':')[0]))) continue;
+      velhas.push(cache.get(k));
+      cache.delete(k);
+      ordem.splice(ordem.indexOf(k), 1);
+    }
+    fila.length = 0;
+    mostrarDupla();
+    for (const tv of velhas) if (!emUso(tv)) tv.dispose();
+  }
+
+  // ---------------------------------------------------------------- clique nas páginas
+  // página e ponto do canvas sob o raio: { p, x, y } (p = número da página) ou null
+  const acertos = [];
+  function paginaSob(raycaster) {
+    if (folhas.length || abertura < 0.99) return null;
+    acertos.length = 0;
+    direita.frente.raycastReal(raycaster, acertos);
+    if (esquerda.verso.visible) esquerda.verso.raycastReal(raycaster, acertos);
+    if (!acertos.length) return null;
+    acertos.sort((a, b) => a.distance - b.distance);
+    const h = acertos[0];
+    const esq = h.object === esquerda.verso;
+    // a textura da esquerda é vista espelhada (Folha.paginas)
+    const u = esq ? 1 - h.uv.x : h.uv.x;
+    return { p: esq ? topoEsquerda : topoDireita, x: u * impressor.pxLargura, y: (1 - h.uv.y) * impressor.pxAltura };
   }
 
   // ---------------------------------------------------------------- estado
@@ -606,6 +641,26 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer }) {
     preparar,
     definirDupla,
     atualizar,
+    paginaSob,
+    // páginas novas (escrita): refaz só as texturas das páginas que mudaram (a cada tecla,
+    // em geral uma) e mostra a dupla atual
+    definirPaginacao(p) {
+      const antes = paginacao;
+      paginacao = p;
+      const n = Math.max(antes.paginas.length, p.paginas.length) + 1;
+      const mudaram = [];
+      for (let i = 0; i < n; i++) {
+        const a = antes.paginas[i], b = p.paginas[i];
+        if (a !== b && JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) mudaram.push(i + 1);
+      }
+      // a página em branco depois da última escrita também muda de dica
+      if (antes.escritas !== p.escritas) mudaram.push(antes.escritas + 1, p.escritas + 1);
+      if (mudaram.length) esquecer(mudaram);
+    },
+    // redesenha as páginas (o cursor piscando, a dica): todas ou só as da lista
+    redesenhar(...ps) {
+      esquecer(ps.length ? ps : null);
+    },
     descartar() {
       for (const f of [direita, esquerda, ...livres, ...folhas.map((v) => v.f)]) f.descartar();
       for (const t of cache.values()) t.dispose();
