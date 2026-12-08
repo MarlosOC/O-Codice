@@ -2,7 +2,8 @@
 // capa e folheia até a última página escrita; o fundo fica desfocado. Botões: primeira,
 // anterior, próxima, última, confirmar (o que foi escrito: escrever.js) e sair. Sair faz
 // o caminho de volta: folheia até o começo, fecha, leva o livro à estante e a câmera volta;
-// com alterações não confirmadas, antes pergunta se deve descartá-las.
+// com alterações não confirmadas, antes pergunta se deve descartá-las. "De perto" (ou Z) leva
+// a câmera para cima do livro: a roda aproxima na direção do cursor e arrastar move a vista.
 //
 // Fases: saindo -> levando -> abrindo -> lendo -> fechando -> voltando -> (nenhuma)
 import * as THREE from 'three';
@@ -58,7 +59,8 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
   bConfirmar.disabled = true;
   const estado = el('span', 'leitura-estado', '');
   const bSair = mk('Sair', 'Fechar o livro e devolvê-lo à estante (Esc)', () => api.sair(), 'sair');
-  botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bConfirmar, bSair);
+  const bPerto = mk('De perto', 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)', () => api.alternarPerto(), 'perto');
+  botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bPerto, el('span', 'leitura-sep'), bConfirmar, bSair);
   const topo = el('div', 'leitura-topo');
   topo.append(titulo, estado);
   barra.append(topo, botoes);
@@ -118,6 +120,9 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     bProxima.disabled = ocupado || d >= ultimaDupla(escritas);
     bUltima.disabled = ocupado || d === duplaDeParada(escritas);
     bSair.disabled = ocupado;
+    bPerto.disabled = s.fase !== 'lendo' && s.fase !== 'virando';
+    bPerto.textContent = s.perto ? 'Livro inteiro' : 'De perto';
+    bPerto.title = s.perto ? 'Voltar a ver as duas páginas inteiras (Z ou Esc)' : 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)';
     const pendente = escrita.temPendencias();
     bConfirmar.disabled = ocupado || !pendente;
     bConfirmar.title = pendente ? 'Guardar o que foi escrito e corrigido' : 'Nada a confirmar';
@@ -239,6 +244,7 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
       if (!descartar) return;
     }
     escrita.terminar();
+    if (s.perto) sairDePerto();
     canvas.style.cursor = '';
     s.fase = 'fechando';
     atualizarBarra();
@@ -275,23 +281,160 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     if (n) interacao?.aoConfirmar?.(n);
   }
 
+  // ---------------------------------------------------------------- de perto
+  // A câmera fica acima do livro, quase na vertical (um pouco do lado de quem lê, para a
+  // cabeça das páginas continuar no alto da tela). s.perto = { alvo (ponto no plano das
+  // páginas, no mundo), dist }. A roda aproxima mantendo parado o ponto sob o cursor; arrastar
+  // leva a vista junto com o papel. A câmera persegue essa pose com amortecimento (atualizar).
+  const P = L.perto;
+  const dirPerto = new THREE.Vector3(Math.cos(THREE.MathUtils.degToRad(P.elevacaoGraus)), Math.sin(THREE.MathUtils.degToRad(P.elevacaoGraus)), 0);
+  const centroDoLivro = () => s.aberto.centroAberto.clone().applyMatrix4(s.aberto.raiz.matrixWorld);
+  // distância que mostra o livro aberto inteiro, de cima (a mais longe)
+  function distInteiro() {
+    const a = s.aberto;
+    const larg = (a.medidas.capa.z1 - a.medidas.capa.z0) * 2 * L.folga;
+    const alt = a.medidas.H * L.folga;
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+    return Math.max(larg / 2 / Math.tan(hfov / 2), alt / 2 / Math.tan((vfov * 0.86) / 2));
+  }
+  function vistaDePerto() {
+    return { pos: s.perto.alvo.clone().addScaledVector(dirPerto, s.perto.dist), alvo: s.perto.alvo.clone() };
+  }
+  // o alvo não sai de cima do livro
+  function limitarAlvo() {
+    const a = s.aberto, m = a.medidas;
+    const largCapa = m.capa.z1 - m.capa.z0;
+    const cantos = [[-m.H / 2, m.capa.z0], [m.H / 2, m.capa.z0], [-m.H / 2, m.capa.z1 + largCapa], [m.H / 2, m.capa.z1 + largCapa]].map(([y, z]) => new THREE.Vector3(a.centroAberto.x, y, z).applyMatrix4(a.raiz.matrixWorld));
+    const xs = cantos.map((c) => c.x), zs = cantos.map((c) => c.z);
+    const al = s.perto.alvo;
+    al.x = THREE.MathUtils.clamp(al.x, Math.min(...xs), Math.max(...xs));
+    al.z = THREE.MathUtils.clamp(al.z, Math.min(...zs), Math.max(...zs));
+  }
+  // altura da superfície do livro (o alto das pilhas) num ponto do mundo
+  const raioBaixo = new THREE.Raycaster();
+  function alturaSob(x, z, padrao) {
+    raioBaixo.set(new THREE.Vector3(x, padrao + 1, z), new THREE.Vector3(0, -1, 0));
+    return s.aberto.pontoSob(raioBaixo)?.y ?? padrao;
+  }
+  function assentarAlvo() {
+    limitarAlvo();
+    const al = s.perto.alvo;
+    al.y = alturaSob(al.x, al.z, al.y);
+  }
+  function entrarDePerto() {
+    if (!s || s.perto || (s.fase !== 'lendo' && s.fase !== 'virando')) return;
+    s.perto = { alvo: centroDoLivro(), dist: distInteiro() };
+    assentarAlvo();
+    cam.definirParalaxe(0); // de perto, o texto não balança com o mouse
+    atualizarBarra();
+  }
+  function sairDePerto() {
+    if (!s?.perto) return;
+    s.perto = null;
+    cam.definirParalaxe(0.35);
+    atualizarBarra();
+  }
+  // ponto do plano das páginas sob um ponto da tela, visto da pose desejada
+  const camVirtual = new THREE.PerspectiveCamera();
+  const raioVirtual = new THREE.Raycaster();
+  // altura: a do plano (arrasto: o ponto pego); sem ela, o que o raio acerta no livro
+  function pontoNoPlano(ndcX, ndcY, altura = null) {
+    const v = vistaDePerto();
+    camVirtual.copy(camera);
+    camVirtual.position.copy(v.pos);
+    camVirtual.lookAt(v.alvo);
+    camVirtual.updateMatrixWorld();
+    raioVirtual.setFromCamera(new THREE.Vector2(ndcX, ndcY), camVirtual);
+    if (altura === null) {
+      const p = s.aberto.pontoSob(raioVirtual);
+      if (p) return p;
+      altura = s.perto.alvo.y;
+    }
+    const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), -altura);
+    return raioVirtual.ray.intersectPlane(plano, new THREE.Vector3());
+  }
+  function zoomPerto(deltaY, ndcX, ndcY) {
+    const max = distInteiro();
+    const nova = THREE.MathUtils.clamp(s.perto.dist * Math.exp(deltaY * P.sensibilidade), P.distanciaMinima, max);
+    const f = nova / s.perto.dist;
+    if (f === 1) return;
+    const p = pontoNoPlano(ndcX, ndcY);
+    // a câmera anda pelo raio do cursor: o ponto sob ele fica parado na tela
+    if (p) s.perto.alvo.sub(p).multiplyScalar(f).add(p);
+    s.perto.dist = nova;
+    // afastando até o fim, a vista volta ao meio do livro
+    if (nova >= max - 1e-6) s.perto.alvo.lerp(centroDoLivro(), 0.5);
+    assentarAlvo();
+  }
+
   // ---------------------------------------------------------------- mouse nas páginas
   const canvas = renderer.domElement;
   const ndc = new THREE.Vector2();
   const ndcDe = (e) => ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  const podeMexer = () => s?.perto && (s.fase === 'lendo' || s.fase === 'virando');
+  let pressao = null; // { x, y, ndc, arrastando, ultimo }
   // clicar no livro não tira o foco do campo de texto (a escrita o devolve ou não)
   canvas.addEventListener('mousedown', (e) => {
     if (s) e.preventDefault();
   });
+  // o clique vale ao soltar, se não arrastou (de perto, arrastar move a vista)
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || s?.fase !== 'lendo') return;
-    escrita.clique(ndcDe(e));
-    atualizarBarra();
+    const n = ndcDe(e).clone();
+    pressao = { x: e.clientX, y: e.clientY, ndc: n, arrastando: false, ultimo: null };
+    canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (s?.fase !== 'lendo') return;
-    canvas.style.cursor = escrita.sobrePagina(ndcDe(e)) ? 'text' : '';
+    if (!s) return;
+    if (pressao && podeMexer()) {
+      if (!pressao.arrastando && Math.hypot(e.clientX - pressao.x, e.clientY - pressao.y) > 4) {
+        pressao.arrastando = true;
+        pressao.ultimo = pontoNoPlano(pressao.ndc.x, pressao.ndc.y);
+      }
+      if (pressao.arrastando) {
+        const n = ndcDe(e);
+        // no plano da altura do ponto pego: o papel acompanha o cursor
+        const altura = pressao.ultimo?.y ?? s.perto.alvo.y;
+        const agora = pontoNoPlano(n.x, n.y, altura);
+        if (agora && pressao.ultimo) {
+          s.perto.alvo.sub(agora.clone().sub(pressao.ultimo));
+          assentarAlvo();
+          pressao.ultimo = pontoNoPlano(n.x, n.y, altura);
+        }
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+    }
+    if (s.fase !== 'lendo') return;
+    canvas.style.cursor = escrita.sobrePagina(ndcDe(e)) ? 'text' : s.perto ? 'grab' : '';
   });
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 || !pressao) return;
+    const p = pressao;
+    pressao = null;
+    if (p.arrastando) {
+      canvas.style.cursor = s?.perto ? 'grab' : '';
+      return;
+    }
+    if (s?.fase !== 'lendo') return;
+    escrita.clique(p.ndc);
+    atualizarBarra();
+  });
+  canvas.addEventListener('pointercancel', () => {
+    pressao = null;
+  });
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!podeMexer()) return;
+      e.preventDefault();
+      const escala = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const n = ndcDe(e);
+      zoomPerto(e.deltaY * escala, n.x, n.y);
+    },
+    { passive: false }
+  );
 
   // ---------------------------------------------------------------- por quadro
   function atualizar(dt) {
@@ -328,9 +471,17 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
       }
     }
     if (s.fase !== 'saindo' && s.fase !== 'levando' && s.fase !== 'voltando') {
-      // lendo: a câmera fica na vista de leitura (refeita se a janela mudar de tamanho)
+      // lendo: a câmera fica na vista de leitura (refeita se a janela mudar de tamanho) ou,
+      // de perto, acima do livro; vai de uma à outra (e acompanha a roda e o arrasto) suave
       s.leitura = camLeitura(s.aberto.raiz, s.aberto);
-      cam.seguir(s.leitura.pos, s.leitura.alvo);
+      const destino = s.perto ? vistaDePerto() : s.leitura;
+      if (!s.vista) s.vista = { pos: destino.pos.clone(), alvo: destino.alvo.clone() };
+      else {
+        const k = 1 - Math.exp(-P.suavidade * dt);
+        s.vista.pos.lerp(destino.pos, k);
+        s.vista.alvo.lerp(destino.alvo, k);
+      }
+      cam.seguir(s.vista.pos, s.vista.alvo);
     }
     // desfoque: entra no fim da ida, sai no começo da volta
     let alvoDesfoque = 0;
@@ -364,6 +515,19 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     abrir,
     sair,
     confirmar,
+    // de perto (para o botão, a tecla Z e as capturas)
+    alternarPerto() {
+      if (s?.perto) sairDePerto();
+      else entrarDePerto();
+    },
+    // de perto: { alvo: [x, y, z] no mundo, dist } (ou null)
+    get perto() {
+      return s?.perto ? { alvo: s.perto.alvo.toArray(), dist: s.perto.dist } : null;
+    },
+    // roda simulada (capturas): deltaY como o da roda, no ponto (NDC) da tela
+    zoomPerto(deltaY, x = 0, y = 0) {
+      if (podeMexer()) zoomPerto(deltaY, x, y);
+    },
     atualizar,
     get ativa() {
       return !!s;
@@ -405,7 +569,10 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
       if (!s) return false;
       const r = escrita.teclas(e); // escrevendo: as teclas são do texto
       if (r !== undefined) return r;
-      if (e.key === 'Escape') sair();
+      if (e.key === 'Escape') {
+        if (s.perto) sairDePerto(); // primeiro volta ao livro inteiro
+        else sair();
+      } else if (e.key.toLowerCase() === 'z' && !e.ctrlKey && !e.metaKey && !e.altKey) api.alternarPerto();
       else if (e.key === 'ArrowRight' || e.key === 'PageDown') api.proxima();
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') api.anterior();
       else if (e.key === 'Home') api.primeira();

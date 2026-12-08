@@ -365,6 +365,7 @@ body.lendo .dica {
 .leitura-barra {
   position: fixed;
   left: 50%;
+  width: max-content;
   bottom: 18px;
   transform: translate(-50%, 12px);
   display: flex;
@@ -397,6 +398,7 @@ body.lendo .dica {
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.3);
 }
 .leitura-botao {
+  white-space: nowrap;
   font: 600 12px/1 'Cinzel', Georgia, serif;
   letter-spacing: 0.05em;
   color: var(--texto-couro);

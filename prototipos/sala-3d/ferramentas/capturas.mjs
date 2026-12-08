@@ -439,6 +439,40 @@ const cenas = {
       console.log('leitura: .mp4 e .gif gerados');
     } else console.log('leitura: sem ffmpeg (defina FFMPEG=caminho), só o .webm');
   },
+  // ---------------------------------------------------------------- livros: de perto
+  // "De perto": o livro de cima, a roda aproximando na direção do cursor e o arrasto.
+  async perto() {
+    const foto = (nome) => pagina.screenshot({ path: join(saida, `${prefixo}-perto-${nome}.png`) });
+    await abrir('arrumacao=padrao');
+    const [x, y] = await pagina.evaluate((id) => window.__sala.naTela(window.__sala.pontoDe(id)), '2-personagem-1');
+    await pagina.mouse.click(x, y);
+    await pagina.waitForFunction(() => window.__sala.interacoes.leitura.fase === 'lendo', null, { timeout: 30000 });
+    await pagina.waitForTimeout(600);
+    await pagina.locator('.leitura-barra button', { hasText: 'De perto' }).click();
+    await pagina.waitForTimeout(1300);
+    await foto('1-de-cima');
+    await pagina.mouse.move(900, 400);
+    for (let i = 0; i < 5; i++) {
+      await pagina.mouse.wheel(0, -120);
+      await pagina.waitForTimeout(60);
+    }
+    await pagina.waitForTimeout(1300);
+    await foto('2-aproximado');
+    for (let i = 0; i < 4; i++) {
+      await pagina.mouse.wheel(0, -120);
+      await pagina.waitForTimeout(60);
+    }
+    await pagina.mouse.move(700, 500);
+    await pagina.mouse.down();
+    await pagina.mouse.move(640, 300, { steps: 10 });
+    await pagina.mouse.up();
+    await pagina.waitForTimeout(1300);
+    await foto('3-mais-perto-arrastado');
+    await pagina.keyboard.press('Escape'); // livro inteiro
+    await pagina.waitForTimeout(400);
+    await pagina.keyboard.press('Escape'); // sai
+    await pagina.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+  },
   // ---------------------------------------------------------------- livros, fase 3: escrita
   // Capítulo novo (assunto com autocompletar), correções com rasura, sair com alterações não
   // confirmadas, reabrir depois de recarregar (a mesma rasura) e "Restaurar exemplo". Fotos e

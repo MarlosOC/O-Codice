@@ -146,6 +146,10 @@ export const CONFIG = {
     // câmera: elevação (graus acima do tampo) e folga em volta do livro aberto
     elevacaoGraus: 64,
     folga: 1.1,
+    // "De perto": câmera quase na vertical sobre o livro; a roda aproxima até distanciaMinima
+    // (m); sensibilidade: quanto cada unidade de deltaY da roda muda a distância (exponencial);
+    // suavidade: rapidez com que a câmera alcança a pose (também ao entrar e sair)
+    perto: { elevacaoGraus: 86, distanciaMinima: 0.09, sensibilidade: 0.0016, suavidade: 9 },
     // tempos (s)
     tempos: { sair: 0.35, levar: 1.7, abrirCapa: 0.9, folha: 0.6, folhear: 0.42, intervaloFolhear: 0.085, fechar: 0.7, voltar: 1.4 },
     maxFolhasFolheadas: 10, // ao abrir e em "primeira"/"última": passando disso, folheia em maços

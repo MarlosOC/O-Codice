@@ -345,6 +345,19 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoes
     return { p: esq ? topoEsquerda : topoDireita, x: u * impressor.pxLargura, y: (1 - h.uv.y) * impressor.pxAltura };
   }
 
+  // ponto do livro (no mundo) mais perto sob o raio: as páginas de cima das pilhas (que não
+  // respondem ao raio comum) e o resto do livro (capas, corpos); null se não acerta nada
+  const acertosP = [];
+  function pontoSob(raycaster) {
+    acertosP.length = 0;
+    direita.frente.raycastReal(raycaster, acertosP);
+    if (esquerda.verso.visible) esquerda.verso.raycastReal(raycaster, acertosP);
+    raycaster.intersectObject(raiz, true, acertosP);
+    if (!acertosP.length) return null;
+    acertosP.sort((a, b) => a.distance - b.distance);
+    return acertosP[0].point.clone();
+  }
+
   // ---------------------------------------------------------------- estado
   let abertura = 0; // 0 fechado .. 1 aberto (capa)
   let viradas = 0; // folhas já viradas (na pilha da esquerda), em folhas do volume
@@ -644,6 +657,7 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoes
     definirDupla,
     atualizar,
     paginaSob,
+    pontoSob,
     // páginas novas (escrita): refaz só as texturas das páginas que mudaram (a cada tecla,
     // em geral uma) e mostra a dupla atual
     definirPaginacao(p) {

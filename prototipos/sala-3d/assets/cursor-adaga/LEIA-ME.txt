@@ -1,0 +1,16 @@
+CURSOR DA ADAGA DE SERPENTE - O CODICE
+
+Arquivos
+- cursor-adaga-<tamanho>.png ........ cursor normal
+- cursor-adaga-hover-<tamanho>.png .. cursor sobre algo clicavel (olhos mais acesos)
+- *-original.png .................... versoes grandes, ja sem fundo, para refazer tamanhos
+- Tamanhos: 32, 48, 64, 96 e 128 pixels. Recomendado: 48 (e 96 para telas com escala de 200%).
+
+Ponto de clique (hotspot): na ponta da lamina, em x=1, y=1 nos tamanhos de 48 a 128.
+
+Uso na camada web (CSS):
+  body { cursor: url("cursor-adaga-48.png") 1 1, auto; }
+  .clicavel { cursor: url("cursor-adaga-hover-48.png") 1 1, pointer; }
+
+Na cena three.js, ao passar o mouse sobre um objeto interativo (raycast),
+troque o cursor do canvas para a versao hover e volte para a normal ao sair.

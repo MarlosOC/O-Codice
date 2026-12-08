@@ -36,6 +36,7 @@ npm run dev          # abre em http://localhost:5173
 | na leitura: botões, **← →**, **PageUp/PageDown**, **Home/End** | página anterior, próxima, primeira, última |
 | na leitura: clicar na página em branco (ou abaixo do último capítulo) | capítulo novo: escolher o assunto (um do livro ou novo) e escrever |
 | na leitura: clicar num capítulo | corrigir o texto (as palavras removidas saem riscadas; as novas, à mão) |
+| na leitura: De perto (ou **Z**) | câmera acima do livro; a **roda** aproxima na direção do cursor e **arrastar** move a vista; Livro inteiro (Z ou Esc) volta |
 | na leitura: Confirmar | salva o capítulo novo e as correções (no navegador) |
 | na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho (com algo não confirmado, pergunta antes); escrevendo, o primeiro Esc só para de escrever |
 | Restaurar exemplo (canto inferior direito) | apaga o que foi escrito nos livros e volta aos dados de exemplo |
@@ -93,6 +94,9 @@ A cena `leitura` (`--cenas leitura`) fotografa cada momento da leitura (sair da 
 abrir folheando, ler, virar, fechar, voltar) e grava um vídeo do caminho todo:
 `*-leitura.mp4` e `*-leitura.gif` com o ffmpeg (no PATH ou em `FFMPEG=caminho`); sem ele, fica o
 `.webm` do Playwright.
+
+A cena `perto` (`--cenas perto`) fotografa a vista de perto: de cima, aproximada pela roda e
+arrastada.
 
 A cena `escrita` (`--cenas escrita`) escreve um capítulo novo, corrige outro duas vezes (rasura
 e rasura da correção), sai com uma alteração pendente, recarrega, reabre e restaura o exemplo;

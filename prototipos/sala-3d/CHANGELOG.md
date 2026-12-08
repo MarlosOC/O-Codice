@@ -68,6 +68,20 @@
     mais fechado, mais grosso e de ida e volta.
   - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
     (rodapé) somem.
+- **De perto** (botão na barra de leitura, ou Z):
+  - A câmera vai para cima do livro, quase na vertical (86°), mostrando as duas páginas.
+    A roda aproxima até ~9 cm do papel, mantendo parado o ponto sob o cursor, e arrastar
+    leva a vista junto com o papel, sem sair de cima do livro.
+  - Escrever, corrigir e virar as páginas continuam valendo. Um clique só conta ao soltar,
+    se não houve arrasto.
+  - O botão vira "Livro inteiro". Esc volta primeiro ao livro inteiro e só depois sai do livro.
+  - De perto, o texto não balança com o mouse.
+  - Ajustes em `CONFIG.leitura.perto`.
+  - A altura do papel sob a câmera vem do livro aberto (`pontoSob`, que testa também as folhas
+    de cima das pilhas). Sem isso, a câmera descia até a base das páginas e o plano de corte
+    da câmera cortava a pilha.
+  - Na barra, os rótulos não quebram mais de linha.
+  - Cena de capturas `perto` (`livros3-perto-*.png`).
 - **Página da direita mais plana**:
   - As folhas subiam 6 mm acima da pilha junto ao vinco e desciam de novo até a borda da
     frente. Na direita, a pilha grossa enquanto se lê, isso parecia um volume embaixo das
