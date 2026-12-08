@@ -56,8 +56,7 @@
   - o rabisco.
 
   A paginação ganhou 5 testes: numeral por assunto e rascunho, larguras da letra à mão,
-  cursor e seleção na capitular, blocos com rasuras. A forma das folhas ganhou 1. São 85
-  testes no total.
+  cursor e seleção na capitular, blocos com rasuras. São 84 testes no total.
 - **Corrigido no caminho**:
   - O campo invisível tinha 1 px de largura e quebrava o texto a cada letra; End e Home iam
     para essas "linhas". Agora ele não quebra (`wrap="off"`), e End/Home vão ao fim e ao
@@ -69,15 +68,12 @@
     mais fechado, mais grosso e de ida e volta.
   - Com um livro aberto, o aviso curto sobe acima da barra de leitura, e as teclas da sala
     (rodapé) somem.
-- **Página da direita plana**:
-  - As folhas saíam do vinco rente à base e subiam toda a altura da pilha. Depois subiam
-    6 mm acima dela e desciam de novo até a borda da frente.
-  - Na direita, a pilha grossa enquanto se lê, a página ficava dobrada junto ao vinco e
-    abaulada, como se houvesse algo embaixo dela.
-  - Agora cada lado tem a sua forma (`CONFIG.leitura.formaPaginas`). A direita sai do vinco
-    já a 85% da altura da pilha (`vinco`, opção nova de `folha.js`, com teste), numa curva
-    curta, e sobe só 0,6 mm. A pilha ganhou a face do lado do vinco.
-  - A esquerda continua como era.
+- **Página da direita mais plana**:
+  - As folhas subiam 6 mm acima da pilha junto ao vinco e desciam de novo até a borda da
+    frente. Na direita, a pilha grossa enquanto se lê, isso parecia um volume embaixo das
+    páginas.
+  - Agora cada lado tem a sua altura (`CONFIG.leitura.arcoPaginas`): 0,6 mm na direita, e a
+    esquerda continua com 6 mm.
   - Antes e depois em `livros3-pagina-direita-antes-depois.png`.
 - **Limites conhecidos**:
   - ↑ e ↓ andam pelos parágrafos do campo invisível, não pelas linhas da página.
