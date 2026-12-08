@@ -3,8 +3,9 @@
 // vinco (positiva à direita, negativa à esquerda), h = altura acima da base das pilhas.
 //
 // - perfil(): a superfície de uma pilha de páginas, do vinco até a borda. As folhas saem
-//   do vinco, sobem em curva (tanto mais íngreme quanto mais grossa a pilha), fazem um arco
-//   leve e descem um pouco até a borda da frente. Amostrado em passos iguais de
+//   do vinco (da base, ou de uma fração da altura da pilha: `vinco`), sobem em curva (tanto
+//   mais larga quanto mais grossa a pilha), fazem um arco leve e descem um pouco até a borda
+//   da frente. Amostrado em passos iguais de
 //   comprimento: a folha tem sempre a mesma largura, qualquer que seja a curva.
 // - folha(): uma folha virando, de t = 0 (deitada na pilha da direita) até t = 1 (na da
 //   esquerda). O ângulo de cada trecho passa do perfil da direita para o da esquerda
@@ -14,6 +15,7 @@ export const FOLHA_PADRAO = {
   arco: 0.006, // m que as folhas sobem acima da pilha junto ao vinco
   curvaMinima: 0.014, // m: largura mínima da curva que sai do vinco
   curvaPorEspessura: 0.7, // a curva se alarga com a espessura da pilha
+  vinco: 0, // altura (fração da pilha) em que a folha sai do vinco: 0 = da base
   enrolar: 1.1, // rad: quanto a borda da frente se adianta no meio da virada
   segmentos: 48,
 };
@@ -24,7 +26,8 @@ export function alturaSuperficie(a, e, largura, o = FOLHA_PADRAO, abertura = 1) 
   const k = Math.max(o.curvaMinima, o.curvaPorEspessura * e + o.curvaMinima);
   const u = Math.min(Math.max(a / k, 0), 1);
   const sobe = 1 - (1 - u) * (1 - u);
-  const aberto = (e + o.arco) * sobe - o.arco * Math.pow(Math.min(Math.max(a / largura, 0), 1), 1.5);
+  const v = (o.vinco || 0) * e;
+  const aberto = v + (e - v + o.arco) * sobe - o.arco * Math.pow(Math.min(Math.max(a / largura, 0), 1), 1.5);
   return e + (aberto - e) * abertura;
 }
 

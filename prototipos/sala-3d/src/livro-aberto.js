@@ -181,6 +181,8 @@ function corpoDaPilha(g, q, h, base, vinco, y0, y1, lado) {
     }
   }
   quad(ponto(q[N], 0, y0), ponto(q[N], 0, y1), ponto(q[N], h[N], y1), ponto(q[N], h[N], y0), [0, 0, -lado]);
+  // a face do lado do vinco, se a folha sai dele acima da base
+  if (h[0] > 1e-6) quad(ponto(q[0], 0, y0), ponto(q[0], 0, y1), ponto(q[0], h[0], y1), ponto(q[0], h[0], y0), [0, 0, lado]);
   const n = pos.length / 3;
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
@@ -352,8 +354,8 @@ export function criarLivroAberto({ pecas, impressor, paginacao, renderer, opcoes
   const folhas = []; // folhas virando: { f: Folha, t, de, ate, dir, maco, ... }
   const livres = [];
   let perfilD = null, perfilE = null;
-  const formaD = { ...FOLHA_PADRAO, arco: L.arcoPaginas?.direita ?? FOLHA_PADRAO.arco };
-  const formaE = { ...FOLHA_PADRAO, arco: L.arcoPaginas?.esquerda ?? FOLHA_PADRAO.arco };
+  const formaD = { ...FOLHA_PADRAO, ...L.formaPaginas?.direita };
+  const formaE = { ...FOLHA_PADRAO, ...L.formaPaginas?.esquerda };
 
   function espessuras() {
     // as folhas no ar não estão em nenhuma das pilhas

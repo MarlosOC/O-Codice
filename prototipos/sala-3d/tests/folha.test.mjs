@@ -25,6 +25,18 @@ test('perfil: pilha grossa sobe mais devagar a partir do vinco (curva mais larga
   assert.ok(grossa / 0.03 < fina / 0.002 + 1e-9);
 });
 
+test('perfil: saindo do vinco no alto da pilha, a folha fica plana', () => {
+  const o = { ...FOLHA_PADRAO, arco: 0.0006, vinco: 0.85, curvaMinima: 0.008, curvaPorEspessura: 0.25 };
+  const e = 0.03;
+  const p = perfil(e, L, o);
+  assert.ok(Math.abs(p.h[0] - 0.85 * e) < 1e-9);
+  // passada a curva curta do vinco, a altura fica a da pilha (± o arco)
+  const longe = [...p.h].filter((_, i) => p.q[i] > 0.02);
+  for (const h of longe) assert.ok(Math.abs(h - e) <= o.arco + 1e-6, `h=${h}`);
+  // fechado (abertura 0): plana na altura da pilha, como sem o vinco
+  assert.ok(Math.abs(alturaSuperficie(0, e, L, o, 0) - e) < 1e-12);
+});
+
 test('perfil: passos de comprimento iguais', () => {
   const p = perfil(0.02, L);
   const n = p.ang.length;
