@@ -6,3 +6,8 @@ Coloque aqui, com estes nomes:
 
 Sem os arquivos, a sala usa os desenhados em código. Nomes, caminhos e o brilho de cada
 imagem ficam em src/config.js (imagensDoUsuario). Recarregue a página depois de trocar.
+
+Dados do app para a constelação do Observatório (a Teia):
+  codice_dados.json -> uma CÓPIA de %APPDATA%\CodiceDaCampanha\codice_dados.json
+Abra com ?dados=usuario (por exemplo http://localhost:5173/?dados=usuario). Sem o arquivo,
+fica a campanha fictícia. Nada desta pasta vai para o git.

@@ -6,3 +6,6 @@ public/usuario/*
 !public/usuario/LEIA-ME.txt
 public/modelos/*
 !public/modelos/LEIA-ME.txt
+
+# capturas com os dados reais (?dados=usuario): só no computador, nunca no git
+capturas-reais/

@@ -29,6 +29,8 @@ npm run dev          # abre em http://localhost:5173
 | `?observatorio` | abre direto no Observatório das Constelações (a Teia), sem passar pela biblioteca |
 | `?observatorio&referencia` | sobrepõe a arte do observatório (`referencias/teia/teia-conceito.jpeg`) |
 | `?semvolume` / `?sembloom` | no observatório, desliga o passe do ar (feixe de luar e névoa) ou o bloom, para depurar |
+| `?dados=usuario` | a constelação usa a cópia dos dados do app em `public/usuario/codice_dados.json` (fora do git) |
+| `?estrelas=500` | a constelação com uma campanha fictícia de 500 entradas (para medir o desempenho) |
 
 ## Controles
 | ação | efeito |
@@ -117,6 +119,11 @@ Observatório: `node ferramentas/capturas-observatorio.mjs [--prefixo teia1] [--
 `orbita` (quatro ângulos), `detalhes` (nicho, sacada, escada, rosa dos ventos, anéis, tocha,
 abertura), `travessia` (fotos da ida e da volta e o vídeo `*-travessia.mp4`/`.gif`) e `fps`
 (1920×1080, parado e girando).
+Cenas da constelação: `constelacao` (1920×1080: a vista da arte, o centro, de perto, de lado e
+com 500 estrelas), `pulsos` (seis fotos de perto) e `organizando` (o vídeo
+`*-organizando.mp4`/`.gif`: a constelação se arrumando, os pulsos e a respiração). O `fps`
+também mede com 500 estrelas. Com os dados reais, use `--query dados=usuario --saida
+capturas-reais` (a pasta fica fora do git).
 
 `node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
 e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição foi alinhada).
@@ -169,6 +176,13 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
     `src/obs-volume.js` (feixe de luar e névoa baixa, em meia resolução), `src/obs-pos.js`.
   - `src/obs-camera.js` (órbita com limites) e `src/travessia.js` (a passagem entre as salas,
     nos dois sentidos, e os controles do observatório).
+  - A constelação (`CONFIG.observatorio.constelacao`): `src/constelacao.js` (estrelas, fios e
+    pulsos, instanciados; a leitura dos dados), `src/constelacao-forma.js` (tamanho das estrelas,
+    física para metros, respiração; com testes), `src/teia-fisica.js` (a física do app),
+    `src/deteccao.js` e `src/modelo.js` (os laços, as categorias e os tipos do app) e
+    `src/teia-exemplo.js` (a campanha fictícia). `tests/teia.test.mjs` compara os laços e a
+    física com o Python do app quando o `.venv` dele existe.
+  - `src/obs-poeira.js`: a poeira cintilante, calculada na GPU (`CONFIG.observatorio.poeira`).
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

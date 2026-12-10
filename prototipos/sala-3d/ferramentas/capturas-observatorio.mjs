@@ -7,7 +7,10 @@
 //   orbita        a sala de outros ângulos (girando e de perto)
 //   detalhes      de perto: nicho, sacada, escadaria, rosa dos ventos, anéis, tocha, abertura
 //   travessia     a ida e a volta, em fotos e em vídeo (mp4/gif com o ffmpeg)
-//   fps           quadros por segundo na vista inicial e girando (1920x1080)
+//   constelacao   as estrelas em 1920x1080: a vista da arte, de perto, de lado e com 500 estrelas
+//   organizando   vídeo: a constelação se arrumando sozinha, os pulsos e a respiração
+//   fps           quadros por segundo na vista inicial e girando (1920x1080), com 90 e 500 estrelas
+// Com --query "dados=usuario" as capturas usam a cópia dos dados reais: use --saida fora do git.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync, existsSync } from 'node:fs';
@@ -85,6 +88,31 @@ async function montar(arquivos, destino, colunas = 2, rotulos = []) {
     { dados, colunas, rotulos, L: LARGURA, A: ALTURA }
   );
   writeFileSync(destino, Buffer.from(png.split(',')[1], 'base64'));
+}
+
+// webm do Playwright -> mp4 e gif leve (10 quadros/s, 560 px, paleta de 128 cores)
+function converterVideo(video, nome, corte = []) {
+  const webm = join(saida, `${prefixo}-${nome}.webm`);
+  if (existsSync(webm)) unlinkSync(webm);
+  renameSync(video, webm);
+  const ffmpeg = process.env.FFMPEG || 'ffmpeg';
+  const mp4 = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', join(saida, `${prefixo}-${nome}.mp4`)]);
+  if (mp4.status !== 0) return console.log('ffmpeg não encontrado: ficou o .webm');
+  spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-vf', 'fps=10,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', join(saida, `${prefixo}-${nome}.gif`)]);
+  unlinkSync(webm);
+}
+async function gravando(acao) {
+  await contexto.close();
+  contexto = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA }, recordVideo: { dir: saida, size: { width: LARGURA, height: ALTURA } } });
+  pagina = await contexto.newPage();
+  escutar(pagina);
+  await acao();
+  const video = await pagina.video().path();
+  await contexto.close();
+  contexto = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA } });
+  pagina = await contexto.newPage();
+  escutar(pagina);
+  return video;
 }
 
 const cenas = {
@@ -184,19 +212,62 @@ const cenas = {
     console.log(`travessia: ida e volta em ${((Date.now() - inicio) / 1000).toFixed(1)} s`);
     const video = await pagina.video().path();
     await contexto.close();
-    const webm = join(saida, `${prefixo}-travessia.webm`);
-    if (existsSync(webm)) unlinkSync(webm);
-    renameSync(video, webm);
-    const ffmpeg = process.env.FFMPEG || 'ffmpeg';
-    const mp4 = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', join(saida, `${prefixo}-travessia.mp4`)]);
-    if (mp4.status === 0) {
-      // gif leve, como os da biblioteca: 10 quadros/s, 560 px, paleta de 128 cores
-      spawnSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', webm, '-vf', 'fps=10,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', join(saida, `${prefixo}-travessia.gif`)]);
-      unlinkSync(webm);
-    } else console.log('ffmpeg não encontrado: ficou o .webm');
+    converterVideo(video, 'travessia');
     contexto = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA } });
     pagina = await contexto.newPage();
     escutar(pagina);
+  },
+  // a constelação em tamanho cheio (os fios têm 1 px: em 1376 px eles somem na redução)
+  async constelacao() {
+    await pagina.setViewportSize({ width: 1920, height: 1080 });
+    await abrir('observatorio&t=3');
+    await foto('constelacao');
+    await pagina.screenshot({ path: join(saida, `${prefixo}-constelacao-centro.png`), clip: { x: 560, y: 120, width: 800, height: 560 } });
+    await orbita({ dTheta: 30, dPhi: -2, raio: 5.3 });
+    await pagina.waitForTimeout(500);
+    await foto('constelacao-perto');
+    await orbita({ dTheta: 95, dPhi: 4, raio: 6.5 });
+    await pagina.waitForTimeout(500);
+    await foto('constelacao-lado');
+    await abrir('observatorio&t=3&estrelas=500');
+    await foto('constelacao-500');
+    await pagina.setViewportSize({ width: LARGURA, height: ALTURA });
+  },
+  // pulsos: seis fotos de perto, a cada 0,35 s (o tempo da cena não para nos pulsos)
+  async pulsos() {
+    await pagina.setViewportSize({ width: 1920, height: 1080 });
+    await abrir('observatorio&t=3');
+    await orbita({ dTheta: 95, dPhi: 4, raio: 6.5 });
+    const fotos = [];
+    for (let k = 0; k < 6; k++) {
+      await pagina.waitForTimeout(350);
+      const f = join(saida, `${prefixo}-pulsos-${k + 1}.png`);
+      await pagina.screenshot({ path: f, clip: { x: 560, y: 60, width: 800, height: 700 } });
+      fotos.push(f);
+    }
+    await pagina.setViewportSize({ width: LARGURA, height: ALTURA });
+    await montar(fotos, join(saida, `${prefixo}-pulsos.png`), 3);
+    for (const f of fotos) unlinkSync(f);
+  },
+  // vídeo: do começo (estrelas espalhadas) até assentar, com os pulsos; depois gira devagar
+  async organizando() {
+    let ms = 0, corte = 0;
+    const video = await gravando(async () => {
+      const inicio = Date.now();
+      await abrir('observatorio', 0);
+      const t0 = Date.now();
+      corte = (t0 - inicio) / 1000 - 0.3; // o vídeo começa quando o véu sai
+      await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 200 });
+      ms = Date.now() - t0;
+      await pagina.waitForTimeout(3000);
+      for (let i = 0; i < 90; i++) {
+        await orbita({ dTheta: -i * 0.35 });
+        await pagina.waitForTimeout(33);
+      }
+      await pagina.waitForTimeout(1500);
+    });
+    console.log(`organizando: assentou em ${(ms / 1000).toFixed(1)} s`);
+    converterVideo(video, 'organizando', ['-ss', Math.max(0, corte).toFixed(2)]);
   },
   // FPS sem o limite do vsync não é possível no Chromium com Playwright; medimos o tempo
   // de GPU+CPU por quadro com o laço normal em 1920x1080 (pixel ratio 1), parado e girando.
@@ -224,15 +295,20 @@ const cenas = {
         const p95 = tempos[Math.floor(tempos.length * 0.95)];
         return { fps: 1000 / med, med, p95, draws: window.__sala.renderer.info.render.calls, tris: window.__sala.renderer.info.render.triangles };
       }, girar);
-    for (const [nome, g] of [['parado', false], ['girando', true]]) {
-      const r = await medir(g);
+    const relatar = (nome, r) =>
       console.log(`fps (${nome}, 1920x1080): ${r.fps.toFixed(1)} (mediana ${r.med.toFixed(1)} ms, p95 ${r.p95.toFixed(1)} ms), ${r.draws} draw calls, ${(r.tris / 1000).toFixed(0)}k triângulos`);
-    }
+    for (const [nome, g] of [['parado', false], ['girando', true]]) relatar(nome, await medir(g));
+    // 500 estrelas: enquanto a física roda e depois de assentar
+    await abrir('observatorio&estrelas=500', 300);
+    relatar('500 estrelas, organizando', await medir(false));
+    await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 250 });
+    relatar('500 estrelas, parado', await medir(false));
+    relatar('500 estrelas, girando', await medir(true));
     await pagina.setViewportSize({ width: LARGURA, height: ALTURA });
   },
 };
 
-const ordem = cenasPedidas || ['comparacao', 'orbita', 'detalhes', 'travessia', 'fps'];
+const ordem = cenasPedidas || ['comparacao', 'orbita', 'detalhes', 'travessia', 'constelacao', 'organizando', 'fps'];
 for (const nome of ordem) {
   if (!cenas[nome]) {
     console.log(`cena desconhecida: ${nome}`);

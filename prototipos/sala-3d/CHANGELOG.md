@@ -1,5 +1,61 @@
 # Sala 3D — o que mudou
 
+## Teia, fase 2 — a constelação (branch `teia-observatorio`)
+
+- **Estrelas** (`src/constelacao.js`): cada entrada é uma estrela na cor da sua categoria (as
+  cores do app, um pouco mais vivas).
+  - Cada estrela tem núcleo brilhante, halo suave e uma cruz fina de difração.
+  - O tamanho cresce com a raiz do número de laços, entre 0,82 e 1,55 vezes o padrão. Estrelas
+    de PJ são 1,4 vez maiores.
+  - Cada estrela cintila no seu próprio ritmo.
+  - Longe da câmera, a estrela não encolhe abaixo de alguns pixels: ela esmaece.
+- **Fios**: um por par de entradas ligadas, com 1 px de largura, numa luz azul-fria com um
+  pouco da cor do grupo do tipo de laço. O lado da nuvem mais longe da câmera fica mais
+  transparente.
+- **Pulsos**: no máximo três de cada vez, a cada 0,7 a 2,4 s. Cada pulso é um brilho curto,
+  como um cometa, que percorre um fio, e a estrela de chegada dá um clarão.
+- **A física** (`src/teia-fisica.js`) é a do app (`codice/teia/fisica.py`), com as mesmas
+  constantes, mas sem o limite de posição.
+  - Com mais de umas 20 entradas, esse limite achatava quase todas as estrelas contra as faces
+    de um cubo e deixava os fios longos. Sem ele, o fio médio cai de 0,56 para 0,40 do raio da
+    nuvem com 90 estrelas, e de 0,86 para 0,29 com 500.
+  - A nuvem é ajustada ao espaço dentro dos anéis: o centro pela mediana, para as poucas
+    estrelas soltas não a puxarem, e o raio pelo quantil 0,9. As mais afastadas são comprimidas
+    suavemente.
+  - No fim, o passo máximo esfria até zero e a nuvem para devagar; leva uns 6,5 s depois que
+    o observatório aparece.
+  - Assentada, a nuvem respira: expande e recolhe de leve, e cada estrela oscila alguns
+    centímetros.
+- **Poeira cintilante** (`src/obs-poeira.js`): 7.000 grãos animados só no shader.
+  - Os grãos giram devagar em volta do eixo da câmara, sobem ou descem e oscilam.
+  - Acendem no feixe de luar, mais olhando contra a luz, e perto da constelação.
+  - De vez em quando um grão reluz.
+- **Dados**:
+  - `src/modelo.js` e `src/deteccao.js` portam do app as categorias, os tipos e grupos de laço,
+    os laços derivados dos PJs e as arestas da Teia (`graph_edges`).
+  - `src/teia-exemplo.js` gera uma campanha fictícia no formato do app, com 90 entradas em
+    regiões, facções com líderes, eventos com participantes, itens, lore e PJs.
+  - `?dados=usuario` usa a cópia dos dados reais em `public/usuario/codice_dados.json`, fora do
+    git. Hoje ela tem 9 entradas e 3 fios.
+  - `?estrelas=500` gera uma campanha de 500 entradas.
+- **Desempenho** (1920×1080, com vsync): 60 quadros por segundo com 90 e com 500 estrelas,
+  parado, girando e enquanto a física roda. A constelação e a poeira somam 3 draw calls. A
+  física de 500 estrelas leva ~0,7 ms por passo, com 3 passos por quadro, e para depois de
+  assentar.
+- **Testes**: `tests/teia.test.mjs` tem 10 testes.
+  - Eles cobrem os tipos e cores, as arestas, os PJs, a física, a reconstrução do grafo, o
+    exemplo e as contas da constelação.
+  - Um teste de **paridade com o Python do app** roda `graph_edges` e 25 passos de
+    `fisica.passo` no `.venv` do app e compara com o JS. Sem o `.venv`, ele é pulado.
+  - São 102 testes no total.
+- **Capturas**: há três cenas novas em `capturas-observatorio.mjs`:
+  - `constelacao`, em 1920×1080;
+  - `pulsos`;
+  - `organizando`, o vídeo `teia2-organizando.mp4`/`.gif`.
+
+  O `fps` também mede com 500 estrelas. As capturas com os dados reais vão para
+  `capturas-reais/`, que está no `.gitignore`.
+
 ## Teia, fase 1 — a sala do Observatório das Constelações (branch `teia-observatorio`)
 
 A Teia do Destino vai virar o Observatório das Constelações, a sala atrás da passagem ciano da

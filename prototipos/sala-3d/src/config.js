@@ -428,6 +428,60 @@ export const CONFIG = {
     ceu: { estrelas: 1.0, viaLactea: 0.45 },
     exposicao: 1.55,
     bloom: { forca: 0.7, raio: 0.55, limiar: 1.0 },
+    // a constelação: cada entrada é uma estrela, cada laço um fio (src/constelacao.js)
+    constelacao: {
+      exemplo: 90, // entradas da campanha fictícia (?estrelas=500 para outra quantidade)
+      raio: 3.25, // a nuvem ocupa este raio (m) em volta do centro, por dentro dos anéis
+      achatamento: [1.08, 0.86, 1.0], // um pouco mais larga que alta, como na arte
+      // física do app (teia-fisica.js, unidades dele), sem o limite de posição: com mais de
+      // umas 20 entradas ele achatava a nuvem contra as faces de um cubo (a escala já é
+      // ajustada à sala). Depois de resfriarDepoisDe passos, o passo máximo cai aos poucos
+      // até zero em passosMax: a nuvem para suavemente.
+      passosPorQuadro: 3,
+      limite: 1e6,
+      assentada: 0.05, // maior deslocamento num passo
+      resfriarDepoisDe: 600,
+      passosMax: 1200,
+      seguirEscala: 1.6, // quão depressa a escala acompanha a nuvem enquanto ela se arruma
+      respirar: { amplitude: 0.018, escala: 0.012, periodo: 9 },
+      estrela: {
+        tamanho: 0.085, // raio do halo (m) de uma estrela de grau médio
+        grauBase: 0.62, // fator de tamanho = grauBase + porGrau * raiz(número de laços)
+        porGrau: 0.2,
+        grauMin: 0.82, // limites do fator pelo número de laços
+        grauMax: 1.55,
+        nucleo: 5, // brilho (HDR) do núcleo, que alimenta o bloom
+        branco: 0.35, // quanto o núcleo puxa para o branco
+        saturacao: 1.35, // a cor da categoria, mais viva (as do app são para interface)
+        halo: 1.3,
+        raios: 0.55, // raios de difração (cruz fina)
+        comprimentoRaios: 3.4, // em raios do halo
+        pixelMin: 2.4, // abaixo disso a estrela não encolhe mais na tela (só esmaece)
+        cintilar: 0.2,
+      },
+      fio: {
+        largura: 1.0, // px
+        cor: 0x86c4ff, // luz fria comum a todos...
+        tom: 0.38, // ...com este tanto da cor do grupo do tipo de laço
+        brilho: 0.55,
+        alfaPerto: 0.6, // do lado da nuvem mais perto da câmera
+        alfaLonge: 0.1, // e do mais longe
+      },
+      pulso: {
+        maximo: 3, // poucos de cada vez
+        intervalo: [0.7, 2.4], // s entre um pulso e o próximo
+        velocidade: 1.6, // m/s
+        duracaoMin: 0.55,
+        cor: 0xc8ecff,
+        brilho: 4, // no fio (HDR)
+        cauda: 0.45, // m
+        tamanho: 0.035, // raio do brilho da cabeça (m)
+        brilhoCabeca: 1.2,
+        clarao: 0.7, // s do clarão na estrela de chegada
+      },
+    },
+    // poeira cintilante (calculada na GPU): solta pela sala, acesa pelo luar e pela constelação
+    poeira: { quantidade: 7000, raio: 8.2, altura: [0.15, 11.5], tamanho: 0.011, brilho: 1.0, deriva: 0.2 },
     // travessia: tempos (s) da câmera de cá até o corredor e do corredor até a vista inicial
     travessia: { ida: 2.4, chegada: 2.3, volta: 2.0, retorno: 2.6 },
     // ?observatorio&referencia sobrepõe a arte do Observatório

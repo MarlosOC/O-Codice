@@ -18,6 +18,8 @@ import { criarCameraObservatorio } from './obs-camera.js';
 import { criarPosObservatorio } from './obs-pos.js';
 import { materiaisObservatorio, texturasDoObservatorioProntas } from './obs-materiais.js';
 import { criarRotulos } from './interface.js';
+import { criarConstelacao, carregarCampanha } from './constelacao.js';
+import { criarPoeiraObservatorio } from './obs-poeira.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -100,8 +102,14 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
         m.envMap = ambiente;
         m.needsUpdate = true;
       }
+      // a constelação e a poeira (depois do reflexo do latão, que não as mostra)
+      const constelacao = criarConstelacao(await carregarCampanha(params));
+      const poeiraObs = criarPoeiraObservatorio();
+      cena.add(constelacao.grupo, poeiraObs.pontos);
+      // ?t congela o tempo para as capturas: a constelação já aparece assentada
+      if (params.has('t')) constelacao.assentarJa();
       await renderer.compileAsync(cena, camObs.camera);
-      obs = { cena, sala, aneis, ceu, luzes: luzesObs, cam: camObs, pos: posObs, ambiente };
+      obs = { cena, sala, aneis, ceu, luzes: luzesObs, cam: camObs, pos: posObs, ambiente, constelacao, poeira: poeiraObs };
       redimensionar();
       console.info(`Observatório pronto em ${Math.round(performance.now() - t0)} ms`);
       return obs;
@@ -116,6 +124,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     obs.cam.camera.aspect = l / a;
     obs.cam.camera.updateProjectionMatrix();
     obs.pos.redimensionar(l, a, pr);
+    obs.constelacao.redimensionar(l * pr, a * pr);
+    obs.poeira.redimensionar(a * pr, obs.cam.camera.fov);
   }
   window.addEventListener('resize', redimensionar);
 
@@ -278,6 +288,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   function renderizarObservatorio(dt, tempo) {
     renderer.toneMappingExposure = O.exposicao;
     obs.cam.atualizar(dt);
+    obs.constelacao.atualizar(dt, tempo, obs.cam.camera);
+    obs.poeira.atualizar(tempo);
     obs.aneis.atualizar(tempo);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
@@ -339,8 +351,10 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     return true;
   }
   // durante a travessia, a câmera do Observatório é posta pelo caminho (não pela órbita)
-  function renderizarObservatorioParado(tempo) {
+  function renderizarObservatorioParado(tempo, dt) {
     renderer.toneMappingExposure = O.exposicao;
+    obs.constelacao.atualizar(dt, tempo, obs.cam.camera);
+    obs.poeira.atualizar(tempo);
     obs.aneis.atualizar(tempo);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
