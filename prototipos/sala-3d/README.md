@@ -26,6 +26,9 @@ npm run dev          # abre em http://localhost:5173
 | `?msaa=0` | desliga o antisserrilhado (padrão 4 amostras; também 2 ou 8) |
 | `?modelo=bau:modelos/bau.glb` | experimenta um modelo glTF no lugar de uma peça (pode repetir) |
 | `?imagem=tapete:caminho.jpg` | experimenta uma imagem no tapete ou no mapa (`mapa:`) |
+| `?observatorio` | abre direto no Observatório das Constelações (a Teia), sem passar pela biblioteca |
+| `?observatorio&referencia` | sobrepõe a arte do observatório (`referencias/teia/teia-conceito.jpeg`) |
+| `?semvolume` / `?sembloom` | no observatório, desliga o passe do ar (feixe de luar e névoa) ou o bloom, para depurar |
 
 ## Controles
 | ação | efeito |
@@ -41,6 +44,10 @@ npm run dev          # abre em http://localhost:5173
 | na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho (com algo não confirmado, pergunta antes); escrevendo, o primeiro Esc só para de escrever |
 | Restaurar exemplo (canto inferior direito) | apaga o que foi escrito nos livros e volta aos dados de exemplo |
 | clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
+| clicar na passagem ciano | a câmera atravessa a porta até o Observatório das Constelações |
+| no observatório: arrastar | gira a câmera em volta da constelação |
+| no observatório: roda do mouse | aproxima e afasta (com limites que mantêm a sala à vista) |
+| no observatório: **Esc**, Voltar à biblioteca ou clicar no arco ciano da entrada | volta à biblioteca pelo mesmo caminho |
 | clicar e segurar o castiçal | ergue o castiçal; ele segue o cursor e a roda o leva até os livros; ao soltar, ele volta |
 | arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
 | **Ctrl+K** | busca (tolera acentos e pequenos erros); Enter leva até o livro |
@@ -105,6 +112,12 @@ fotos `*-escrita-*.png`, a página corrigida em alta resolução e o vídeo `*-e
 `node ferramentas/medir-fps.mjs [--rotulo antes]` mede o FPS sem o limite do vsync (para comparar
 versões: com o limite, tudo que cabe em 16 ms marca 60).
 
+Observatório: `node ferramentas/capturas-observatorio.mjs [--prefixo teia1] [--cenas ...]`
+(padrão: `capturas/teia1-*`). Cenas: `comparacao` (lado a lado com a arte e a sobreposição),
+`orbita` (quatro ângulos), `detalhes` (nicho, sacada, escada, rosa dos ventos, anéis, tocha,
+abertura), `travessia` (fotos da ida e da volta e o vídeo `*-travessia.mp4`/`.gif`) e `fps`
+(1920×1080, parado e girando).
+
 `node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
 e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição foi alinhada).
 
@@ -142,6 +155,20 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
   rebote do luar (o ponto onde o feixe bate no chão, `pontoDoRebote` em `src/feixe.js`) em
   `CONFIG.luzes.rebote`. O rebote é quem clareia a estante e o forro; a ambiente fica baixa para
   os cantos continuarem escuros.
+- Observatório das Constelações (a Teia), uma cena à parte, montada em segundo plano depois que
+  a biblioteca fica pronta. Ajustes em `CONFIG.observatorio` (vãos, nichos, sacadas, escada,
+  cúpula e abertura, piso, materiais, anéis e suas frases, câmera, luzes, névoa, feixe, céu).
+  - `src/obs-forma.js`: a geometria de referência, sem three.js (vãos, pilares, a cúpula, a borda
+    rompida da abertura, por onde o luar entra, e as lajes do piso; JS + GLSL, com testes).
+  - `src/observatorio.js`: a sala (paredes com arcos e nichos, sacadas com balaustrada, escada,
+    pilares, cúpula nervurada com a abertura, arandelas, objetos dos nichos).
+  - `src/obs-materiais.js`: pedra triplanar (sem UV) e o piso com as juntas e a rosa dos ventos
+    gravada. `src/runas.js`: o futhark antigo e a transliteração do português (com testes).
+  - `src/aneis.js`: os três anéis de latão com as runas vazadas (não bloqueiam cliques).
+  - `src/ceu.js` (estrelas e Via Láctea), `src/obs-luzes.js` (luar, tochas, ciano da entrada),
+    `src/obs-volume.js` (feixe de luar e névoa baixa, em meia resolução), `src/obs-pos.js`.
+  - `src/obs-camera.js` (órbita com limites) e `src/travessia.js` (a passagem entre as salas,
+    nos dois sentidos, e os controles do observatório).
 
 ## Eixos
 x: da parede da janela (esquerda) para a da passagem (direita) · y: altura · z: da estante

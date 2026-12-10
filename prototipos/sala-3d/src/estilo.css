@@ -626,3 +626,54 @@ body.lendo .dica {
   color: var(--texto-couro);
   border-color: var(--ouro-fosco);
 }
+
+/* ---------------------------------------------------------------- Observatório (travessia.js) */
+/* véu ciano: a luz da passagem toma a tela enquanto as salas trocam */
+.veu-ciano {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 6;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(225, 255, 255, 1) 0%, rgba(140, 240, 255, 0.96) 32%, rgba(40, 190, 225, 0.92) 70%, rgba(10, 90, 120, 0.9) 100%);
+}
+body.no-observatorio .dica,
+body.no-observatorio .restaurar,
+body.no-observatorio .aviso {
+  display: none;
+}
+.obs-barra {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 12px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 12px 4px 6px;
+  background: linear-gradient(180deg, rgba(47, 29, 21, 0.92), rgba(42, 25, 19, 0.92));
+  border: 1px solid var(--ouro-fosco);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s, transform 0.4s;
+  z-index: 5;
+}
+.obs-barra.visivel {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.obs-dica {
+  font: 12px 'Segoe UI', sans-serif;
+  color: rgba(236, 220, 184, 0.6);
+  white-space: nowrap;
+}
+.obs-dica kbd {
+  font: 600 10px 'Segoe UI', sans-serif;
+  padding: 1px 5px;
+  border: 1px solid rgba(193, 154, 73, 0.35);
+  border-radius: 3px;
+  color: rgba(236, 220, 184, 0.8);
+}

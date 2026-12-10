@@ -1,5 +1,61 @@
 # Sala 3D — o que mudou
 
+## Teia, fase 1 — a sala do Observatório das Constelações (branch `teia-observatorio`)
+
+A Teia do Destino vai virar o Observatório das Constelações, a sala atrás da passagem ciano da
+biblioteca. Esta fase faz só a sala e a passagem; a constelação (estrelas, fios e pulsos) vem na
+fase 2. A Teia do app Qt não foi mexida.
+
+- **A passagem** (`src/travessia.js`):
+  - Clicar na passagem ciano leva a câmera pelo corredor e através do brilho, sem corte. Um véu
+    ciano cobre a troca de cena, e a câmera sai de um arco do térreo, de frente para a escada do
+    fundo, e para no enquadramento da arte.
+  - A volta faz o mesmo caminho ao contrário, até a vista inicial da biblioteca. Ela é feita por
+    Esc, pelo botão "Voltar à biblioteca" (na barra de baixo, com as dicas) ou pelo clique no
+    arco ciano da entrada, que mostra o nome ao passar o mouse.
+  - O observatório é montado em segundo plano depois que a biblioteca fica pronta, com cena,
+    luzes, câmera e pós-processamento próprios. `?observatorio` abre direto nele.
+- **A câmara circular** (`src/observatorio.js`, medidas em `CONFIG.observatorio`):
+  - Doze vãos de pedra entre pilares. São dez nichos com bancada, a entrada e a escadaria ao
+    fundo, num túnel com uma arandela.
+  - No andar de cima, galerias com balaustrada e duas sacadas.
+  - Arandelas com tochas de luz quente e fraca, que tremulam.
+  - Nos nichos: esferas armilares, globos celestes, pergaminhos e livros.
+- **A cúpula** tem nervuras e uma abertura rompida para o céu. A borda irregular sai de uma
+  única conta (`src/obs-forma.js`, JS e GLSL). Com ela são feitos a malha, a espessura partida
+  da casca, o entulho, as nervuras que se quebram na abertura e o luar. O céu (`src/ceu.js`) tem
+  três camadas de estrelas e a Via Láctea com faixas de poeira.
+- **O luar** entra pela abertura com sombra e aparece como feixe no ar. A névoa baixa junto ao
+  chão também é feita no pós-processamento (`src/obs-volume.js`), em meia resolução e com a
+  mesma junção do feixe da biblioteca. A névoa é acesa pelo luar e pelas tochas.
+- **O piso** tem lajes em anéis concêntricos e uma rosa dos ventos gravada: círculos, estrela de
+  16 pontas, medalhões e uma faixa de runas.
+- **Os três anéis de latão** (`src/aneis.js`):
+  - giram devagar, cada um em seu eixo, com uma frase em futhark antigo vazada no metal
+    (`src/runas.js` translitera o português);
+  - refletem a própria sala (um mapa de ambiente capturado do centro);
+  - não participam do clique, então nunca vão bloquear as estrelas.
+- **Pedra sem UV**: os materiais (`src/obs-materiais.js`) projetam a textura pelos três eixos
+  (triplanar), o que serve para arcos e cúpula curvos. Há duas texturas CC0 novas do Poly Haven,
+  `medieval_blocks_03` e `rock_surface`, com os créditos em `assets/LICENCAS.md`.
+- **Câmera do observatório** (`src/obs-camera.js`): arrastar gira em volta do centro e a roda
+  aproxima. Há limites de distância, altura e raio para a sala continuar à vista.
+- **Desempenho** (1920×1080, com vsync): 60 quadros por segundo, parado e girando (mediana de
+  16,7 ms, p95 de 16,8 ms). São 87 draw calls e 288 mil triângulos, porque a geometria é unida por
+  material.
+- **Capturas**: `ferramentas/capturas-observatorio.mjs` gera:
+  - a comparação lado a lado com a arte e a sobreposição;
+  - a órbita e os detalhes;
+  - a passagem nos dois sentidos, em fotos e em vídeo (`teia1-travessia.mp4` e `.gif`);
+  - o FPS.
+- **Testes**: `tests/observatorio.test.mjs` tem 8 testes: vãos, pilares, cúpula, borda da
+  abertura, luar, lajes, as 24 runas e a transliteração. São 92 testes no total.
+- **Pequenas mudanças na biblioteca**:
+  - as interações pausam durante a passagem;
+  - a roda da câmera é ignorada quando a câmera está inativa;
+  - `materialJuncao` (`src/volume.js`), `VinhetaGrao` (`src/pos.js`) e `urlTextura`
+    (`src/materiais.js`) passam a ser exportados para o observatório usar.
+
 ## Livros, fase 3 — escrever e corrigir (branch `livros`)
 
 - **Escrever direto na página 3D** (`src/escrever.js`). Um campo de texto invisível recebe as

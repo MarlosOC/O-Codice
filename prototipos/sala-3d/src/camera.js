@@ -89,6 +89,7 @@ export function criarCamera(aspecto) {
 
   function aoRolar(e) {
     e.preventDefault();
+    if (!ativa) return; // no Observatório (ou na travessia), a roda é de outra câmera
     if (foco.alvoMistura > 0) {
       // em foco (busca): rolar para trás volta à vista inicial; para frente, nada
       if (e.deltaY > 0) aoSairDoFoco?.();
@@ -134,6 +135,14 @@ export function criarCamera(aspecto) {
     voltarAoInicio() {
       deslocDesejado.set(0, 0, 0);
       foco.alvoMistura = 0;
+    },
+    // volta à vista inicial na hora, sem transição (fim da volta do Observatório)
+    redefinir() {
+      deslocDesejado.set(0, 0, 0);
+      deslocAtual.set(0, 0, 0);
+      foco.alvoMistura = 0;
+      foco.mistura = 0;
+      foco.trocando = false;
     },
     // sai do foco e volta à vista livre, com o zoom que havia antes dele
     sairDoFoco() {

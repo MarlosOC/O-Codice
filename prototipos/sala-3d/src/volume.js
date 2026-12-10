@@ -145,64 +145,7 @@ export class PassoFeixe extends Pass {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
     });
-    this.juntar = new THREE.ShaderMaterial({
-      uniforms: {
-        tCor: { value: null },
-        tLuz: { value: this.alvo.texture },
-        tProf: { value: null },
-        projInv: { value: new THREE.Matrix4() },
-        texel: { value: new THREE.Vector2() },
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D tCor; uniform sampler2D tLuz; uniform sampler2D tProf;
-        uniform mat4 projInv; uniform vec2 texel;
-        varying vec2 vUv;
-        float distancia(vec2 uv) {
-          float d = texture2D(tProf, uv).r;
-          vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-          return length(v.xyz / v.w);
-        }
-        // luz do ar até uma superfície a esta distância
-        vec3 luzAte(float dist) {
-          float tol = 0.02 + 0.03 * dist; // tolerância de profundidade (m)
-          vec3 l = vec3(0.0);
-          float soma = 0.0;
-          vec3 melhor = vec3(0.0);
-          float menorDif = 1e9;
-          for (int y = -1; y <= 1; y++) {
-            for (int x = -1; x <= 1; x++) {
-              vec4 a = texture2D(tLuz, vUv + texel * vec2(float(x), float(y)));
-              float dif = abs(a.a - dist);
-              float w = (x == 0 && y == 0 ? 1.0 : (x == 0 || y == 0 ? 0.6 : 0.35)) * exp(-dif / tol);
-              l += a.rgb * w;
-              soma += w;
-              if (dif < menorDif) { menorDif = dif; melhor = a.rgb; }
-            }
-          }
-          // nenhuma amostra na mesma profundidade (borda fina): a mais próxima
-          return soma > 1e-3 ? l / soma : melhor;
-        }
-        void main() {
-          float dist = distancia(vUv);
-          vec3 l = luzAte(dist);
-          // na borda de um objeto, a profundidade é de um lado só: mistura com a luz dos
-          // vizinhos, senão a névoa clara serrilha a borda que o MSAA deixou lisa
-          vec2 px = texel * 0.5; // um pixel da tela (a luz está em meia resolução)
-          vec4 viz = vec4(distancia(vUv + vec2(px.x, 0.0)), distancia(vUv - vec2(px.x, 0.0)),
-                          distancia(vUv + vec2(0.0, px.y)), distancia(vUv - vec2(0.0, px.y)));
-          vec4 dif = abs(viz - dist);
-          if (max(max(dif.x, dif.y), max(dif.z, dif.w)) > 0.05 + 0.03 * dist) {
-            l = l * 0.4 + 0.15 * (luzAte(viz.x) + luzAte(viz.y) + luzAte(viz.z) + luzAte(viz.w));
-          }
-          vec4 c = texture2D(tCor, vUv);
-          gl_FragColor = vec4(c.rgb + l, c.a);
-        }`,
-      depthTest: false,
-      depthWrite: false,
-    });
+    this.juntar = materialJuncao(this.alvo.texture);
     this.quadJuntar = new FullScreenQuad(this.juntar);
   }
 
@@ -234,4 +177,68 @@ export class PassoFeixe extends Pass {
     this.quadJuntar.dispose();
     this.alvo.dispose();
   }
+}
+
+// Junção do volume (calculado em meia resolução) com a imagem: soma a luz do ar com um leve
+// desfoque, pesando cada amostra pela diferença de profundidade (o feixe de trás não vaza
+// sobre a borda de um objeto à frente). Usada também pelo Observatório (obs-volume.js).
+export function materialJuncao(texturaLuz) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      tCor: { value: null },
+      tLuz: { value: texturaLuz },
+      tProf: { value: null },
+      projInv: { value: new THREE.Matrix4() },
+      texel: { value: new THREE.Vector2() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tCor; uniform sampler2D tLuz; uniform sampler2D tProf;
+      uniform mat4 projInv; uniform vec2 texel;
+      varying vec2 vUv;
+      float distancia(vec2 uv) {
+        float d = texture2D(tProf, uv).r;
+        vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+        return length(v.xyz / v.w);
+      }
+      // luz do ar até uma superfície a esta distância
+      vec3 luzAte(float dist) {
+        float tol = 0.02 + 0.03 * dist; // tolerância de profundidade (m)
+        vec3 l = vec3(0.0);
+        float soma = 0.0;
+        vec3 melhor = vec3(0.0);
+        float menorDif = 1e9;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec4 a = texture2D(tLuz, vUv + texel * vec2(float(x), float(y)));
+            float dif = abs(a.a - dist);
+            float w = (x == 0 && y == 0 ? 1.0 : (x == 0 || y == 0 ? 0.6 : 0.35)) * exp(-dif / tol);
+            l += a.rgb * w;
+            soma += w;
+            if (dif < menorDif) { menorDif = dif; melhor = a.rgb; }
+          }
+        }
+        // nenhuma amostra na mesma profundidade (borda fina): a mais próxima
+        return soma > 1e-3 ? l / soma : melhor;
+      }
+      void main() {
+        float dist = distancia(vUv);
+        vec3 l = luzAte(dist);
+        // na borda de um objeto, a profundidade é de um lado só: mistura com a luz dos
+        // vizinhos, senão a névoa clara serrilha a borda que o MSAA deixou lisa
+        vec2 px = texel * 0.5; // um pixel da tela (a luz está em meia resolução)
+        vec4 viz = vec4(distancia(vUv + vec2(px.x, 0.0)), distancia(vUv - vec2(px.x, 0.0)),
+                        distancia(vUv + vec2(0.0, px.y)), distancia(vUv - vec2(0.0, px.y)));
+        vec4 dif = abs(viz - dist);
+        if (max(max(dif.x, dif.y), max(dif.z, dif.w)) > 0.05 + 0.03 * dist) {
+          l = l * 0.4 + 0.15 * (luzAte(viz.x) + luzAte(viz.y) + luzAte(viz.z) + luzAte(viz.w));
+        }
+        vec4 c = texture2D(tCor, vUv);
+        gl_FragColor = vec4(c.rgb + l, c.a);
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
 }

@@ -14,7 +14,7 @@ import { CONFIG } from './config.js';
 
 // todas as texturas da pasta assets/texturas (o Vite resolve para URLs, no dev e no build)
 const ARQUIVOS = import.meta.glob('../assets/texturas/*/*.jpg', { eager: true, query: '?url', import: 'default' });
-const urlTextura = (nome, mapa) => ARQUIVOS[`../assets/texturas/${nome}/${nome}_${mapa}.jpg`];
+export const urlTextura = (nome, mapa) => ARQUIVOS[`../assets/texturas/${nome}/${nome}_${mapa}.jpg`];
 
 const usarProcedural = () =>
   CONFIG.materiais.fonte === 'procedural' ||

@@ -17,6 +17,7 @@ import { aplicarModelos, modelosDaUrl } from './modelos.js';
 import { carregarFontesTexto } from './paginas.js';
 import { aplicarSalvo } from './escrita.js';
 import { lerEscritaSalva } from './escrever.js';
+import { criarTravessia } from './travessia.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -94,7 +95,12 @@ const depuracao = criarDepuracao(renderer);
 const interacoes = criarInteracoes({
   renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita,
   tempo: () => tempo,
+  entrarNaTeia: () => travessia.entrar(),
 });
+
+// ---------------------------------------------------------------- Observatório (a Teia)
+// a sala atrás da passagem ciano; ?observatorio abre direto nela
+const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params });
 
 // ---------------------------------------------------------------- tamanho
 function redimensionar() {
@@ -121,6 +127,13 @@ function quadro(agora) {
   const dt = Math.min(relogio.getDelta(), 0.1); // depois de uma pausa, não dá salto
   tempo = tempoFixo ?? tempo + dt;
   renderer.info.reset();
+  // no Observatório (ou atravessando), a travessia cuida do quadro
+  if (travessia.quadro(tempoFixo !== null ? 1 / 60 : dt, tempo)) {
+    depuracao.quadro(dt);
+    quadros++;
+    if (quadros >= 3 && travessia.estavel) window.__sala.pronta = true;
+    return;
+  }
   cam.atualizar(tempoFixo !== null ? 1 : dt);
   interacoes.atualizar(dt, tempo);
   luzes.atualizar(tempo);
@@ -128,7 +141,11 @@ function quadro(agora) {
   pos.renderizar(tempo, luzes.forcaNevoa);
   depuracao.quadro(dt);
   quadros++;
-  if (quadros === 3) window.__sala.pronta = true;
+  if (quadros >= 3 && travessia.estavel && !window.__sala.pronta) {
+    window.__sala.pronta = true;
+    // monta o Observatório em segundo plano, quando o navegador estiver ocioso
+    if (!params.has('observatorio')) (window.requestIdleCallback || setTimeout)(() => travessia.preparar(), { timeout: 2500 });
+  }
 }
 
 // pausa quando a janela fica oculta
@@ -142,7 +159,7 @@ rodando(!document.hidden);
 if (params.has('referencia')) {
   const img = document.createElement('img');
   img.id = 'referencia';
-  img.src = CONFIG.referencia.imagem;
+  img.src = params.has('observatorio') ? CONFIG.observatorio.referencia : CONFIG.referencia.imagem;
   img.style.opacity = params.get('referencia') || CONFIG.referencia.opacidade;
   document.body.appendChild(img);
 }
@@ -188,4 +205,5 @@ window.__sala = {
     return interacoes.arrumacao;
   },
   modelosTrocados, // peças que viraram modelo glTF
+  observatorio: travessia,
 };

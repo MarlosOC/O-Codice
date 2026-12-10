@@ -11,7 +11,7 @@ import { CONFIG } from './config.js';
 import { PassoFeixe } from './volume.js';
 import { PassoDesfoque } from './desfoque.js';
 
-const VinhetaGrao = {
+export const VinhetaGrao = {
   uniforms: {
     tDiffuse: { value: null },
     forca: { value: 0.6 },

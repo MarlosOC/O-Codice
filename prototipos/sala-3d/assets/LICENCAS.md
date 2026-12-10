@@ -19,6 +19,14 @@ alteração nas imagens: o tom é ajustado no material (`CONFIG.materiais`).
 | `wood_table_worn` | Wood Table Worn | https://polyhaven.com/a/wood_table_worn | Dimitrios Savva (foto), Rico Cilliers (processamento) | 1K | mesa, cadeira e baú |
 | `fabric_leather_02` | Fabric Leather 02 | https://polyhaven.com/a/fabric_leather_02 | Rob Tuytel | 2K | couro dos livros (tingido por tema no material) |
 
+Para o Observatório das Constelações (a Teia), baixadas em 10/12/2026, só cor, normal e "arm"
+(o relevo por paralaxe não é usado lá), e recodificadas como as outras:
+
+| pasta | nome no Poly Haven | página | autores | resolução | uso no observatório |
+|---|---|---|---|---|---|
+| `medieval_blocks_03` | Medieval Blocks 03 | https://polyhaven.com/a/medieval_blocks_03 | Rob Tuytel | 2K | paredes, nichos, cúpula e o entulho da abertura |
+| `rock_surface` | Rock Surface | https://polyhaven.com/a/rock_surface | Amal Kumar | 2K | pedra lisa (pilares, molduras, cornijas, nervuras, sacadas, balaústres, escada) e o piso com a rosa dos ventos |
+
 `fabric_leather_02` (baixada em 06/12/2026) foi a única alterada além da recompressão: a foto tinha
 uma emenda vertical (colunas 805 a 812 de 2048). As colunas foram reordenadas (820 até o fim,
 depois 0 a 800), o que tira a emenda e deixa a imagem com 2029 × 2048 px. A cor é neutralizada e

@@ -1,7 +1,8 @@
 // Interações da sala (Fase 3):
 // - passar o mouse: brilho suave e nome do objeto; Espaço (segurado) destaca todos;
 // - clicar num livro: ele é levado até a mesa e aberto (leitura.js);
-// - clicar nos outros objetos: painel provisório (mesa com o mapa, Acervo, Teia, baú);
+// - clicar na passagem ciano: a câmera atravessa até o Observatório (travessia.js);
+// - clicar nos outros objetos: painel provisório (mesa com o mapa, Acervo, baú);
 // - castiçal: clicar e segurar o ergue do lugar; ele acompanha o cursor e a roda (zoom) o
 //   leva junto para perto dos livros; ao soltar, ele volta;
 // - livros: arrastar move o GRUPO do tema dentro da era (arrumação salva no navegador);
@@ -38,6 +39,7 @@ export function criarInteracoes(ctx) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2(-9, -9);
   let ponteiroDentro = false;
+  let pausada = false; // no Observatório (e na travessia) a sala não responde
 
   // ---------------------------------------------------------------- arrumação (à mão)
   const ordemPorEra = lerArrumacaoSalva();
@@ -86,7 +88,9 @@ export function criarInteracoes(ctx) {
     {
       chave: 'teia',
       nome: 'Teia do Destino',
+      sub: 'o Observatório das Constelações',
       raizes: [vao],
+      acao: ctx.entrarNaTeia,
       painel: () => ({
         titulo: 'Teia do Destino',
         subtitulo: 'A passagem para a sala da Teia',
@@ -325,6 +329,7 @@ export function criarInteracoes(ctx) {
 
   // ---------------------------------------------------------------- eventos
   canvas.addEventListener('pointermove', (e) => {
+    if (pausada) return;
     ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
     ponteiroDentro = true;
     if (estado === 'talvez-arrastar' && pressao) {
@@ -337,7 +342,7 @@ export function criarInteracoes(ctx) {
     ponteiroDentro = false;
   });
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || busca.aberta || leitura.ativa) return;
+    if (pausada || e.button !== 0 || busca.aberta || leitura.ativa) return;
     const alvo = alvoSobMouse();
     pressao = { x: e.clientX, y: e.clientY, alvo };
     canvas.setPointerCapture(e.pointerId);
@@ -365,7 +370,7 @@ export function criarInteracoes(ctx) {
     }
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (e.button !== 0) return;
+    if (pausada || e.button !== 0) return;
     const antes = estado;
     estado = 'livre';
     if (antes === 'vela') {
@@ -381,12 +386,16 @@ export function criarInteracoes(ctx) {
       leitura.abrir(pressao.alvo.livro.volume.id);
     } else if (antes === 'talvez-clicar' && pressao?.alvo) {
       const agora = alvoSobMouse();
-      if (agora?.tipo === 'objeto' && agora.obj === pressao.alvo.obj) abrirPainelObjeto(agora.obj);
+      if (agora?.tipo === 'objeto' && agora.obj === pressao.alvo.obj) {
+        if (agora.obj.acao) agora.obj.acao();
+        else abrirPainelObjeto(agora.obj);
+      }
     }
     pressao = null;
   });
 
   window.addEventListener('keydown', (e) => {
+    if (pausada) return;
     if (leitura.ativa) {
       if (leitura.teclas(e)) e.preventDefault();
       return;
@@ -529,6 +538,21 @@ export function criarInteracoes(ctx) {
 
   return {
     atualizar,
+    // no Observatório: nada de mouse nem teclas na sala (e some o que estava destacado)
+    pausar(v) {
+      pausada = v;
+      if (v) {
+        painel.fechar();
+        if (busca.aberta) busca.fechar();
+        hover = null;
+        destacarTodos = false;
+        estado = 'livre';
+        pressao = null;
+        definirCursor(null);
+        rotulos.comecar();
+        rotulos.terminar();
+      }
+    },
     get arrumacao() {
       return arrumacao;
     },

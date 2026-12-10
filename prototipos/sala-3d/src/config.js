@@ -336,4 +336,101 @@ export const CONFIG = {
   // ---------------------------------------------------------------- referência
   // ?referencia na URL sobrepõe a arte oficial (para alinhar a composição)
   referencia: { imagem: '/referencias/sala-v1.1.jpg', opacidade: 0.5 },
+
+  // ================================================================ Observatório das Constelações
+  // A sala da Teia, atrás da passagem ciano. Cena própria (observatorio.js), com o centro do
+  // piso na origem: y = altura; a entrada (arco ciano) fica em +z, às costas da vista
+  // inicial, e a escadaria em -z, ao fundo. Ângulos dos vãos medidos a partir de +z, em
+  // direção a +x (direção = (sen θ, 0, cos θ)).
+  observatorio: {
+    vaos: 12, // vãos em volta da câmara (30° cada); entre eles, os pilares
+    apotema: 9.2, // distância do centro à face da parede no meio de cada vão
+    espessura: 0.9,
+    alturaParede: 9.6, // onde a cúpula começa
+    cornijas: [5.0, 9.6], // anéis de moldura (galeria e base da cúpula)
+    // o que há em cada vão, no térreo (0 = entrada, às costas da vista inicial)
+    tipos: ['entrada', 'nicho', 'nicho', 'nicho', 'nicho', 'nicho', 'escada', 'nicho', 'nicho', 'nicho', 'nicho', 'nicho'],
+    sacadas: [3, 9], // vãos com sacada de balaustrada no alto (à direita e à esquerda)
+    terreo: { largura: 2.6, alturaReta: 2.9, moldura: 0.24 },
+    nicho: { profundidade: 1.05, bancada: { altura: 0.92, profundidade: 0.55, espessura: 0.12 } },
+    entrada: { largura: 2.4, alturaReta: 3.0, profundidade: 3.2, cor: 0x3fe0ff, brilho: 0.9 },
+    escada: { largura: 3.0, alturaReta: 3.2, profundidade: 7.5, degraus: 15, espelho: 0.19, piso: 0.36 },
+    superior: { peitoril: 5.25, largura: 2.2, alturaReta: 1.85, profundidade: 1.6, moldura: 0.2 },
+    pilar: { raio: 0.44, recuo: 0.12 }, // recuo: quanto o eixo fica para dentro do vértice
+    sacada: { raio: 1.45, piso: 5.0, espessura: 0.24 },
+    balaustre: { altura: 0.82, passo: 0.27, raio: 0.055 },
+    // cúpula: meio elipsoide sobre as paredes; a abertura rompida é uma região irregular
+    // em volta de uma direção (azimute e elevação vistos do centro da base da cúpula)
+    cupula: {
+      altura: 7.0,
+      espessura: 0.75,
+      nervuras: 12,
+      larguraNervura: 0.36,
+      profundidadeNervura: 0.28,
+      aneis: [0.62], // nervuras horizontais (elevação, rad)
+      abertura: { azimuteGraus: 160, elevacaoGraus: 46, raioGraus: 18, irregularidade: 0.32, semente: 7 },
+    },
+    piso: {
+      raioRosa: 4.4, // raio da rosa dos ventos gravada
+      anel: 0.95, // largura de cada anel de lajes
+      laje: 1.25, // comprimento aproximado das lajes ao longo do anel
+      juntas: 0.012, // meia largura das juntas (m)
+    },
+    // pedras: texturas CC0 (assets/texturas/), aplicadas em projeção triplanar (sem UV)
+    materiais: {
+      blocos: { textura: 'medieval_blocks_03', metros: 2.4, cor: 0xb2aea8, saturacao: 0.35, relevo: 1.1, ao: 0.7, rugosidade: 1 },
+      lisa: { textura: 'rock_surface', metros: 2.0, cor: 0xb4b2ae, saturacao: 0.2, relevo: 0.8, ao: 0.6, rugosidade: 1 },
+      piso: { textura: 'rock_surface', metros: 2.6, cor: 0xaaa8a4, saturacao: 0.2, relevo: 0.7, ao: 0.6, rugosidade: 0.9 },
+      latao: { cor: 0xb39c6e, rugosidade: 0.44 },
+      ferro: { cor: 0x2a2826, rugosidade: 0.7 },
+    },
+    // a constelação flutua aqui; os anéis giram em volta dela
+    centro: [0, 4.6, 0],
+    // três anéis de latão com runas do futhark antigo vazadas (a frase de cada um em runas)
+    aneis: [
+      { raio: 4.7, largura: 0.36, inclinacaoGraus: [24, 0, -12], eixoGraus: [6, 0, 4], giro: 0.030, frase: 'o que foi escrito nas estrelas nao se apaga' },
+      { raio: 4.3, largura: 0.32, inclinacaoGraus: [14, 0, 17], eixoGraus: [-8, 0, 5], giro: -0.022, frase: 'nenhum fio se rompe sozinho' },
+      { raio: 3.92, largura: 0.29, inclinacaoGraus: [30, 0, -22], eixoGraus: [4, 0, -9], giro: 0.017, frase: 'toda historia e uma teia' },
+    ],
+    espessuraAnel: 0.045,
+    camera: {
+      fov: 70,
+      perto: 0.05,
+      longe: 400,
+      // vista inicial: no térreo, logo à frente do arco de entrada, olhando quase na
+      // horizontal (como a arte); a órbita gira em volta do alvo
+      posicao: [0, 1.7, 8.05],
+      alvo: [0, 4.0, 0],
+      // órbita em volta do centro: limites que mantêm a sala à vista
+      orbita: {
+        distanciaMin: 4.2, distanciaMax: 8.9, raioMax: 8.3, alturaMin: 0.9, alturaMax: 8.5,
+        sensibilidade: 0.005, sensibilidadeRoda: 0.0012, suavidade: 7,
+      },
+    },
+    luzes: {
+      ambiente: { cor: 0x9ea6b6, chao: 0x6e6a68, intensidade: 3.2 },
+      // luar: entra pela abertura da cúpula e bate no piso diante da constelação
+      luar: { cor: 0xa9c0ff, intensidade: 2.6, pousoNoPiso: [2.8, -3.2], sombra: 2048 },
+      rebote: { cor: 0x8796b8, intensidade: 4, alcance: 11, acima: 0.8 },
+      // a constelação ilumina a sala (fraca e fria; na Fase 2 acompanha as estrelas)
+      constelacao: { cor: 0xb8d8ff, intensidade: 34, alcance: 19 },
+      tochas: { cor: 0xff8a3c, intensidade: 6, alcance: 7.5, tremulacao: 0.18, chama: 7 },
+      // tochas: nos pilares (índice do pilar: entre o vão k e o k+1)
+      pilaresComTocha: [1, 3, 4, 7, 8, 10],
+      alturaTocha: 2.75,
+      ciano: { intensidade: 5, alcance: 6 },
+    },
+    neblina: { cor: 0x0a0d14, densidade: 0.012 },
+    // névoa baixa (volume em pós-processamento): densidade, altura em que cai à metade
+    nevoa: { densidade: 0.22, altura: 0.45, topo: 2.2, cor: 0x7d8cab, ruido: 0.55, passos: 28 },
+    // feixe de luar no ar
+    feixe: { cor: 0xa8c2ff, intensidade: 0.05, teto: 0.32, anisotropia: 0.25, passos: 40, ruido: 0.35, borda: 0.025 },
+    ceu: { estrelas: 1.0, viaLactea: 0.45 },
+    exposicao: 1.55,
+    bloom: { forca: 0.7, raio: 0.55, limiar: 1.0 },
+    // travessia: tempos (s) da câmera de cá até o corredor e do corredor até a vista inicial
+    travessia: { ida: 2.4, chegada: 2.3, volta: 2.0, retorno: 2.6 },
+    // ?observatorio&referencia sobrepõe a arte do Observatório
+    referencia: '/referencias/teia/teia-conceito.jpeg',
+  },
 };
