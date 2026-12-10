@@ -130,7 +130,8 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     estado.classList.toggle('pendente', pendente);
   }
 
-  async function abrir(idVolume) {
+  // capitulo (opcional): id do capítulo onde o livro para ao abrir (senão, a última página escrita)
+  async function abrir(idVolume, { capitulo = null } = {}) {
     if (s) return;
     const pecas = livros.pecasDe(idVolume);
     if (!pecas) return;
@@ -158,6 +159,8 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     s.aberto = aberto;
     s.mesa = mesa;
     s.parada = duplaDeParada(paginacao.escritas);
+    const ic = capitulo ? paginacao.capitulos.findIndex((c) => c.id === capitulo) : -1;
+    if (ic >= 0) s.parada = duplaDaPagina(paginacao.inicioCapitulo[ic] + 1); // índice 0 = página 1
     aberto.preparar(s.parada);
     s.leitura = camLeitura(aberto.raiz, aberto);
     // escrever e corrigir (os cliques só valem na fase "lendo")

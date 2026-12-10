@@ -8,6 +8,8 @@
 //
 // O Observatório é montado em segundo plano depois que a biblioteca abre (preparar()); se
 // alguém clicar na porta antes de ele ficar pronto, o véu segura a tela até ficar.
+// A Teia em si (constelação da era, escolha, painel, nomes, busca, laços pendentes) fica em
+// obs-teia.js; aqui ficam a câmera, o mouse e as teclas, que repassam a ela o que é dela.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { criarObservatorio } from './observatorio.js';
@@ -18,7 +20,7 @@ import { criarCameraObservatorio } from './obs-camera.js';
 import { criarPosObservatorio } from './obs-pos.js';
 import { materiaisObservatorio, texturasDoObservatorioProntas } from './obs-materiais.js';
 import { criarRotulos } from './interface.js';
-import { criarConstelacao, carregarCampanha } from './constelacao.js';
+import { criarTeiaDoObservatorio } from './obs-teia.js';
 import { criarPoeiraObservatorio } from './obs-poeira.js';
 
 function el(tag, classe, texto) {
@@ -42,7 +44,7 @@ function caminho(pontos, olhar) {
   return { curva, olhar };
 }
 
-export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params }) {
+export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos }) {
   const O = CONFIG.observatorio;
   const TV = O.travessia;
   const exposicaoBiblioteca = CONFIG.render.exposicao;
@@ -51,6 +53,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   let estado = 'biblioteca'; // biblioteca | indo | observatorio | voltando
   let fase = null; // { nome, t, duracao, caminho, cena: 'biblioteca' | 'observatorio' }
   let quadrosNoObs = 0;
+  let depoisDeVoltar = null; // o que fazer ao chegar na biblioteca (abrir um livro)
 
   // ---------------------------------------------------------------- interface
   const veu = el('div', 'veu-ciano');
@@ -60,7 +63,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   voltar.title = 'Voltar à biblioteca (Esc)';
   voltar.addEventListener('click', () => sair());
   const dica = el('div', 'obs-dica');
-  [['Arrastar', 'girar'], ['Roda', 'aproximar'], ['Esc', 'voltar à biblioteca']].forEach(([k, t], i) => {
+  [['Clique', 'escolher'], ['Arrastar', 'girar'], ['Roda', 'aproximar'], ['Ctrl+K', 'buscar'], ['Esc', 'voltar']].forEach(([k, t], i) => {
     if (i) dica.append(el('span', 'dica-sep', '·'));
     dica.append(el('kbd', '', k), el('span', '', ` ${t}`));
   });
@@ -102,14 +105,22 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
         m.envMap = ambiente;
         m.needsUpdate = true;
       }
-      // a constelação e a poeira (depois do reflexo do latão, que não as mostra)
-      const constelacao = criarConstelacao(await carregarCampanha(params));
+      // a constelação e a poeira (depois do reflexo do latão, que não as mostra); com ?t
+      // (tempo congelado, capturas) a constelação já aparece assentada
+      const teia = criarTeiaDoObservatorio({
+        cena, cam: camObs, eras, lacos, params, barra,
+        abrirNoLivro: (id) => sair({ depois: () => interacoes.abrirNoLivro(id) }),
+        temLivro: (id) => !!interacoes.volumeDoCapitulo(id),
+      });
       const poeiraObs = criarPoeiraObservatorio();
-      cena.add(constelacao.grupo, poeiraObs.pontos);
-      // ?t congela o tempo para as capturas: a constelação já aparece assentada
-      if (params.has('t')) constelacao.assentarJa();
+      cena.add(poeiraObs.pontos);
       await renderer.compileAsync(cena, camObs.camera);
-      obs = { cena, sala, aneis, ceu, luzes: luzesObs, cam: camObs, pos: posObs, ambiente, constelacao, poeira: poeiraObs };
+      obs = {
+        cena, sala, aneis, ceu, luzes: luzesObs, cam: camObs, pos: posObs, ambiente, teia, poeira: poeiraObs,
+        get constelacao() {
+          return teia.constelacao;
+        },
+      };
       redimensionar();
       console.info(`Observatório pronto em ${Math.round(performance.now() - t0)} ms`);
       return obs;
@@ -124,7 +135,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     obs.cam.camera.aspect = l / a;
     obs.cam.camera.updateProjectionMatrix();
     obs.pos.redimensionar(l, a, pr);
-    obs.constelacao.redimensionar(l * pr, a * pr);
+    obs.teia.redimensionar(l * pr, a * pr);
     obs.poeira.redimensionar(a * pr, obs.cam.camera.fov);
   }
   window.addEventListener('resize', redimensionar);
@@ -152,7 +163,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   function caminhoSaida() {
     const e = obs.sala.entrada;
     const c = obs.cam.camera;
-    const alvo = obs.cam.alvo.clone();
+    const alvo = new THREE.Vector3(...O.camera.alvo); // o centro (não a estrela em foco)
+    const olharAgora = c.position.clone().add(c.getWorldDirection(new THREE.Vector3()).multiplyScalar(c.position.distanceTo(alvo)));
     // dá a volta pela órbita até a frente da entrada (nunca atravessa a constelação)
     const s0 = new THREE.Spherical().setFromVector3(c.position.clone().sub(alvo));
     const sf = new THREE.Spherical().setFromVector3(obs.cam.poseInicial.pos.clone().sub(alvo));
@@ -168,7 +180,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     pontos.push(e.boca.clone(), e.fundo.clone());
     const inicio = pontos.length > 3 ? 0.55 : 0.2;
     return {
-      ...caminho(pontos, (s, p, tangente) => alvo.clone().lerp(p.clone().addScaledVector(tangente, 3), suave(inicio, Math.min(0.95, inicio + 0.35), s))),
+      ...caminho(pontos, (s, p, tangente) =>
+        olharAgora.clone().lerp(alvo, suave(0, 0.3, s)).lerp(p.clone().addScaledVector(tangente, 3), suave(inicio, Math.min(0.95, inicio + 0.35), s))),
       duracao: TV.volta + Math.abs(dTheta) * 0.45,
     };
   }
@@ -196,18 +209,23 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   // ---------------------------------------------------------------- entrar e sair
   function entrar() {
     if (estado !== 'biblioteca') return;
-    preparar();
+    // com laços pendentes, a Teia fica escondida até o usuário decidir
+    preparar().then(() => obs.teia.antesDeEntrar());
     interacoes.pausar(true);
     cam.ativar(false);
     definirEstado('indo');
     fase = { nome: 'ida', t: 0, duracao: TV.ida, caminho: caminhoIda(), cena: 'biblioteca' };
   }
 
-  function sair() {
+  // depois: o que fazer ao chegar na biblioteca (abrir o livro de uma estrela)
+  function sair({ depois = null } = {}) {
     if (estado !== 'observatorio') return;
+    depoisDeVoltar = depois;
     obs.cam.ativar(false);
+    obs.teia.aoSair();
     definirEstado('voltando');
     const c = caminhoSaida();
+    obs.cam.voltarAoInicio();
     fase = { nome: 'saida', t: 0, duracao: c.duracao, caminho: c, cena: 'observatorio' };
     rotulos.comecar();
     rotulos.terminar();
@@ -221,19 +239,23 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     definirEstado('indo');
     veu.style.opacity = '1';
     await preparar();
+    obs.teia.antesDeEntrar();
     obs.cam.voltarAoInicio();
     obs.cam.ativar(true);
     obs.cam.definirOrbita({}, true);
     fase = null;
     veu.style.opacity = '0';
     definirEstado('observatorio');
+    obs.teia.aoChegar();
   }
 
   // ---------------------------------------------------------------- mouse no Observatório
   const canvas = renderer.domElement;
   const raio = new THREE.Raycaster();
   const ndc = new THREE.Vector2(-9, -9);
+  const mouse = { x: -1, y: -1, dentro: false };
   let sobreSaida = false;
+  let sobreEstrela = -1;
   canvas.addEventListener('pointerdown', (e) => {
     if (estado !== 'observatorio' || e.button !== 0) return;
     obs.cam.comecarArrasto(e.clientX, e.clientY);
@@ -241,6 +263,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   });
   canvas.addEventListener('pointermove', (e) => {
     ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    Object.assign(mouse, { x: e.clientX, y: e.clientY, dentro: true });
     if (estado !== 'observatorio') return;
     if (obs.cam.moverArrasto(e.clientX, e.clientY) > 6) document.body.classList.add('cursor-segurando');
   });
@@ -248,7 +271,13 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     if (estado !== 'observatorio' || e.button !== 0) return;
     const moveu = obs.cam.soltarArrasto();
     document.body.classList.remove('cursor-segurando');
-    if (moveu <= 6 && sobreSaida) sair();
+    if (moveu > 6) return;
+    // clique: a estrela sob o cursor (ou, no vazio, solta a escolhida); senão, o arco de saída
+    if (sobreEstrela >= 0 || !sobreSaida) obs.teia.clicar(e.clientX, e.clientY, obs.cam.camera);
+    else sair();
+  });
+  canvas.addEventListener('pointerleave', () => {
+    mouse.dentro = false;
   });
   canvas.addEventListener(
     'wheel',
@@ -261,20 +290,30 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     { passive: false }
   );
   window.addEventListener('keydown', (e) => {
-    if (estado === 'observatorio' && e.key === 'Escape') sair();
+    if (estado !== 'observatorio') return;
+    if (obs.teia.teclas(e)) return;
+    if (e.key === 'Escape') sair();
   });
 
-  function rotuloDaSaida() {
-    raio.setFromCamera(ndc, obs.cam.camera);
-    const hit = raio.intersectObjects([obs.sala.grupo], true)[0];
-    sobreSaida = hit?.object === obs.sala.entrada.alvo;
+  // o que está sob o cursor (uma estrela vem antes do arco de saída) e os nomes
+  function rotularObservatorio() {
+    const camera = obs.cam.camera;
+    const livre = mouse.dentro && !obs.teia.ocupada && !document.body.classList.contains('cursor-segurando');
+    sobreEstrela = livre ? obs.teia.estrelaEm(mouse.x, mouse.y, camera) : -1;
+    obs.constelacao?.definirSobre(sobreEstrela);
+    if (livre && sobreEstrela < 0) {
+      raio.setFromCamera(ndc, camera);
+      const hit = raio.intersectObjects([obs.sala.grupo], true)[0];
+      sobreSaida = hit?.object === obs.sala.entrada.alvo;
+    } else sobreSaida = false;
     obs.sala.entrada.brilho.uniforms.realce.value += ((sobreSaida ? 1 : 0) - obs.sala.entrada.brilho.uniforms.realce.value) * 0.15;
-    document.body.classList.toggle('cursor-mao', sobreSaida && !document.body.classList.contains('cursor-segurando'));
+    document.body.classList.toggle('cursor-mao', (sobreSaida || sobreEstrela >= 0) && !document.body.classList.contains('cursor-segurando'));
     rotulos.comecar();
     if (sobreSaida) {
-      const v = obs.sala.entrada.boca.clone().add(new THREE.Vector3(0, 3.2, 0)).project(obs.cam.camera);
+      const v = obs.sala.entrada.boca.clone().add(new THREE.Vector3(0, 3.2, 0)).project(camera);
       if (v.z < 1) rotulos.mostrar('Voltar à biblioteca', (v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight, { principal: true });
     }
+    obs.teia.rotular(rotulos, camera, sobreEstrela);
     rotulos.terminar();
   }
 
@@ -288,9 +327,9 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   function renderizarObservatorio(dt, tempo) {
     renderer.toneMappingExposure = O.exposicao;
     obs.cam.atualizar(dt);
-    obs.constelacao.atualizar(dt, tempo, obs.cam.camera);
+    obs.teia.atualizar(dt, tempo, obs.cam.camera);
     obs.poeira.atualizar(tempo);
-    obs.aneis.atualizar(tempo);
+    obs.aneis.atualizar(tempo, obs.cam.camera, obs.teia.foco, dt);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
     obs.pos.renderizar(tempo);
@@ -301,8 +340,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   function quadro(dt, tempo) {
     if (estado === 'biblioteca') return false;
     if (estado === 'observatorio') {
-      rotuloDaSaida();
       renderizarObservatorio(dt, tempo);
+      rotularObservatorio(); // depois da câmera e das estrelas deste quadro
       return true;
     }
     if (!fase) {
@@ -330,6 +369,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
         obs.cam.assumirPose();
         fase = null;
         definirEstado('observatorio');
+        obs.teia.aoChegar();
       }
     } else if (fase.nome === 'saida') {
       posicionar(obs.cam.camera, fase.caminho, acelera(s), s);
@@ -345,6 +385,10 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
         cam.ativar(true);
         interacoes.pausar(false);
         definirEstado('biblioteca');
+        interacoes.atualizarRestaurar();
+        const depois = depoisDeVoltar;
+        depoisDeVoltar = null;
+        depois?.();
       }
     }
     veu.style.opacity = v.toFixed(3);
@@ -353,9 +397,9 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   // durante a travessia, a câmera do Observatório é posta pelo caminho (não pela órbita)
   function renderizarObservatorioParado(tempo, dt) {
     renderer.toneMappingExposure = O.exposicao;
-    obs.constelacao.atualizar(dt, tempo, obs.cam.camera);
+    obs.teia.atualizar(dt, tempo, obs.cam.camera);
     obs.poeira.atualizar(tempo);
-    obs.aneis.atualizar(tempo);
+    obs.aneis.atualizar(tempo, obs.cam.camera, obs.teia.foco, dt);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
     obs.pos.renderizar(tempo);

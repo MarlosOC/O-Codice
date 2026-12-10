@@ -9,7 +9,14 @@
 //   travessia     a ida e a volta, em fotos e em vídeo (mp4/gif com o ffmpeg)
 //   constelacao   as estrelas em 1920x1080: a vista da arte, de perto, de lado e com 500 estrelas
 //   organizando   vídeo: a constelação se arrumando sozinha, os pulsos e a respiração
-//   fps           quadros por segundo na vista inicial e girando (1920x1080), com 90 e 500 estrelas
+//   selecao       escolher uma estrela (passar, clicar, ir à vizinha pelo painel, buscar, nomes de
+//                 perto, abrir no livro): fotos e vídeo
+//   confirmacao   vídeo: a porta crepitando, a travessia, a carta dos laços pendentes, os fios
+//                 confirmados sendo tecidos e a constelação se rearrumando
+//   fps           quadros por segundo na vista inicial e girando (1920x1080), com 102, 500 e 787
+//                 estrelas e com uma estrela escolhida
+// As cenas da constelação usam a 2ª era do exemplo (102 inscrições) e não pedem a decisão sobre
+// os laços pendentes (?pendentes=depois), menos a confirmacao.
 // Com --query "dados=usuario" as capturas usam a cópia dos dados reais: use --saida fora do git.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
@@ -53,6 +60,7 @@ function escutar(p) {
 escutar(pagina);
 
 const q = (s) => [s, extra].filter(Boolean).join('&');
+const TEIA = 'pendentes=depois&era=2';
 async function abrir(query, espera = 1200) {
   await pagina.goto(`${url}?${q(query)}`);
   await pagina.waitForFunction(() => window.__sala?.pronta, null, { timeout: 120000 });
@@ -96,9 +104,9 @@ function converterVideo(video, nome, corte = []) {
   if (existsSync(webm)) unlinkSync(webm);
   renameSync(video, webm);
   const ffmpeg = process.env.FFMPEG || 'ffmpeg';
-  const mp4 = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '22', '-movflags', '+faststart', join(saida, `${prefixo}-${nome}.mp4`)]);
+  const mp4 = spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '27', '-preset', 'slow', '-movflags', '+faststart', join(saida, `${prefixo}-${nome}.mp4`)]);
   if (mp4.status !== 0) return console.log('ffmpeg não encontrado: ficou o .webm');
-  spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-vf', 'fps=10,scale=560:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', join(saida, `${prefixo}-${nome}.gif`)]);
+  spawnSync(ffmpeg, ['-y', '-loglevel', 'error', ...corte, '-i', webm, '-vf', 'fps=8,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle', join(saida, `${prefixo}-${nome}.gif`)]);
   unlinkSync(webm);
 }
 async function gravando(acao) {
@@ -117,19 +125,19 @@ async function gravando(acao) {
 
 const cenas = {
   async inicial() {
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     await foto('inicial');
   },
   async comparacao() {
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     await foto('inicial');
-    await abrir('observatorio&t=3&referencia=0.5');
+    await abrir(`observatorio&t=3&referencia=0.5&${TEIA}`);
     await foto('sobreposicao');
     const ref = join(raiz, 'referencias', 'teia', 'teia-conceito.jpeg');
     await montar([ref, join(saida, `${prefixo}-inicial.png`)], join(saida, `${prefixo}-comparacao.png`), 2, ['arte (referência)', 'protótipo']);
   },
   async orbita() {
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     const vistas = [
       ['direita', { dTheta: 55, dPhi: -4 }],
       ['esquerda', { dTheta: -60, dPhi: -2 }],
@@ -155,7 +163,7 @@ const cenas = {
       ['tocha', [5.5, 2.4, -2.6], [8.0, 2.7, -4.5]],
       ['abertura', [-1, 3.0, 2.0], [2.5, 17, -4.7]],
     ];
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     for (const [nome, p, a] of vistas) {
       await pagina.evaluate(([p, a]) => {
         const c = window.__sala.observatorio.obs.cam;
@@ -174,7 +182,7 @@ const cenas = {
     contexto = await navegador.newContext({ viewport: { width: LARGURA, height: ALTURA }, recordVideo: { dir: saida, size: { width: LARGURA, height: ALTURA } } });
     pagina = await contexto.newPage();
     escutar(pagina);
-    await abrir('', 1500);
+    await abrir(TEIA, 1500);
     await pagina.waitForFunction(() => window.__sala.observatorio.obs, null, { timeout: 120000 }).catch(() => {});
     await pagina.evaluate(() => window.__sala.observatorio.preparar());
     const inicio = Date.now();
@@ -220,7 +228,7 @@ const cenas = {
   // a constelação em tamanho cheio (os fios têm 1 px: em 1376 px eles somem na redução)
   async constelacao() {
     await pagina.setViewportSize({ width: 1920, height: 1080 });
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     await foto('constelacao');
     await pagina.screenshot({ path: join(saida, `${prefixo}-constelacao-centro.png`), clip: { x: 560, y: 120, width: 800, height: 560 } });
     await orbita({ dTheta: 30, dPhi: -2, raio: 5.3 });
@@ -236,7 +244,7 @@ const cenas = {
   // pulsos: seis fotos de perto, a cada 0,35 s (o tempo da cena não para nos pulsos)
   async pulsos() {
     await pagina.setViewportSize({ width: 1920, height: 1080 });
-    await abrir('observatorio&t=3');
+    await abrir(`observatorio&t=3&${TEIA}`);
     await orbita({ dTheta: 95, dPhi: 4, raio: 6.5 });
     const fotos = [];
     for (let k = 0; k < 6; k++) {
@@ -254,7 +262,7 @@ const cenas = {
     let ms = 0, corte = 0;
     const video = await gravando(async () => {
       const inicio = Date.now();
-      await abrir('observatorio', 0);
+      await abrir(`observatorio&${TEIA}`, 0);
       const t0 = Date.now();
       corte = (t0 - inicio) / 1000 - 0.3; // o vídeo começa quando o véu sai
       await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 200 });
@@ -269,11 +277,118 @@ const cenas = {
     console.log(`organizando: assentou em ${(ms / 1000).toFixed(1)} s`);
     converterVideo(video, 'organizando', ['-ss', Math.max(0, corte).toFixed(2)]);
   },
+  // escolher uma estrela: fotos de cada passo e um vídeo do caminho todo
+  async selecao() {
+    const alvo = () =>
+      pagina.evaluate(() => {
+        // a estrela de mais laços, na tela
+        const o = window.__sala.observatorio.obs;
+        const c = o.constelacao;
+        const g = new Array(c.n).fill(0);
+        for (const a of c.arestas) { g[c.indiceDe(a.a)]++; g[c.indiceDe(a.b)]++; }
+        const i = g.indexOf(Math.max(...g));
+        const v = c.posicaoDe(i).project(o.cam.camera);
+        return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+      });
+    const video = await gravando(async () => {
+      await abrir(`observatorio&${TEIA}`, 0);
+      await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 200 });
+      await pagina.waitForTimeout(1200);
+      const [x, y] = await alvo();
+      for (let k = 1; k <= 20; k++) {
+        await pagina.mouse.move(LARGURA * 0.25 + (x - LARGURA * 0.25) * (k / 20), ALTURA * 0.8 + (y - ALTURA * 0.8) * (k / 20));
+        await pagina.waitForTimeout(25);
+      }
+      await pagina.waitForTimeout(900);
+      await foto('selecao-1-sobre');
+      await pagina.mouse.down();
+      await pagina.mouse.up();
+      await pagina.waitForTimeout(2800);
+      await foto('selecao-2-escolhida');
+      // no painel, um laço leva à estrela do outro lado
+      await pagina.mouse.move(LARGURA * 0.5, ALTURA * 0.95);
+      await pagina.locator('.obs-laco-nome').nth(2).click();
+      await pagina.waitForTimeout(2800);
+      await foto('selecao-3-vizinha');
+      await pagina.keyboard.press('Escape');
+      await pagina.waitForTimeout(2000);
+      await pagina.keyboard.press('Control+k');
+      await pagina.keyboard.type('porto', { delay: 70 });
+      await pagina.waitForTimeout(900);
+      await foto('selecao-4-busca');
+      await pagina.keyboard.press('Escape');
+      await pagina.waitForTimeout(600);
+      // de perto, sem escolher: os nomes das estrelas perto da câmera
+      for (let k = 0; k < 12; k++) {
+        await pagina.mouse.wheel(0, -120);
+        await pagina.waitForTimeout(60);
+      }
+      await pagina.mouse.move(LARGURA * 0.5, ALTURA * 0.97);
+      await pagina.waitForTimeout(1600);
+      await foto('selecao-5-de-perto');
+      await pagina.mouse.click(LARGURA * 0.03, ALTURA * 0.5); // um clique no vazio não faz nada
+      const [x2, y2] = await alvo();
+      await pagina.mouse.click(x2, y2);
+      await pagina.waitForTimeout(2600);
+      await pagina.click('.obs-painel-livro');
+      await pagina.waitForFunction(() => window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
+      await pagina.waitForTimeout(7000);
+      await foto('selecao-6-livro');
+    });
+    converterVideo(video, 'selecao');
+    await montar(['1-sobre', '2-escolhida', '3-vizinha', '4-busca', '5-de-perto', '6-livro'].map((n) => join(saida, `${prefixo}-selecao-${n}.png`)), join(saida, `${prefixo}-selecao.png`), 2,
+      ['passar o mouse', 'clicar: voa até ela', 'pelo painel, a vizinha', 'Ctrl+K: as achadas brilham', 'de perto: os nomes', 'abrir no livro']);
+  },
+  // a porta crepitando, a travessia e a decisão sobre os laços; os confirmados são tecidos
+  async confirmacao() {
+    let corte = 0;
+    const video = await gravando(async () => {
+      const inicio = Date.now();
+      await abrir('era=2', 0);
+      // a porta começa a crepitar quando as contas dos laços terminam (no ocioso)
+      await pagina.waitForFunction(() => window.__sala.luzes.lacosPendentes, null, { timeout: 30000, polling: 200 });
+      await pagina.evaluate(() => window.__sala.observatorio.preparar());
+      corte = (Date.now() - inicio) / 1000 - 0.2;
+      await pagina.mouse.move(LARGURA * 0.6, ALTURA * 0.6);
+      await pagina.waitForTimeout(2500);
+      // um raio para a foto
+      await pagina.evaluate(() => window.__sala.luzes.definirLacosPendentes(true, window.__sala.tempo ?? 0));
+      await pagina.waitForTimeout(1300);
+      await foto('confirmacao-1-porta');
+      await pagina.waitForTimeout(1500);
+      await pagina.mouse.move(LARGURA * 0.93, ALTURA * 0.5);
+      await pagina.waitForTimeout(600);
+      await pagina.mouse.click(LARGURA * 0.93, ALTURA * 0.5);
+      await pagina.waitForFunction(() => window.__sala.observatorio.estado === 'observatorio', null, { timeout: 30000 });
+      await pagina.waitForTimeout(1600);
+      await foto('confirmacao-2-carta');
+      await pagina.waitForTimeout(1200);
+      // 1ª: muda o tipo e confirma; 2ª: confirma; 3ª: recusa; depois, "decidir depois"
+      await pagina.selectOption('.obs-pend-tipo', 'aliado');
+      await pagina.waitForTimeout(900);
+      await pagina.click('.obs-pend-botao.confirmar');
+      await pagina.waitForTimeout(1800);
+      await pagina.click('.obs-pend-botao.confirmar');
+      await pagina.waitForTimeout(1800);
+      await pagina.click('.obs-pend-botao.recusar');
+      await pagina.waitForTimeout(1500);
+      await pagina.click('.obs-pend-botao.depois');
+      await pagina.waitForTimeout(1700);
+      await foto('confirmacao-3-tecendo');
+      await pagina.waitForTimeout(3500);
+      await foto('confirmacao-4-tecido');
+      await pagina.waitForTimeout(6000);
+      await foto('confirmacao-5-rearrumada');
+    });
+    converterVideo(video, 'confirmacao', ['-ss', Math.max(0, corte).toFixed(2)]);
+    await montar(['1-porta', '2-carta', '3-tecendo', '5-rearrumada'].map((n) => join(saida, `${prefixo}-confirmacao-${n}.png`)), join(saida, `${prefixo}-confirmacao.png`), 2,
+      ['a porta crepita', 'a carta dos laços', 'os fios sendo tecidos', 'a constelação rearrumada']);
+  },
   // FPS sem o limite do vsync não é possível no Chromium com Playwright; medimos o tempo
   // de GPU+CPU por quadro com o laço normal em 1920x1080 (pixel ratio 1), parado e girando.
   async fps() {
     await pagina.setViewportSize({ width: 1920, height: 1080 });
-    await abrir('observatorio', 2500);
+    await abrir(`observatorio&${TEIA}`, 2500);
     const medir = (girar) =>
       pagina.evaluate(async (girar) => {
         const c = window.__sala.observatorio.obs.cam;
@@ -304,11 +419,19 @@ const cenas = {
     await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 250 });
     relatar('500 estrelas, parado', await medir(false));
     relatar('500 estrelas, girando', await medir(true));
+    // a maior era do exemplo (787 assuntos, 928 fios) e uma estrela escolhida
+    await abrir('observatorio&pendentes=depois&era=3', 300);
+    relatar('787 estrelas, organizando', await medir(false));
+    await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 90000, polling: 250 });
+    relatar('787 estrelas, parado', await medir(false));
+    await pagina.evaluate(() => window.__sala.observatorio.obs.teia.escolher(0));
+    await pagina.waitForTimeout(1800);
+    relatar('787 estrelas, uma escolhida', await medir(false));
     await pagina.setViewportSize({ width: LARGURA, height: ALTURA });
   },
 };
 
-const ordem = cenasPedidas || ['comparacao', 'orbita', 'detalhes', 'travessia', 'constelacao', 'organizando', 'fps'];
+const ordem = cenasPedidas || ['comparacao', 'orbita', 'detalhes', 'travessia', 'constelacao', 'organizando', 'selecao', 'confirmacao', 'fps'];
 for (const nome of ordem) {
   if (!cenas[nome]) {
     console.log(`cena desconhecida: ${nome}`);

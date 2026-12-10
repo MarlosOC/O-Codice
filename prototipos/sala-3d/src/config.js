@@ -430,7 +430,9 @@ export const CONFIG = {
     bloom: { forca: 0.7, raio: 0.55, limiar: 1.0 },
     // a constelação: cada entrada é uma estrela, cada laço um fio (src/constelacao.js)
     constelacao: {
-      exemplo: 90, // entradas da campanha fictícia (?estrelas=500 para outra quantidade)
+      // cada era da biblioteca tem a sua constelação (uma estrela por assunto); ?era=3 abre
+      // numa era; ?estrelas=500 mostra uma campanha fictícia de teste, fora dos livros
+      exemplo: 90,
       raio: 3.25, // a nuvem ocupa este raio (m) em volta do centro, por dentro dos anéis
       achatamento: [1.08, 0.86, 1.0], // um pouco mais larga que alta, como na arte
       // física do app (teia-fisica.js, unidades dele), sem o limite de posição: com mais de
@@ -438,6 +440,7 @@ export const CONFIG = {
       // ajustada à sala). Depois de resfriarDepoisDe passos, o passo máximo cai aos poucos
       // até zero em passosMax: a nuvem para suavemente.
       passosPorQuadro: 3,
+      orcamentoMs: 3.5, // tempo máximo da física por quadro (eras grandes andam mais devagar)
       limite: 1e6,
       assentada: 0.05, // maior deslocamento num passo
       resfriarDepoisDe: 600,
@@ -478,8 +481,39 @@ export const CONFIG = {
         tamanho: 0.035, // raio do brilho da cabeça (m)
         brilhoCabeca: 1.2,
         clarao: 0.7, // s do clarão na estrela de chegada
+        // com uma estrela escolhida: mais pulsos, só nos fios dela
+        maximoSelecao: 6,
+        intervaloSelecao: [0.12, 0.5],
       },
+      // estrela escolhida: os fios dela viram raios ciano; o resto se apaga
+      selecao: {
+        raioPx: 16, // distância (px) do cursor ao centro da estrela para pegá-la
+        brilho: 1.7, // da escolhida
+        escala: 1.3, // tamanho da escolhida
+        vizinhas: 1.15, // brilho das ligadas a ela
+        apagadas: 0.16, // brilho das outras
+        fiosApagados: 0.12, // os outros fios
+        realceCor: 0x5fe8ff, // raio ciano
+        realceBrilho: 2.6, // HDR
+        realceLargura: 1.6, // px a mais
+        busca: 1.5, // brilho das achadas na busca
+        transicao: 5, // 1/s
+        // a câmera voa até a estrela e fica a esta distância (m)
+        distancia: 2.3,
+        distanciaMin: 1.1,
+        distanciaMax: 6.5,
+        voo: 1.5, // s
+      },
+      // nomes: só nas estrelas perto da câmera (o foco), na escolhida e nas achadas na busca
+      nomes: { distancia: 2.4, maximo: 10 },
+      // fios novos (laços confirmados): tecidos de uma ponta à outra como raios ciano que se
+      // acalmam; depois a física volta a trabalhar (reaquecer: o passo em que ela recomeça)
+      // recuo: quanto os outros fios apagam enquanto os novos estão em ciano (0..1)
+      tecer: { duracao: 1.5, intervalo: 0.45, acalmar: 5.0, recuo: 0.75, reaquecer: 350 },
+      sumir: 0.6, // s para a constelação sumir ou aparecer (troca de era, laços pendentes)
     },
+    // os anéis somem quando passam perto da câmera (m da superfície do aro)
+    aneisPerto: [0.25, 0.9],
     // poeira cintilante (calculada na GPU): solta pela sala, acesa pelo luar e pela constelação
     poeira: { quantidade: 7000, raio: 8.2, altura: [0.15, 11.5], tamanho: 0.011, brilho: 1.0, deriva: 0.2 },
     // travessia: tempos (s) da câmera de cá até o corredor e do corredor até a vista inicial

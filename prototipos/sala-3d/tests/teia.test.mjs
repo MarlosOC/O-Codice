@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tipoDoLaco, corDoTipo, lacosDerivados, normalizarTexto, categoria } from '../src/modelo.js';
-import { arestasDaTeia, grausDasEntradas } from '../src/deteccao.js';
+import { arestasDaTeia, grausDasEntradas, calcularSugestoes, mesclarLaco, lacosDe } from '../src/deteccao.js';
 import { passo, posicaoInicial, criarGrafo, FISICA } from '../src/teia-fisica.js';
 import { gerarCampanha } from '../src/teia-exemplo.js';
 import { fatorDeTamanho, quantil, medirNuvem, comprimir, respiracao, duracaoDoPulso } from '../src/constelacao-forma.js';
@@ -184,4 +184,99 @@ test('respiração pequena; pulso com duração mínima', () => {
   const P = CONFIG.observatorio.constelacao.pulso;
   assert.equal(duracaoDoPulso(0.01, P), P.duracaoMin);
   assert.ok(Math.abs(duracaoDoPulso(4 * P.velocidade, P) - 4) < 1e-12);
+});
+
+// ---------------------------------------------------------------- laços sugeridos
+
+test('menções: palavra inteira, sem acento nem maiúscula, apelidos; trecho em volta', () => {
+  const w = [
+    E('a', 'Aldren', 'personagem', { summary: 'Encontrou-se com MIRT em Águas Profundas.', log: [{ session: 'Sessão 2', text: 'Mirtilo não conta.' }] }),
+    E('m', 'Mirt', 'personagem', { aliases: ['o Agiota'] }),
+    E('w', 'Aguas Profundas', 'local', { summary: 'Onde vive o agiota.' }),
+    E('x', 'Al', 'personagem'), // curto demais: não gera menção
+  ];
+  const s = calcularSugestoes({ entries: w });
+  // em ordem pelo nome de quem cita (Aguas antes de Aldren), depois pelo citado
+  assert.deepEqual(s.map((x) => [x.a, x.b, x.origem]), [['w', 'm', 'menção'], ['a', 'w', 'menção'], ['a', 'm', 'menção']]);
+  assert.equal(s[2].mencoes.length, 1); // "Mirtilo" não é "Mirt"
+  assert.match(s[2].mencoes[0].trecho, /MIRT/);
+  // ligados ou recusados saem
+  w[0].related.push({ name: 'Mirt', category: 'personagem' });
+  assert.deepEqual(calcularSugestoes({ entries: w, dismissed_suggestions: [['w', 'a']] }).map((x) => [x.a, x.b]), [['w', 'm']]);
+});
+
+test('coocorrência: duas sessões em comum (rótulos normalizados), em ordem natural', () => {
+  const w = [
+    E('a', 'Bruna', 'personagem', { log: [{ session: 'Sessão 10', text: '' }, { session: 'sessao 2', text: '' }] }),
+    E('b', 'Ana', 'personagem', { log: [{ session: 'Sessão  2', text: '' }, { session: 'Sessão 10', text: '' }] }),
+    E('c', 'Caio', 'personagem', { log: [{ session: 'Sessão 2', text: '' }] }),
+  ];
+  const s = calcularSugestoes({ entries: w });
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].a, s[0].b, s[0].origem], ['b', 'a', 'coocorrência']); // por nome: Ana antes de Bruna
+  assert.deepEqual(s[0].sessoes, ['sessao 2', 'Sessão 10']);
+});
+
+test('aprovar um laço: sem duplicar, e o tipo específico substitui "ligado"', () => {
+  const rel = [{ name: 'Mirt', category: 'personagem' }];
+  assert.equal(mesclarLaco(rel, { name: 'mirt ', category: 'personagem' }), false);
+  assert.equal(mesclarLaco(rel, { name: 'Mirt', category: 'personagem', type: 'aliado' }), true);
+  assert.deepEqual(rel, [{ name: 'Mirt', category: 'personagem', type: 'aliado' }]);
+  assert.equal(mesclarLaco(rel, { name: 'Mirt', category: 'personagem' }), false);
+  assert.equal(mesclarLaco(rel, { name: 'Mirt', category: 'personagem', type: 'inimigo' }), true);
+  assert.equal(rel.length, 2);
+});
+
+test('paridade com o app (Python): laços sugeridos e laços nos dois sentidos', { skip: !temPython && 'sem o .venv do app' }, () => {
+  const exemplo = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'exemplo.json'), 'utf8'));
+  const base = gerarCampanha({ n: 80, semente: 11 });
+  const entries = [...exemplo.eras[0].entradas, ...exemplo.eras[1].entradas, ...base.entries];
+  // menções com acento, apelido, PJ com história; sessões em comum; recusas; sugestões dos livros
+  entries[20].summary = `Viu ${entries[30].name.toUpperCase()} e também ${entries[41].name} na feira.`;
+  entries[21].aliases = ['O Velho da Ponte'];
+  entries[22].log = [{ session: 'Sessão 4', text: 'Falou com o velho da ponte, de novo.' }, { session: 'Sessão 9', text: '' }];
+  entries[23].log = [{ session: 'sessão 4', text: '' }, { session: 'Sessão  9', text: '' }];
+  const pj = entries.find((e) => e.category === 'jogador');
+  pj.pj = { ...(pj.pj || {}), historia: `Cresceu à sombra de ${entries[50].name}.`, filiacoes: [{ name: entries[60].name, category: entries[60].category, desde: 'Sessão 1', ate: 'Sessão 3' }] };
+  const dados = {
+    entries,
+    dismissed_suggestions: [[entries[20].id, entries[41].id], ['livros', entries[5].id, 'torre negra', 'local']],
+    sugestoes_livros: [
+      { a: entries[5].id, nome: 'Torre Negra', categoria: 'local' },
+      { a: entries[6].id, nome: entries[70].name, categoria: entries[70].category, type: 'aliado', fonte: { livro_id: 'x', pagina: 3 } },
+      { a: entries[7].id, nome: 'Cidade Nova', categoria: 'local' },
+    ],
+  };
+  const pasta = mkdtempSync(join(tmpdir(), 'teia-sugestoes-'));
+  try {
+    writeFileSync(join(pasta, 'entrada.json'), JSON.stringify(dados));
+    writeFileSync(join(pasta, 'sug.py'), `
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from codice import deteccao
+d = json.load(open(sys.argv[2], encoding='utf-8'))
+sug = deteccao.compute_suggestions(d)
+out = {'sug': [[list(s['key']), s['a'], s['b'], s['origin'],
+                sorted([m['source'], m['target'], m['session'], m['snippet']] for m in s['mentions']),
+                s['sessions'], s.get('tipo')] for s in sug],
+       'rel': {e['id']: [[r['type'], r['label'], r['direction'], r['other']['id'] if r['other'] else None, r['name'], r['category']]
+                         for r in deteccao.relations_of(d['entries'], e)] for e in d['entries'][:60]}}
+json.dump(out, open(sys.argv[3], 'w', encoding='utf-8'), ensure_ascii=False)
+`);
+    const r = spawnSync(python, ['-I', join(pasta, 'sug.py'), raizApp, join(pasta, 'entrada.json'), join(pasta, 'saida.json')], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const py = JSON.parse(readFileSync(join(pasta, 'saida.json'), 'utf8'));
+    const js = calcularSugestoes(dados).map((s) => [
+      s.chave, s.a, s.b, s.origem,
+      s.mencoes.map((m) => [m.origem, m.alvo, m.sessao, m.trecho]).sort(), s.sessoes, s.tipo ?? null,
+    ]);
+    assert.ok(py.sug.length >= 8, `só ${py.sug.length} sugestões`);
+    assert.deepEqual(js, py.sug);
+    for (const e of entries.slice(0, 60)) {
+      const l = lacosDe(entries, e).map((x) => [x.tipo, x.rotulo, x.sentido, x.outra ? x.outra.id : null, x.nome, x.categoria]);
+      assert.deepEqual(l, py.rel[e.id], e.name);
+    }
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
 });

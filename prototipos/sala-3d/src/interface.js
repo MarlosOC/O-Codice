@@ -21,7 +21,8 @@ export function criarRotulos() {
     comecar() {
       usados = 0;
     },
-    mostrar(texto, x, y, { principal = false, sub = '' } = {}) {
+    // classe: estilo extra (ex.: 'estrela', o nome de uma estrela da Teia, sem a etiqueta)
+    mostrar(texto, x, y, { principal = false, sub = '', classe = '' } = {}) {
       let r = pool[usados];
       if (!r) {
         r = el('div', 'rotulo');
@@ -33,6 +34,11 @@ export function criarRotulos() {
       if (r.children[0].textContent !== texto) r.children[0].textContent = texto;
       if (r.children[1].textContent !== sub) r.children[1].textContent = sub;
       r.classList.toggle('principal', principal);
+      if (r.dataset.classe !== classe) {
+        if (r.dataset.classe) r.classList.remove(r.dataset.classe);
+        if (classe) r.classList.add(classe);
+        r.dataset.classe = classe;
+      }
       // não deixa o rótulo sair da tela
       const meia = (r.offsetWidth || 120) / 2 + 8;
       const xx = Math.min(Math.max(x, meia), window.innerWidth - meia);
@@ -99,7 +105,8 @@ export function criarPainel() {
 
 // ---------------------------------------------------------------- busca (Ctrl+K)
 // itens: [{ textos: [nome, apelidos...], titulo, detalhe, ... }]
-export function criarBusca(itens, aoEscolher) {
+// opcoes: { aoMudar(itens achados), aoFechar(), placeholder }
+export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null, placeholder = 'Buscar no Códice…' } = {}) {
   let indice = criarIndice(itens);
   const fundo = el('div', 'busca-fundo');
   const caixa = el('div', 'busca');
@@ -107,7 +114,7 @@ export function criarBusca(itens, aoEscolher) {
   topo.append(el('span', 'busca-orn', '❦'));
   const campo = el('input', 'busca-campo');
   campo.type = 'text';
-  campo.placeholder = 'Buscar no Códice…';
+  campo.placeholder = placeholder;
   campo.spellcheck = false;
   campo.autocomplete = 'off';
   topo.appendChild(campo);
@@ -150,6 +157,7 @@ export function criarBusca(itens, aoEscolher) {
     resultados = buscar(indice, campo.value, 8);
     sel = 0;
     desenhar();
+    aoMudar?.(resultados.map((r) => r.item));
   });
   campo.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') {
@@ -189,6 +197,7 @@ export function criarBusca(itens, aoEscolher) {
     fechar() {
       fundo.classList.remove('aberta');
       campo.blur();
+      aoFechar?.();
     },
     // os itens mudaram (capítulo escrito num livro)
     recarregar(novos) {

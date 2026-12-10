@@ -29,8 +29,10 @@ npm run dev          # abre em http://localhost:5173
 | `?observatorio` | abre direto no Observatório das Constelações (a Teia), sem passar pela biblioteca |
 | `?observatorio&referencia` | sobrepõe a arte do observatório (`referencias/teia/teia-conceito.jpeg`) |
 | `?semvolume` / `?sembloom` | no observatório, desliga o passe do ar (feixe de luar e névoa) ou o bloom, para depurar |
-| `?dados=usuario` | a constelação usa a cópia dos dados do app em `public/usuario/codice_dados.json` (fora do git) |
+| `?dados=usuario` | os livros e a constelação usam a cópia dos dados do app em `public/usuario/codice_dados.json` (fora do git), como uma era só; o que se escreve nos livros não é salvo |
 | `?estrelas=500` | a constelação com uma campanha fictícia de 500 entradas (para medir o desempenho) |
+| `?era=3` | a constelação abre nessa era (sem ele: a última vista, ou a última era) |
+| `?pendentes=depois` | entra no observatório sem a carta dos laços pendentes (para as capturas) |
 
 ## Controles
 | ação | efeito |
@@ -44,18 +46,24 @@ npm run dev          # abre em http://localhost:5173
 | na leitura: De perto (ou **Z**) | câmera acima do livro; a **roda** aproxima na direção do cursor e **arrastar** move a vista; Livro inteiro (Z ou Esc) volta |
 | na leitura: Confirmar | salva o capítulo novo e as correções (no navegador) |
 | na leitura: **Esc** ou Sair | fecha o livro e o devolve à estante, pelo mesmo caminho (com algo não confirmado, pergunta antes); escrevendo, o primeiro Esc só para de escrever |
-| Restaurar exemplo (canto inferior direito) | apaga o que foi escrito nos livros e volta aos dados de exemplo |
+| Restaurar exemplo (canto inferior direito) | apaga o que foi escrito nos livros e as decisões sobre laços, e volta aos dados de exemplo |
 | clicar na mesa, no livro do Acervo, na passagem ou no baú | painel provisório |
 | clicar na passagem ciano | a câmera atravessa a porta até o Observatório das Constelações |
 | no observatório: arrastar | gira a câmera em volta da constelação |
 | no observatório: roda do mouse | aproxima e afasta (com limites que mantêm a sala à vista) |
-| no observatório: **Esc**, Voltar à biblioteca ou clicar no arco ciano da entrada | volta à biblioteca pelo mesmo caminho |
+| no observatório: clicar numa estrela | a câmera voa até ela, os fios dela viram raios ciano e o resto apaga; o painel mostra o resumo e os laços por tipo (clicar num nome vai até essa estrela) |
+| no observatório: Abrir no livro | volta à biblioteca e abre o livro no capítulo mais recente do assunto |
+| no observatório: **Ctrl+K** | busca uma estrela; as achadas brilham e mostram o nome, Enter voa até a primeira |
+| no observatório: I, II, III… (barra) | troca a era da constelação |
+| no observatório: **Esc** | solta a estrela escolhida; sem escolhida, volta à biblioteca |
+| no observatório: Voltar à biblioteca ou clicar no arco ciano da entrada | volta à biblioteca pelo mesmo caminho |
+| passagem ciano crepitando | há laços sugeridos: ao entrar, uma carta pede Confirmar, Recusar ou Decidir depois, um de cada vez; os confirmados são tecidos na constelação |
 | clicar e segurar o castiçal | ergue o castiçal; ele segue o cursor e a roda o leva até os livros; ao soltar, ele volta |
 | arrastar um livro | move o grupo do tema dentro da era (salvo no navegador) |
 | **Ctrl+K** | busca (tolera acentos e pequenos erros); Enter leva até o livro |
 | **Esc** | fecha o painel ou a leitura / volta à vista inicial |
 | roda do mouse | zoom suave na direção do cursor; afastando, volta à vista inicial |
-| **L** (depuração) | liga/desliga "há laços pendentes" (o ciano crepita como um raio) |
+| **L** (depuração) | liga/desliga o crepitar da passagem à mão |
 | **F2** (depuração) | contador de FPS |
 
 ## Dados e testes
@@ -71,6 +79,12 @@ npm run dev          # abre em http://localhost:5173
   histórico (`historico`, campo opcional), rasuras, capítulo novo (`assunto`, campo opcional) e
   o que fica salvo no navegador (`codice-sala3d:escrita`). `src/rasura.js`: o rabisco da rasura.
 - `src/modelos.js`: troca de peças por modelos glTF.
+- A Teia: uma constelação por era, uma estrela por assunto (os capítulos de um assunto somam os
+  laços). As eras 2 a 8 do exemplo têm laços fictícios e alguns laços sugeridos plantados (13
+  pendentes ao todo). `src/teia-dados.js` monta a teia, o painel e as decisões, sem DOM;
+  `src/lacos-pendentes.js` guarda as decisões no navegador (`codice-sala3d:lacos`, ou
+  `codice-sala3d:lacos:usuario` com `?dados=usuario`). A detecção (menções e sessões em
+  comum) é a do app, com teste de paridade com o Python dele.
 - Testes: `npm test`.
 
 ## Trocar texturas, imagens e modelos (Fase 4)
@@ -122,7 +136,11 @@ abertura), `travessia` (fotos da ida e da volta e o vídeo `*-travessia.mp4`/`.g
 Cenas da constelação: `constelacao` (1920×1080: a vista da arte, o centro, de perto, de lado e
 com 500 estrelas), `pulsos` (seis fotos de perto) e `organizando` (o vídeo
 `*-organizando.mp4`/`.gif`: a constelação se arrumando, os pulsos e a respiração). O `fps`
-também mede com 500 estrelas. Com os dados reais, use `--query dados=usuario --saida
+também mede com 500 e 787 estrelas e com uma estrela escolhida.
+Cenas da interação: `selecao` (passar o mouse, escolher, ir à vizinha pelo painel, buscar, nomes
+de perto, abrir no livro; fotos e o vídeo `*-selecao.mp4`/`.gif`) e `confirmacao` (da
+biblioteca: a passagem crepitando, a carta dos laços, os fios tecidos e a constelação
+rearrumada; fotos e o vídeo `*-confirmacao.mp4`/`.gif`). Com os dados reais, use `--query dados=usuario --saida
 capturas-reais` (a pasta fica fora do git).
 
 `node ferramentas/calibrar-camera.mjs [fov]` recalcula a câmera a partir de pontos medidos na arte
@@ -174,13 +192,17 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
   - `src/aneis.js`: os três anéis de latão com as runas vazadas (não bloqueiam cliques).
   - `src/ceu.js` (estrelas e Via Láctea), `src/obs-luzes.js` (luar, tochas, ciano da entrada),
     `src/obs-volume.js` (feixe de luar e névoa baixa, em meia resolução), `src/obs-pos.js`.
-  - `src/obs-camera.js` (órbita com limites) e `src/travessia.js` (a passagem entre as salas,
-    nos dois sentidos, e os controles do observatório).
+  - `src/obs-camera.js` (órbita com limites e o voo até uma estrela) e `src/travessia.js` (a
+    passagem entre as salas, nos dois sentidos, e os controles do observatório).
+  - `src/obs-teia.js`: a interação com a constelação (escolher, painel de pergaminho, nomes,
+    busca, seletor de eras, a carta dos laços pendentes). Ajustes em
+    `CONFIG.observatorio.constelacao.selecao`, `.nomes` e `.tecer`.
   - A constelação (`CONFIG.observatorio.constelacao`): `src/constelacao.js` (estrelas, fios e
     pulsos, instanciados; a leitura dos dados), `src/constelacao-forma.js` (tamanho das estrelas,
     física para metros, respiração; com testes), `src/teia-fisica.js` (a física do app),
+    `src/teia-dados.js` (as entradas viram estrelas e fios),
     `src/deteccao.js` e `src/modelo.js` (os laços, as categorias e os tipos do app) e
-    `src/teia-exemplo.js` (a campanha fictícia). `tests/teia.test.mjs` compara os laços e a
+    `src/teia-exemplo.js` (a campanha fictícia de `?estrelas=N`). `tests/teia.test.mjs` compara os laços e a
     física com o Python do app quando o `.venv` dele existe.
   - `src/obs-poeira.js`: a poeira cintilante, calculada na GPU (`CONFIG.observatorio.poeira`).
 

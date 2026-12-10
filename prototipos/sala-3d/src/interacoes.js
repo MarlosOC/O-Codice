@@ -16,6 +16,7 @@ import { CHAVE_ESCRITA, lerEscritaSalva, perguntar } from './escrever.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
 import { velaNaMao } from './apoios.js';
 import { criarLeitura } from './leitura.js';
+import { CHAVE_LACOS } from './lacos-pendentes.js';
 
 const CHAVE_ARRUMACAO = 'codice-sala3d:ordem-temas-por-era';
 
@@ -135,6 +136,7 @@ export function criarInteracoes(ctx) {
       aoConfirmar(n) {
         aviso(n === 1 ? 'Alteração confirmada' : `${n} alterações confirmadas`);
         busca.recarregar(itensDaBusca()); // os capítulos novos entram na busca
+        ctx.lacos?.invalidar(); // e podem citar outras inscrições (laços sugeridos)
       },
     },
   });
@@ -160,16 +162,18 @@ export function criarInteracoes(ctx) {
   const busca = criarBusca(itensDaBusca(), (item) => focarLivro(item.volumeId, item.capitulo));
 
   // o que foi escrito nos livros fica no navegador; "Restaurar exemplo" apaga e recarrega
-  const temEscritaSalva = () => ctx.guardarEscrita !== false && !!lerEscritaSalva()?.entradas?.length;
+  // (e os laços confirmados ou recusados na Teia também)
+  const temEscritaSalva = () => ctx.guardarEscrita !== false && (!!lerEscritaSalva()?.entradas?.length || !!ctx.lacos?.temDecisoes);
   const restaurar = criarRestaurar(async () => {
     const sim = await perguntar({
       titulo: 'Restaurar exemplo',
-      texto: 'Os capítulos escritos e as correções feitas nos livros serão apagados, e os dados de exemplo voltam como eram. Continuar?',
+      texto: 'Os capítulos escritos, as correções feitas nos livros e os laços confirmados ou recusados na Teia serão apagados, e os dados de exemplo voltam como eram. Continuar?',
       sim: 'Restaurar',
       nao: 'Cancelar',
     });
     if (!sim) return;
     localStorage.removeItem(CHAVE_ESCRITA);
+    localStorage.removeItem(CHAVE_LACOS);
     location.reload();
   });
   restaurar.mostrar(temEscritaSalva());
@@ -555,6 +559,27 @@ export function criarInteracoes(ctx) {
     },
     get arrumacao() {
       return arrumacao;
+    },
+    /** o volume da estante que tem o capítulo (id da inscrição), ou null */
+    volumeDoCapitulo(id) {
+      for (const l of arrumacao.livros) {
+        const v = livros.pecasDe(l.volume.id)?.livro.volume || l.volume;
+        if (v.capitulos.some((c) => c.id === id)) return v.id;
+      }
+      return null;
+    },
+    /** abre na mesa o livro do capítulo, parado nele (vindo da Teia: "Abrir no livro") */
+    abrirNoLivro(id) {
+      const volumeId = this.volumeDoCapitulo(id);
+      if (!volumeId || leitura.ativa || pausada) return false;
+      if (foco) soltarFoco(false);
+      painel.fechar();
+      leitura.abrir(volumeId, { capitulo: id });
+      return true;
+    },
+    // a Teia mudou o que é preciso restaurar (laços decididos)
+    atualizarRestaurar() {
+      if (!leitura.ativa) restaurar.mostrar(temEscritaSalva());
     },
     // para capturas e testes
     busca,

@@ -18,6 +18,8 @@ import { carregarFontesTexto } from './paginas.js';
 import { aplicarSalvo } from './escrita.js';
 import { lerEscritaSalva } from './escrever.js';
 import { criarTravessia } from './travessia.js';
+import { carregarDadosDoUsuario, eraDoUsuario } from './dados-usuario.js';
+import { criarLacosPendentes, CHAVE_LACOS } from './lacos-pendentes.js';
 import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
@@ -57,6 +59,8 @@ const modelosTrocados = await Promise.all([
 
 // livros a partir dos dados (criarLivros espera as fontes, os emblemas e o couro)
 const ordemEras = ORDENS_ERAS[params.get('ordem')] || CONFIG.estante.ordemEras;
+// ?dados=usuario: a cópia dos dados do app (public/usuario) é a única era, só para olhar
+const dadosUsuario = params.get('dados') === 'usuario' ? await carregarDadosDoUsuario() : null;
 // ?estresse: as 12 eras cheias (3 volumes de cada tema), para medir a estante lotada
 const eras = params.has('estresse')
   ? Array.from({ length: 12 }, (_, k) => ({
@@ -66,9 +70,17 @@ const eras = params.has('estresse')
         Array.from({ length: 600 }, (_, i) => ({ id: `${k}-${cat}-${i}`, category: cat, name: `${cat} ${i}`, createdAt: String(i).padStart(5, '0') }))
       ),
     }))
-  : aplicarSalvo(dados.eras, lerEscritaSalva()); // o que foi escrito nos livros (no navegador)
-// no ?estresse, o que se escreve não é guardado (os dados são inventados)
-const guardarEscrita = !params.has('estresse');
+  : dadosUsuario
+    ? [eraDoUsuario(dadosUsuario)]
+    : aplicarSalvo(dados.eras, lerEscritaSalva()); // o que foi escrito nos livros (no navegador)
+// no ?estresse, o que se escreve não é guardado (os dados são inventados); com os dados do
+// usuário também não (são uma cópia, só para olhar)
+const guardarEscrita = !params.has('estresse') && !dadosUsuario;
+// laços sugeridos ainda pendentes (a porta crepita; o Observatório pede a decisão)
+const lacos = criarLacosPendentes({
+  eras: params.has('estresse') ? [] : eras,
+  chave: dadosUsuario ? `${CHAVE_LACOS}:usuario` : CHAVE_LACOS,
+});
 // ?temas=alternado (ou vale, arco, tamanho) troca a ordem dos grupos de tema
 const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
 const arrumacao = arrumar(eras, estante.metades, ordemEras, { ordemTemas });
@@ -93,14 +105,33 @@ const depuracao = criarDepuracao(renderer);
 
 // ---------------------------------------------------------------- interações (Fase 3)
 const interacoes = criarInteracoes({
-  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita,
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, lacos,
   tempo: () => tempo,
   entrarNaTeia: () => travessia.entrar(),
 });
 
 // ---------------------------------------------------------------- Observatório (a Teia)
 // a sala atrás da passagem ciano; ?observatorio abre direto nela
-const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params });
+const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos });
+
+// a porta crepita enquanto houver laços pendentes; as contas são feitas era por era, quando
+// o navegador estiver ocioso (a maior era leva ~0,1 s)
+const ocioso = (fn) => (window.requestIdleCallback || ((f) => setTimeout(f, 30)))(fn, { timeout: 1500 });
+function contarPendentes() {
+  const fila = [...eras];
+  const proxima = () => {
+    const era = fila.shift();
+    if (era) {
+      lacos.daEra(era.numero);
+      ocioso(proxima);
+    } else {
+      const ha = lacos.total > 0;
+      if (ha !== luzes.lacosPendentes) luzes.definirLacosPendentes(ha, tempo);
+    }
+  };
+  ocioso(proxima);
+}
+lacos.aoMudar(contarPendentes);
 
 // ---------------------------------------------------------------- tamanho
 function redimensionar() {
@@ -131,7 +162,10 @@ function quadro(agora) {
   if (travessia.quadro(tempoFixo !== null ? 1 / 60 : dt, tempo)) {
     depuracao.quadro(dt);
     quadros++;
-    if (quadros >= 3 && travessia.estavel) window.__sala.pronta = true;
+    if (quadros >= 3 && travessia.estavel && !window.__sala.pronta) {
+      window.__sala.pronta = true;
+      contarPendentes();
+    }
     return;
   }
   cam.atualizar(tempoFixo !== null ? 1 : dt);
@@ -143,6 +177,7 @@ function quadro(agora) {
   quadros++;
   if (quadros >= 3 && travessia.estavel && !window.__sala.pronta) {
     window.__sala.pronta = true;
+    if (!params.has('estresse')) contarPendentes();
     // monta o Observatório em segundo plano, quando o navegador estiver ocioso
     if (!params.has('observatorio')) (window.requestIdleCallback || setTimeout)(() => travessia.preparar(), { timeout: 2500 });
   }
@@ -175,6 +210,9 @@ window.__sala = {
     return cam.nivelZoom;
   },
   definirTempo: (t) => (tempoFixo = t),
+  get tempo() {
+    return tempo;
+  },
   renderer,
   cena,
   camera: cam.camera,
@@ -206,4 +244,6 @@ window.__sala = {
   },
   modelosTrocados, // peças que viraram modelo glTF
   observatorio: travessia,
+  lacos,
+  eras,
 };

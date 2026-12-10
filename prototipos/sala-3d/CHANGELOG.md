@@ -1,5 +1,57 @@
 # Sala 3D — o que mudou
 
+## Teia, fase 3 — a interação (branch `teia-observatorio`)
+
+- **Uma constelação por era, uma estrela por assunto.** Os capítulos de um mesmo assunto
+  somam os laços numa estrela só.
+  - Um seletor discreto em numerais romanos, na barra de baixo, troca a era; a constelação
+    some e reaparece.
+  - A era abre na última vista (guardada no navegador) ou na última era; `?era=N` escolhe.
+  - Com `?dados=usuario`, a cópia dos dados do app vira o conteúdo dos livros como uma era só,
+    lida pelo navegador. Nesse modo o que se escreve nos livros não é salvo, e as decisões
+    sobre laços ficam numa chave à parte (`codice-sala3d:lacos:usuario`).
+- **Câmera**: arrastar gira, a roda aproxima e afasta dentro dos limites.
+- **Escolher uma estrela** (`src/obs-teia.js`):
+  - O clique é decidido pela projeção na tela: 16 px em volta da estrela, ou o tamanho dela.
+  - A câmera voa até a estrela em 1,5 s e passa a girar em volta dela.
+  - Os fios dela viram raios ciano, com até 6 pulsos; o resto da constelação apaga.
+  - Os anéis que ficam entre a câmera e a estrela se dissolvem e escurecem.
+  - Um painel de pergaminho mostra o nome, a categoria na cor de tinta do app, o resumo e os
+    laços agrupados por tipo. Clicar num nome voa até essa estrela.
+  - **Abrir no livro** volta à biblioteca e abre o volume no capítulo mais recente do assunto.
+  - **Esc** solta a estrela; sem estrela escolhida, volta à biblioteca.
+- **Nomes**: só na estrela escolhida e na que está sob o mouse, nas vizinhas da escolhida, nas
+  achadas pela busca (**Ctrl+K**) e, sem escolhida, nas até 10 estrelas a menos de 2,4 m da
+  câmera.
+- **Laços pendentes**:
+  - A detecção do app (menções no texto e sessões em comum) foi portada para
+    `src/deteccao.js`, com teste de paridade com o Python do app.
+  - A passagem ciano da biblioteca crepita enquanto houver laços pendentes. A contagem é feita
+    era por era, nos momentos ociosos do navegador.
+  - Ao entrar no observatório, uma carta de pergaminho mostra os laços um de cada vez, os da era
+    atual primeiro, com a origem, os trechos e as sessões.
+  - Cada laço pode ser **confirmado** (com o tipo escolhido, ou invertido), **recusado** ou
+    deixado para **decidir depois**.
+  - Decisões guardadas no navegador (`codice-sala3d:lacos`); "Restaurar exemplo" também as
+    apaga.
+  - Os confirmados são tecidos de uma ponta à outra como raios ciano. Enquanto se acalmam
+    (5 s), os outros fios recuam. Depois a física volta a trabalhar e a constelação se
+    rearruma. Se a era atual não ganhou nenhum, a constelação passa para a era que ganhou.
+- **Dados de exemplo**: as eras 2 a 8 ganharam laços fictícios tipados (sem mudar nomes, ids
+  nem datas) e alguns laços sugeridos plantados em citações e sessões.
+  - São 13 pendentes ao todo: 6 na era I, 3 na II, 1 na VII e 3 na VIII.
+  - Fios por era: I 5, II 124, III 928, IV 16, V 904, VI 242, VII 11, VIII 11.
+- **Desempenho** (1920×1080, com vsync): 60 quadros por segundo com 102, 500 e 787 estrelas,
+  organizando, parado, girando e com uma estrela escolhida. A física tem um teto de 3,5 ms por
+  quadro.
+- **Testes**: 107. Os novos cobrem menções, coocorrência e a mescla de laços, e comparam as
+  sugestões e os laços de uma entrada com o Python do app.
+- **Capturas**: há duas cenas novas, `selecao` e `confirmacao`, com fotos e vídeo.
+  - O `fps` também mede com 787 estrelas e com uma estrela escolhida.
+  - As outras cenas da constelação usam a era II sem a carta dos laços
+    (`?pendentes=depois&era=2`).
+  - Os vídeos e GIFs agora são mais leves: crf 27 e GIF a 8 quadros por segundo em 480 px.
+
 ## Teia, fase 2 — a constelação (branch `teia-observatorio`)
 
 - **Estrelas** (`src/constelacao.js`): cada entrada é uma estrela na cor da sua categoria (as
