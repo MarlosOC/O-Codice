@@ -1,5 +1,72 @@
 # Sala 3D — o que mudou
 
+## Scriptorium, fase 1 — a sala numa aba do app (branch `sala-no-app`)
+
+Plano: `docs/plano-sala-no-app.md`. A sala ainda mostra os dados de exemplo; os dados reais
+entram na fase 2.
+
+- **Aba "Scriptorium"**, a primeira do app: o app abre nela. É um QWebEngineView
+  (`codice/sala/`) com o build desta pasta (`npm run build:app` → `assets/sala/`, fora do git).
+- **Sem servidor e sem rede**:
+  - Os arquivos vêm do esquema próprio `codice://sala/...`, lidos direto do pacote.
+  - A página só navega dentro da sala e não abre janelas.
+  - O Chromium roda sem DNS e com um proxy numa porta fechada, além do interceptador. O
+    interceptador sozinho não bastava: navegações e pedidos http da página passavam direto por
+    ele.
+  - `tests/test_sala.py` prova com uma porta local que escuta. Sem trancas, ela recebe a
+    conexão; com elas, nada chega.
+- **A ponte com o app** (QWebChannel; `src/app.js` do lado da página, com `?app`):
+  - A sala avisa quando ficou pronta, com a placa e o WebGL usados.
+  - Ela repassa os erros de JavaScript e responde às medições (`__sala.medirQuadros`).
+  - Sem WebGL 2, ela avisa, e a aba mostra um aviso discreto no lugar da tela preta.
+- **A Teia em OpenGL e a sala na mesma janela**:
+  - Sem ajuste, a página ficava com tamanho 0×0 e a tela preta.
+  - Resolvido com contextos OpenGL compartilhados e o Qt Quick, que o QWebEngineView usa por
+    dentro, também em OpenGL. Assim a ordem das fases do plano não muda.
+- **A sala pausa sozinha** quando a aba fica oculta (o navegador avisa por `visibilitychange`)
+  e volta a desenhar ao voltar.
+- **O build não leva mais `public/usuario/`** (a cópia dos dados reais). Antes, o `vite build`
+  a copiava para `dist/usuario/`.
+- **Desempenho no app** (sem vsync, 1600×900, pixel ratio 1, RTX 3060), comparado com o Chrome
+  no mesmo tamanho:
+
+  | cena | GPU no app | GPU no Chrome | FPS no app | FPS no Chrome |
+  |---|---|---|---|---|
+  | biblioteca | 3,3 ms | 2,5 ms | 309 | 364 |
+  | era II (102 estrelas) | 3,4 ms | 3,4 ms | 293 | 289 |
+  | 500 estrelas | 3,5 ms | 3,5 ms | 288 | 273 |
+  | 500 estrelas, girando | 3,5 ms | 3,4 ms | 254 | 281 |
+  | 500 estrelas, uma escolhida | 4,2 ms | 4,2 ms | 238 | 227 |
+  | era III (787 estrelas) | 3,5 ms | 3,5 ms | 319 | 282 |
+
+  Com o vsync, a sala fica em 59 quadros por segundo na aba.
+- **O .exe** (medido pelo autoteste, com dados vazios):
+
+  | | antes | agora |
+  |---|---|---|
+  | tamanho | 57,9 MB | 178,9 MB |
+  | janela aparece | 2,0 s | 3,6 s |
+  | sala pronta | — | 7,1 s |
+  | memória | ~180 MB | ~510 MB no app + ~260 MB no Chromium |
+
+  - O `.spec` passa a podar as DLLs Qt6 de que nada depende (`podar_qt`): eram 94 DLLs, trazidas
+    pelos módulos QML do QtWebEngine.
+  - Ficam de fora as ferramentas de desenvolvedor do Chromium e os arquivos `.debug`. Dos
+    idiomas do Chromium, só pt-BR e en-US entram.
+  - Com isso, o .exe caiu de 201 para 179 MB.
+- **Autoteste**: agora espera o Scriptorium e registra se ele abriu, com que placa, em quanto
+  tempo, a memória e os erros de JavaScript. Também captura `scriptorium.png`.
+- **Ferramentas novas**:
+  - `ferramentas/medir_scriptorium.py`: mede no app, nas mesmas cenas do medidor do Chrome.
+  - `ferramentas/medir_abertura.py`: mede o tempo até a janela, contando a extração do arquivo
+    único.
+  - `ferramentas/capturas_scriptorium.py`: as capturas `capturas/app1-*`.
+  - `medir-fps-observatorio.mjs` ganhou `--tamanho` e a cena `biblioteca`.
+- **`build_exe.bat`**: passa a exigir o Node e gera a sala (`npm ci`, `npm test`, `build:app`)
+  antes do .exe.
+- **Testes**: 221 no Python, mais 1 pulado (18 novos em `test_sala.py`), e 117 no protótipo (2 novos em
+  `app.test.mjs`).
+
 ## Teia, fase 4 — pós-processamento e qualidade (branch `teia-observatorio`)
 
 - **Um pós-processamento novo para o Observatório** (`src/obs-pos.js`). Os passes rodam um a

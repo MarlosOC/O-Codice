@@ -5,6 +5,11 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# O Scriptorium (QtWebEngine) fica desligado nos testes da interface: um Chromium por janela de
+# teste seria lento, e na plataforma offscreen ele nem desenha. tests/test_sala.py o liga num
+# processo à parte.
+os.environ.setdefault("CODICE_SEM_SALA", "1")
+
 
 @pytest.fixture(autouse=True)
 def appdata_temporario(tmp_path, monkeypatch):

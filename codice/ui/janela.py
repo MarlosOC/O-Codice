@@ -1,4 +1,5 @@
-"""Janela principal: barra lateral em couro + abas Tomo, Teia do Destino, Biblioteca, Oráculo e Mapa."""
+"""Janela principal: barra lateral em couro + abas Scriptorium, Tomo, Teia do Destino, Biblioteca,
+Oráculo e Mapa."""
 
 import datetime
 import json
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QInputDialog
 
 from .. import dados, tema
 from ..mapa.aba import AbaMapa
+from ..sala.aba import AbaScriptorium
 from ..teia.aba import AbaTeia
 from .ajuda import Ajuda
 from .barra_lateral import BarraLateral
@@ -55,8 +57,10 @@ class JanelaPrincipal(QMainWindow):
         self.abas = QTabWidget()
         self.abas.setDocumentMode(True)
         self.abas.tabBar().setDrawBase(False)
+        self.scriptorium = AbaScriptorium()
         self.tomo = AbaTomo()
         self.teia = AbaTeia(self.codice)
+        self.abas.addTab(self.scriptorium, "Scriptorium")   # a primeira: o app abre na sala
         self.abas.addTab(self.tomo, "Tomo")
         self.abas.addTab(self.teia, "Teia do Destino")
         self.biblioteca = AbaBiblioteca(self, self.fila)
@@ -103,6 +107,7 @@ class JanelaPrincipal(QMainWindow):
         self.teia.definir_busca(texto)
 
     def _aba_mudou(self, indice):
+        self.scriptorium.ativar(self.abas.widget(indice) is self.scriptorium)
         self.teia.ativar(self.abas.widget(indice) is self.teia)
         self.mapa.ativar(self.abas.widget(indice) is self.mapa)
 
@@ -242,6 +247,7 @@ class JanelaPrincipal(QMainWindow):
 
     def closeEvent(self, event):
         self.teia.ativar(False)
+        self.scriptorium.encerrar()
         self.fila.encerrar()   # a indexação em andamento continua na próxima abertura
         self.semantico.encerrar()
         self.mapa.salvar_agora()

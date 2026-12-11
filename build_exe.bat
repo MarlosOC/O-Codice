@@ -1,7 +1,8 @@
 @echo off
 REM Gera o executavel do Codice da Campanha: dist\CodiceDaCampanha.exe (arquivo unico).
 REM Rode este arquivo no Windows, na pasta do projeto. Precisa do Python 3.12 instalado
-REM (o moderngl ainda nao tem pacote pronto para o Python 3.14).
+REM (o moderngl ainda nao tem pacote pronto para o Python 3.14) e do Node.js (gera a sala 3D,
+REM o Scriptorium, em assets\sala).
 
 cd /d "%~dp0"
 
@@ -20,6 +21,30 @@ echo Instalando/atualizando as dependencias...
 ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
 ".venv\Scripts\python.exe" -m pip install -r requirements-dev.txt
 if errorlevel 1 goto erro
+
+echo.
+echo Gerando o Scriptorium (a sala 3D, em prototipos\sala-3d)...
+where npm >nul 2>nul
+if errorlevel 1 (
+    echo.
+    echo Nao achei o Node.js ^(npm^). Instale-o em nodejs.org e rode este arquivo de novo.
+    pause
+    exit /b 1
+)
+pushd prototipos\sala-3d
+call npm ci --no-audit --no-fund
+if errorlevel 1 ( popd & goto erro )
+call npm test
+if errorlevel 1 (
+    popd
+    echo.
+    echo Algum teste da sala falhou: o executavel NAO foi gerado.
+    pause
+    exit /b 1
+)
+call npm run build:app
+if errorlevel 1 ( popd & goto erro )
+popd
 
 echo.
 echo Rodando os testes...

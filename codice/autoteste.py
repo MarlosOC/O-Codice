@@ -1,5 +1,6 @@
 """Autoteste do app empacotado: com a variável CODICE_AUTOTESTE=<pasta>, o app abre, confere
-fontes, texturas, ícones e a Teia, grava um relatório (autoteste.json) e capturas na pasta e
+fontes, texturas, ícones, o Scriptorium (a sala 3D: se abriu, com que placa, em quanto tempo e
+com quanta memória) e a Teia, grava um relatório (autoteste.json) e capturas na pasta e
 fecha sozinho. Serve para conferir o .exe sem clicar em nada. Não salva nada nos dados.
 
 Opcionais (use SEMPRE com APPDATA temporário):
@@ -94,9 +95,32 @@ def _mapa(rel, pasta, imagem, janela):
     janela.mapa.grab().save(os.path.join(pasta, "mapa.png"))
 
 
+def memoria_mb():
+    """Memória (conjunto de trabalho, MB) do processo do app e dos processos do Chromium do
+    Scriptorium (QtWebEngineProcess). Só no Windows; fora dele, vazio."""
+    import subprocess
+
+    def somar(filtro):
+        r = subprocess.run(["tasklist", "/FI", filtro, "/FO", "CSV", "/NH"], capture_output=True,
+                           text=True, encoding="cp850", errors="replace")
+        total = 0
+        for linha in r.stdout.splitlines():
+            partes = [p.strip('"') for p in linha.split('","')]
+            if len(partes) >= 5:
+                total += int("".join(c for c in partes[4] if c.isdigit()) or 0)
+        return round(total / 1024)
+    try:
+        return {"app": somar(f"PID eq {os.getpid()}"), "chromium": somar("IMAGENAME eq QtWebEngineProcess.exe")}
+    except OSError:
+        return {}
+
+
 def agendar(app, janela, pasta, inicio):
     os.makedirs(pasta, exist_ok=True)
-    rel = {"aberto_em_s": round(time.perf_counter() - inicio, 2), "dados": dados.data_dir()}
+    # aberto_em_epoch: o instante em que a janela apareceu, para medir de fora o tempo total de
+    # abertura do .exe (que inclui a extração do arquivo único, antes de o Python começar)
+    rel = {"aberto_em_s": round(time.perf_counter() - inicio, 2), "aberto_em_epoch": time.time(),
+           "dados": dados.data_dir()}
 
     def checar_recursos():
         rel["fontes"] = {"titulo": tema.FONTE_TITULO, "texto": tema.FONTE_TEXTO,
@@ -107,8 +131,27 @@ def agendar(app, janela, pasta, inicio):
                          for c in ("personagem", "jogador", "local", "evento", "faccao", "item", "lore")}
         rel["executavel"] = bool(getattr(__import__("sys"), "frozen", False))
         rel["abas"] = [janela.abas.tabText(i) for i in range(janela.abas.count())]
+        esperar_scriptorium(0)
+
+    def esperar_scriptorium(tentativas):
+        s = janela.scriptorium
+        pronta = s.ponte is not None and bool(s.ponte.info)
+        if pronta or s.motivo or tentativas >= 120:      # até 30 s
+            rel["scriptorium"] = {"pronta": pronta, "motivo": s.motivo or ("" if pronta else "tempo esgotado"),
+                                  "info": s.ponte.info if s.ponte else {},
+                                  "pronta_em_s": rel.get("_scriptorium_s"),
+                                  "erros_js": list(s.ponte.erros) if s.ponte else [],
+                                  "memoria_mb": memoria_mb()}
+            janela.grab().save(os.path.join(pasta, "scriptorium.png"))
+            janela.abas.setCurrentWidget(janela.tomo)
+            QTimer.singleShot(300, checar_tomo)
+        else:
+            QTimer.singleShot(250, lambda: esperar_scriptorium(tentativas + 1))
+
+    def checar_tomo():
         janela.grab().save(os.path.join(pasta, "tomo.png"))
-        janela.abas.setCurrentIndex(1)
+        janela.abas.setCurrentWidget(janela.teia)
+        QTimer.singleShot(2700, checar_teia)
 
     def checar_teia():
         teia = janela.teia
@@ -134,11 +177,16 @@ def agendar(app, janela, pasta, inicio):
             import traceback
             rel["erro"] = f"{type(e).__name__}: {e}"
             rel["traceback"] = traceback.format_exc()[-2000:]
+        rel.pop("_scriptorium_s", None)
+        rel["memoria_mb"] = memoria_mb()
+        janela.scriptorium.encerrar()
         with open(os.path.join(pasta, "autoteste.json"), "w", encoding="utf-8") as f:
             json.dump(rel, f, ensure_ascii=False, indent=2)
         janela.fila.encerrar(0)
         janela.semantico.encerrar(0)
         app.exit(0)   # sai sem passar pelo closeEvent: o autoteste não salva nada
 
+    if janela.scriptorium.ponte is not None:
+        janela.scriptorium.ponte.pronta.connect(
+            lambda _: rel.setdefault("_scriptorium_s", round(time.perf_counter() - inicio, 2)))
     QTimer.singleShot(800, checar_recursos)
-    QTimer.singleShot(3500, checar_teia)

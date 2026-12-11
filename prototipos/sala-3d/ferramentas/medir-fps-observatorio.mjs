@@ -2,13 +2,14 @@
 // puder), para comparar versões e níveis de qualidade: com o limite, tudo que cabe em 16 ms
 // marca 60 e não se vê a folga.
 // Uso: node ferramentas/medir-fps-observatorio.mjs [--rotulo antes] [--query "qualidade=media"]
-//      [--cenas 500,500-girando] [--dpr 1,2]
-// Cenas (1920x1080; o pixel ratio vem de --dpr, padrão 1 e 2):
+//      [--cenas 500,500-girando] [--dpr 1,2] [--tamanho 1600x900]
+// Cenas (1920x1080, ou --tamanho; o pixel ratio vem de --dpr, padrão 1 e 2):
 //   era2          a vista inicial com a 2ª era do exemplo (102 estrelas, 124 fios)
 //   500           500 estrelas assentadas, paradas
 //   500-girando   500 estrelas, a câmera girando sem parar
 //   500-escolhida 500 estrelas, uma escolhida (a câmera perto dela, raios ciano)
 //   787           a 3ª era (787 estrelas, 928 fios), assentada
+//   biblioteca    a vista inicial da biblioteca (não entra sem --cenas: compara com o app)
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,7 @@ const rotulo = opcao('rotulo', '');
 const extra = opcao('query', '');
 const dprs = opcao('dpr', '1,2').split(',').map(Number);
 const pedidas = opcao('cenas', null)?.split(',');
+const [largura, altura] = opcao('tamanho', '1920x1080').split('x').map(Number);
 
 const servidor = await createServer({ root: raiz, server: { port: 5196, strictPort: false }, logLevel: 'error' });
 await servidor.listen();
@@ -38,20 +40,21 @@ const cenas = [
   ['500-girando', 'estrelas=500', { girar: true }],
   ['500-escolhida', 'estrelas=500', { escolher: true }],
   ['787', 'pendentes=depois&era=3', {}],
-].filter(([n]) => !pedidas || pedidas.includes(n));
+  ['biblioteca', '', { biblioteca: true }],
+].filter(([n, , o]) => (pedidas ? pedidas.includes(n) : !o.biblioteca));
 
 try {
   if (rotulo) console.log(`== ${rotulo}${extra ? ` (${extra})` : ''}`);
   for (const dpr of dprs) {
-    for (const [nome, query, { girar, escolher }] of cenas) {
-      const p = await navegador.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: dpr });
+    for (const [nome, query, { girar, escolher, biblioteca }] of cenas) {
+      const p = await navegador.newPage({ viewport: { width: largura, height: altura }, deviceScaleFactor: dpr });
       const erros = [];
       p.on('pageerror', (e) => erros.push(e.message));
-      await p.goto(`${url}?observatorio&gpu&${[query, extra].filter(Boolean).join('&')}`);
-      await p.waitForFunction(() => window.__sala?.pronta && window.__sala.observatorio.obs?.constelacao, null, { timeout: 120000 });
+      await p.goto(`${url}?${biblioteca ? '' : 'observatorio&'}gpu&${[query, extra].filter(Boolean).join('&')}`);
+      await p.waitForFunction((b) => window.__sala?.pronta && (b || window.__sala.observatorio.obs?.constelacao), biblioteca, { timeout: 120000 });
       // a física para depois de assentar: mede-se a constelação parada (o pior caso, organizando,
       // tem um teto de tempo por quadro)
-      await p.evaluate(() => window.__sala.observatorio.obs.constelacao.assentarJa());
+      if (!biblioteca) await p.evaluate(() => window.__sala.observatorio.obs.constelacao.assentarJa());
       if (escolher) {
         await p.evaluate(() => {
           const c = window.__sala.observatorio.obs.constelacao;
@@ -79,9 +82,9 @@ try {
         amostras.push(await p.evaluate(() => window.__sala.fps));
       }
       const media = amostras.reduce((a, b) => a + b, 0) / amostras.length;
-      const info = await p.evaluate(() => ({ n: window.__sala.observatorio.obs.constelacao.n, chamadas: window.__sala.renderer.info.render.calls, gpu: window.__sala.gpu }));
+      const info = await p.evaluate(() => ({ n: window.__sala.observatorio.obs?.constelacao?.n ?? 0, chamadas: window.__sala.renderer.info.render.calls, gpu: window.__sala.gpu }));
       const passes = Object.entries(info.gpu?.passes ?? {})
-        .filter(([n]) => n.startsWith('obs'))
+        .filter(([n]) => biblioteca || n.startsWith('obs'))
         .map(([n, ms]) => `${n.replace('obs: ', '')} ${ms.toFixed(2)}`)
         .join(' · ');
       console.log(

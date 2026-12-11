@@ -28,7 +28,19 @@ do protótipo, capturas das telas mexidas, CHANGELOG, commit, resumo. Depois, PA
 - A cópia dos dados do usuário (`public/usuario/`) nunca entra no build. Hoje o `vite build` a
   copia para `dist/usuario/`; isso precisa sair antes de tudo.
 
-## Fase 1: a sala numa aba
+## Fase 1: a sala numa aba (feita em 11/12/2026)
+
+> Resultado: a aba se chama "Scriptorium", é a primeira, e o app abre nela.
+> - A convivência com a Teia em OpenGL foi resolvida com o Qt Quick em OpenGL; a ordem das fases
+>   não muda.
+> - O .exe foi de 57,9 para 178,9 MB. A janela aparece em 3,6 s (antes, 2,0 s), e a sala fica
+>   pronta em 7,1 s.
+> - O desempenho no app é o mesmo do Chrome no Observatório (3,5 ms de GPU com 500 estrelas).
+>   Na biblioteca, o app gasta 0,8 ms a mais de GPU.
+> - O interceptador do QtWebEngine não vê todo pedido. A regra de rede vale pelas trancas do
+>   Chromium (DNS desligado e proxy fechado), testadas.
+> - Detalhes no CHANGELOG do protótipo.
+
 
 - **Dependência**: `PySide6-Addons` (QtWebEngine) passa a fazer parte do .exe.
 - **Arquivos da sala**: o `vite build` gera os arquivos da página, e o app os serve pelo esquema

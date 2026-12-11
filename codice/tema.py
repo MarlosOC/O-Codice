@@ -41,6 +41,10 @@ TEIA_APAGADO = "#3a2e24"
 TEIA_TEXTO = TEXTO_COURO
 TEIA_TEXTO_FRACO = "#7d6a52"
 
+# Scriptorium: a sala 3D (o fundo antes de a página desenhar, e os avisos sobre ele)
+SALA_FUNDO = "#050403"
+SALA_TEXTO = TEXTO_COURO_SUAVE
+
 # Mapa: a mesa escura em volta da imagem e as tintas das marcações
 MAPA_FUNDO = "#1c130e"
 MAPA_TINTAS = [

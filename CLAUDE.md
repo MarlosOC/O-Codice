@@ -16,7 +16,8 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
 ## Ambiente
 - Python 3.12 num venv local: `.venv` (o moderngl não tem wheel para 3.14 no Windows).
   Criar: `py -3.12 -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements-dev.txt`.
-- `requirements.txt`: só o que vai no .exe (PySide6-Essentials, moderngl, numpy).
+- `requirements.txt`: só o que vai no .exe (PySide6-Essentials, PySide6-Addons/QtWebEngine, moderngl,
+  numpy, PyMuPDF). Node.js: gera a sala 3D (`npm run build:app` em `prototipos/sala-3d`).
   `requirements-dev.txt`: Pillow (gerar texturas), pytest, PyInstaller.
 - Rodar: `.venv\Scripts\python main.py`. Testes: `.venv\Scripts\python -m pytest`.
 
@@ -37,7 +38,8 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
   Opcionais: `CODICE_AUTOTESTE_PDFS=<pasta>` (adiciona e indexa PDFs de exemplo, busca, abre o
   leitor) e `CODICE_AUTOTESTE_ORACULO=1` (embeddings + uma pergunta, se o Ollama responder).
   `CODICE_SEM_OCR=1` faz o app agir como se o Tesseract não estivesse instalado.
-- O .exe tem ~55 MB (o PyMuPDF responde por ~20 MB) e abre em 3 a 4 s. Se o .exe em `dist\`
+- O .exe tem ~179 MB (o Chromium do QtWebEngine responde por ~120; o PyMuPDF por ~20): a janela
+  aparece em ~3,6 s e a sala fica pronta em ~7 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). Se o .exe em `dist\`
   estiver aberto (o usuário usa!), gere em outra pasta (`--distpath dist_novo`) — nunca feche o
   app do usuário.
 
@@ -102,6 +104,26 @@ Regras:
 - Variáveis úteis: `CODICE_TEIA_2D=1` força a Teia 2D; `CODICE_FPS=1` mostra o tempo por quadro.
 - `QWidget.grab()` da janela não mostra os nomes da Teia OpenGL; para conferir, use
   `grabFramebuffer()` do widget ou uma captura real da tela.
+
+## Scriptorium (aba da sala 3D; plano em `docs/plano-sala-no-app.md`)
+- A sala 3D (biblioteca + Observatório) é o build de `prototipos/sala-3d` (`npm run build:app` →
+  `assets/sala/`, fora do git), aberto num QWebEngineView (`codice/sala/`): `web.py` (regras puras:
+  arquivo de cada endereço `codice://sala/...`, tipos, trancas de rede), `motor.py` (esquema,
+  perfil em `%APPDATA%\CodiceDaCampanha\sala\`, página que só navega na sala), `ponte.py`
+  (QWebChannel; tudo em texto JSON), `aba.py`. Do lado da página: `src/app.js` (`?app`).
+- `motor.preparar_antes_do_qapp()` roda ANTES do QApplication (esquema, AA_ShareOpenGLContexts e o
+  Qt Quick em OpenGL — sem isso, com a Teia em QOpenGLWidget na mesma janela, a página fica com
+  innerWidth 0 e a tela preta).
+- REDE: além do interceptador (que NÃO vê navegações nem pedidos http da página), o Chromium roda
+  com DNS desligado (`--host-resolver-rules`) e proxy numa porta fechada; `tests/test_sala.py`
+  prova com uma porta local que escuta (e um controle sem trancas).
+- Nos testes, `CODICE_SEM_SALA=1` (conftest) desliga o Scriptorium; `test_sala.py` liga num
+  subprocesso. `CODICE_SALA_QUERY` acrescenta parâmetros à página (ex.: `observatorio&gpu`).
+- Medir: `ferramentas/medir_scriptorium.py` (no app, sem vsync) contra
+  `medir-fps-observatorio.mjs --tamanho 1600x900 --dpr 1 --cenas biblioteca,500` (Chrome);
+  `ferramentas/medir_abertura.py <exe>` (tempo até a janela, com a extração do arquivo único).
+- Capturas: `QWidget.grab()` da janela mostra a sala; NUNCA capture a tela (pega o que estiver
+  por cima, inclusive o que o usuário estiver fazendo).
 
 ## Mapa (aba "Mapa")
 - `codice/mapa/`: `blocos.py` (a imagem é lida UMA vez na importação e cortada em blocos JPEG de

@@ -170,7 +170,7 @@ def test_renomear(janela, monkeypatch):
 
 
 def test_teia_e_painel(janela):
-    janela.abas.setCurrentIndex(1)
+    janela.abas.setCurrentWidget(janela.teia)
     teia = janela.teia
     assert teia.grafo.ids == ["a1", "a2"] and teia.grafo.pares == [("a1", "a2")]
     teia.vista.selecionar("a1")
@@ -179,7 +179,7 @@ def test_teia_e_painel(janela):
     assert "Aldric" in textos and "1 laço" in textos
     teia.vista.selecionar(None)
     assert "teia do destino" in [l.text() for l in teia.painel.findChildren(QLabel)]
-    janela.abas.setCurrentIndex(0)
+    janela.abas.setCurrentWidget(janela.tomo)
     assert not teia.vista._timer.isActive()
 
 
@@ -258,9 +258,9 @@ def test_ficha_de_pj(janela):
     forte = Ficha(janela, c.entrada("a2"))
     assert "terra natal de" in [l.text() for l in forte.findChildren(QLabel)]
     forte.close()
-    janela.abas.setCurrentIndex(1)
+    janela.abas.setCurrentWidget(janela.teia)
     assert ("a2", "p1") in janela.teia.grafo.pares and janela.teia.grafo.escala[janela.teia.grafo.indice["p1"]] == 1.4
-    janela.abas.setCurrentIndex(0)
+    janela.abas.setCurrentWidget(janela.tomo)
 
 
 def test_tipos_no_editor_e_legenda_da_teia(janela):
@@ -302,10 +302,10 @@ def test_abrir_ficha_pela_teia_entrega_a_entrada_de_verdade(janela, monkeypatch)
     from codice.ui.ficha import Ficha
     abertas = {}
     monkeypatch.setattr(Ficha, "show", lambda self: abertas.setdefault("ficha", self))
-    janela.abas.setCurrentIndex(1)
+    janela.abas.setCurrentWidget(janela.teia)
     janela.teia.vista.selecionar("a1")
     janela.teia.painel.abrir_ficha.emit(janela.codice.entrada("a1"))   # botão "Abrir ficha completa"
     assert abertas.pop("ficha").entrada is janela.codice.entrada("a1")
     janela.teia.vista.abrir.emit("a1")                                 # duplo clique no nó
     assert abertas.pop("ficha").entrada is janela.codice.entrada("a1")
-    janela.abas.setCurrentIndex(0)
+    janela.abas.setCurrentWidget(janela.tomo)

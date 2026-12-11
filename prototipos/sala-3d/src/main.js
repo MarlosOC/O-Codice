@@ -23,9 +23,20 @@ import { criarTravessia } from './travessia.js';
 import { carregarDadosDoUsuario, eraDoUsuario } from './dados-usuario.js';
 import { criarLacosPendentes, CHAVE_LACOS } from './lacos-pendentes.js';
 import dados from '../data/exemplo.json';
+import { noApp, conectarPonte, enviar, infoWebgl2, repassarErros, medirQuadros } from './app.js';
 
 const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
+
+// dentro do app (aba Scriptorium): a ponte com o Qt, e os erros vão para ele
+repassarErros();
+await conectarPonte();
+// sem WebGL 2 o three.js não desenha: avisa o app (que mostra um aviso no lugar) e para aqui
+const webgl = infoWebgl2();
+if (!webgl) {
+  enviar('avisarSemWebgl', 'O navegador embutido não conseguiu criar um contexto WebGL 2.');
+  throw new Error('sem WebGL 2');
+}
 // nível de qualidade (alta, média, baixa): as duas salas; o seletor fica na barra de baixo
 const qualidade = criarQualidade({ params });
 
@@ -170,6 +181,8 @@ let tempoFixo = params.has('t') ? parseFloat(params.get('t')) : null; // captura
 let quadros = 0;
 
 function quadro(agora) {
+  // a vista do app pode começar com tamanho zero (antes de a janela aparecer): não desenha
+  if (!window.innerWidth || !window.innerHeight) return;
   relogio.update(agora);
   const dt = Math.min(relogio.getDelta(), 0.1); // depois de uma pausa, não dá salto
   tempo = tempoFixo ?? tempo + dt;
@@ -180,6 +193,7 @@ function quadro(agora) {
     quadros++;
     if (quadros >= 3 && travessia.estavel && !window.__sala.pronta) {
       window.__sala.pronta = true;
+      avisarApp();
       contarPendentes();
     }
     return;
@@ -194,10 +208,23 @@ function quadro(agora) {
   quadros++;
   if (quadros >= 3 && travessia.estavel && !window.__sala.pronta) {
     window.__sala.pronta = true;
+    avisarApp();
     if (!params.has('estresse')) contarPendentes();
     // monta o Observatório em segundo plano, quando o navegador estiver ocioso
     if (!params.has('observatorio')) (window.requestIdleCallback || setTimeout)(() => travessia.preparar(), { timeout: 2500 });
   }
+}
+
+// o app fica sabendo que a sala está de pé (e em que placa)
+function avisarApp() {
+  if (!noApp) return;
+  enviar('avisarPronta', {
+    ...webgl,
+    pixelRatio: renderer.getPixelRatio(),
+    tamanho: [window.innerWidth, window.innerHeight],
+    qualidade: qualidade.atual,
+    segundos: performance.now() / 1000,
+  });
 }
 
 // pausa quando a janela fica oculta
@@ -265,6 +292,8 @@ window.__sala = {
   modelosTrocados, // peças que viraram modelo glTF
   observatorio: travessia,
   qualidade,
+  // mede os quadros por alguns segundos; no app, o resultado também vai pela ponte
+  medirQuadros: (segundos = 5) => medirQuadros(segundos, () => ({ gpu: cronometroDaPagina(renderer)?.resultado ?? null, oculta: document.hidden })),
   lacos,
   eras,
 };
