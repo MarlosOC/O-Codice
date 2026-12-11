@@ -343,93 +343,126 @@ function materialPaginas() {
 
 // ---------------------------------------------------------------- malhas
 // arrumacao: { livros: [{ volume, tema, x, y, z }] } (de acervo.arrumar)
+// refazer(arrumacao) monta as malhas de novo, no mesmo grupo e com o mesmo objeto (os outros
+// módulos guardam este): quando os dados mudam e um volume surge ou some.
 export async function criarLivros(arrumacao, renderer) {
   const grupo = new THREE.Group();
   grupo.name = 'livros';
   const couro = texturasCouro();
   const [deco] = await Promise.all([criarDecoracao(TEMAS), texturasProntas()]);
   const paginas = materialPaginas();
+  const materiaisTema = new Map(); // chave do tema -> material do couro (o mesmo a cada montagem)
 
-  const porVolume = new Map(); // id do volume -> estado
-  const pecasTema = new Map(); // chave do tema -> { geometria, couro, paginas } (livro aberto)
-  const estados = [];
-  const malhas = [];
-  const total = arrumacao.livros.length;
+  let porVolume = new Map(); // id do volume -> estado
+  let pecasTema = new Map(); // chave do tema -> { geometria, couro, paginas } (livro aberto)
+  let estados = [];
+  let malhas = [];
+  let caixas = null;
+  let sombras = null;
 
-  // caixas invisíveis para o raio do mouse (e o zoom): uma por livro
-  const caixas = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, total));
-  caixas.count = total;
-  caixas.name = 'livros-caixas';
-  caixas.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  caixas.userData.livros = [];
-  grupo.add(caixas);
-  // As sombras saem dessas mesmas caixas, não da geometria detalhada: a sombra só é desenhada
-  // em 8 passes por quadro (luar + as 6 faces da vela + a câmera), e com ~5.000 triângulos por
-  // livro a estante cheia passava de 10 milhões. A caixa só escreve no mapa de sombra
-  // (colorWrite/depthWrite desligados na vista); a sombra usa as faces de trás, então o próprio
-  // livro, dentro da caixa, não fica sombreado por ela. Mesma matriz das caixas (atributo único).
-  const sombras = new THREE.InstancedMesh(caixas.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, total));
-  sombras.instanceMatrix = caixas.instanceMatrix;
-  sombras.count = total;
-  sombras.name = 'livros-sombras';
-  sombras.castShadow = true;
-  sombras.frustumCulled = false;
-  sombras.raycast = () => {};
-  grupo.add(sombras);
-
-  for (const tema of TEMAS) {
-    const doTema = arrumacao.livros.filter((l) => l.tema.chave === tema.chave);
-    if (!doTema.length) continue;
-    const geo = geometriaLivro(tema).clone();
-    const n = doTema.length;
-    const aVariacao = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-    const aLivro = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
-    const aDestaque = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-    aDestaque.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('aVariacao', aVariacao);
-    geo.setAttribute('aLivro', aLivro);
-    geo.setAttribute('aDestaque', aDestaque);
-    const mc = materialCouro(tema, deco, couro, renderer);
-    const med = geometriaLivro(tema).userData.medidas;
-    mc.userData.uniforms.capaZ.value.set(med.capa.z0, med.capa.z1);
-    const malha = new THREE.InstancedMesh(geo, [mc, paginas], n);
-    malha.name = `livros-${tema.chave}`;
-    malha.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    malha.castShadow = false; // quem projeta a sombra é a caixa (ver "sombras")
-    malha.receiveShadow = true;
-    malha.raycast = () => {}; // o raio testa as caixas
-    pecasTema.set(tema.chave, { geometria: geo, couro: mc, paginas, medidas: med });
-    const largFoto = 1 - (med.capa.z1 - med.capa.z0) / CONFIG.livros.couro.metros; // a capa cabe na foto
-    doTema.forEach((l, i) => {
-      // sorteio por volume: sempre o mesmo para o mesmo volume
-      const rnd = aleatorio(hashTexto(l.volume.id));
-      aVariacao.setXYZW(i, rnd(), rnd(), rnd() * Math.max(0, largFoto), rnd());
-      aLivro.setXYZW(i, Math.min(NUMERAIS.total, l.volume.era) - 1, Math.min(NUMERAIS.total, l.volume.numero) - 1, rnd(), rnd() * 100);
-      const k = estados.length;
-      const e = {
-        livro: l,
-        malha,
-        indice: i,
-        caixa: k,
-        base: new THREE.Vector3(),
-        // pequenas irregularidades: nem todo volume está perfeitamente alinhado
-        giro: (rnd() - 0.5) * 0.02,
-        recuoExtra: (rnd() - 0.5) * 0.012,
-        medida: new THREE.Vector3(tema.espessura, tema.altura, tema.profundidade),
-        desloc: new THREE.Vector3(),
-        deslocAlvo: new THREE.Vector3(),
-        destaque: 0,
-        destaqueAlvo: 0,
-        escondido: false,
-        sujo: true,
-      };
-      caixas.userData.livros[k] = l;
-      porVolume.set(l.volume.id, e);
-      estados.push(e);
-    });
-    malhas.push(malha);
-    grupo.add(malha);
+  function desmontar() {
+    for (const m of malhas) {
+      m.removeFromParent();
+      m.geometry.dispose();
+      m.dispose();
+    }
+    if (caixas) {
+      for (const o of [...grupo.children]) o.removeFromParent();
+      caixas.geometry.dispose(); // as sombras usam a mesma geometria
+      caixas.material.dispose();
+      sombras.material.dispose();
+      caixas.dispose();
+    }
   }
+
+  function montar(arrumacao) {
+    desmontar();
+    porVolume = new Map();
+    pecasTema = new Map();
+    estados = [];
+    malhas = [];
+    const total = arrumacao.livros.length;
+
+    // caixas invisíveis para o raio do mouse (e o zoom): uma por livro
+    caixas = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, total));
+    caixas.count = total;
+    caixas.name = 'livros-caixas';
+    caixas.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    caixas.userData.livros = [];
+    grupo.add(caixas);
+    // As sombras saem dessas mesmas caixas, não da geometria detalhada: a sombra só é desenhada
+    // em 8 passes por quadro (luar + as 6 faces da vela + a câmera), e com ~5.000 triângulos por
+    // livro a estante cheia passava de 10 milhões. A caixa só escreve no mapa de sombra
+    // (colorWrite/depthWrite desligados na vista); a sombra usa as faces de trás, então o próprio
+    // livro, dentro da caixa, não fica sombreado por ela. Mesma matriz das caixas (atributo único).
+    sombras = new THREE.InstancedMesh(caixas.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), Math.max(1, total));
+    sombras.instanceMatrix = caixas.instanceMatrix;
+    sombras.count = total;
+    sombras.name = 'livros-sombras';
+    sombras.castShadow = true;
+    sombras.frustumCulled = false;
+    sombras.raycast = () => {};
+    grupo.add(sombras);
+
+    for (const tema of TEMAS) {
+      const doTema = arrumacao.livros.filter((l) => l.tema.chave === tema.chave);
+      if (!doTema.length) continue;
+      const geo = geometriaLivro(tema).clone();
+      const n = doTema.length;
+      const aVariacao = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      const aLivro = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+      const aDestaque = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+      aDestaque.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aVariacao', aVariacao);
+      geo.setAttribute('aLivro', aLivro);
+      geo.setAttribute('aDestaque', aDestaque);
+      const med = geo.userData.medidas;
+      if (!materiaisTema.has(tema.chave)) {
+        const novo = materialCouro(tema, deco, couro, renderer);
+        novo.userData.uniforms.capaZ.value.set(med.capa.z0, med.capa.z1);
+        materiaisTema.set(tema.chave, novo);
+      }
+      const mc = materiaisTema.get(tema.chave);
+      const malha = new THREE.InstancedMesh(geo, [mc, paginas], n);
+      malha.name = `livros-${tema.chave}`;
+      malha.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      malha.castShadow = false; // quem projeta a sombra é a caixa (ver "sombras")
+      malha.receiveShadow = true;
+      malha.raycast = () => {}; // o raio testa as caixas
+      pecasTema.set(tema.chave, { geometria: geo, couro: mc, paginas, medidas: med });
+      const largFoto = 1 - (med.capa.z1 - med.capa.z0) / CONFIG.livros.couro.metros; // a capa cabe na foto
+      doTema.forEach((l, i) => {
+        // sorteio por volume: sempre o mesmo para o mesmo volume
+        const rnd = aleatorio(hashTexto(l.volume.id));
+        aVariacao.setXYZW(i, rnd(), rnd(), rnd() * Math.max(0, largFoto), rnd());
+        aLivro.setXYZW(i, Math.min(NUMERAIS.total, l.volume.era) - 1, Math.min(NUMERAIS.total, l.volume.numero) - 1, rnd(), rnd() * 100);
+        const k = estados.length;
+        const e = {
+          livro: l,
+          malha,
+          indice: i,
+          caixa: k,
+          base: new THREE.Vector3(),
+          // pequenas irregularidades: nem todo volume está perfeitamente alinhado
+          giro: (rnd() - 0.5) * 0.02,
+          recuoExtra: (rnd() - 0.5) * 0.012,
+          medida: new THREE.Vector3(tema.espessura, tema.altura, tema.profundidade),
+          desloc: new THREE.Vector3(),
+          deslocAlvo: new THREE.Vector3(),
+          destaque: 0,
+          destaqueAlvo: 0,
+          escondido: false,
+          sujo: true,
+        };
+        caixas.userData.livros[k] = l;
+        porVolume.set(l.volume.id, e);
+        estados.push(e);
+      });
+      malhas.push(malha);
+      grupo.add(malha);
+    }
+  }
+  montar(arrumacao);
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -463,8 +496,19 @@ export async function criarLivros(arrumacao, renderer) {
 
   return {
     grupo,
-    malhas,
+    get malhas() {
+      return malhas;
+    },
+    get total() {
+      return estados.length;
+    },
     decoracao: deco,
+    /** monta tudo de novo com outra arrumação (volumes que surgiram ou sumiram) */
+    refazer(arr) {
+      montar(arr);
+      posicionar(arr);
+      tocadas.clear();
+    },
     // livro atingido por um raio (intersecção do Raycaster) ou null
     livroDe(hit) {
       if (!hit || hit.object !== caixas || hit.instanceId === undefined) return null;

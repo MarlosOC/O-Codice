@@ -13,8 +13,12 @@ import json
 import os
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import exemplo_da_sala  # noqa: E402
 
 
 def abrir_uma_vez(exe, extra_env=None, limite=120):
@@ -22,6 +26,7 @@ def abrir_uma_vez(exe, extra_env=None, limite=120):
         appdata = os.path.join(tmp, "appdata")
         pasta = os.path.join(tmp, "autoteste")
         os.makedirs(appdata)
+        exemplo_da_sala.gravar(appdata, "eras")   # a sala com as oito eras do exemplo
         env = dict(os.environ, APPDATA=appdata, CODICE_AUTOTESTE=pasta, **(extra_env or {}))
         inicio = time.time()
         proc = subprocess.Popen([exe], env=env)

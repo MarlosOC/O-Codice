@@ -13,7 +13,8 @@ import { CONFIG } from './config.js';
 import { categoria, TIPOS_LACO } from './modelo.js';
 import { criarConstelacao } from './constelacao.js';
 import { teiaDeEntradas, capituloMaisRecente, resumoDoAssunto, lacosDoAssunto, assuntoDe } from './teia-dados.js';
-import { criarBusca } from './interface.js';
+import { criarBusca, criarAviso } from './interface.js';
+import { AVISO_LACOS_NO_APP } from './app.js';
 import { gerarCampanha } from './teia-exemplo.js';
 import { romano } from './acervo.js';
 import { paragrafos } from './escrita.js';
@@ -39,8 +40,9 @@ const isolar = (e) => {
 };
 
 /** cam: a câmera do Observatório (obs-camera.js); abrirNoLivro(id da inscrição);
- *  temLivro(id) diz se a inscrição está num livro da estante. */
-export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra, abrirNoLivro, temLivro }) {
+ *  temLivro(id) diz se a inscrição está num livro da estante. somenteLeitura (no app, por
+ *  enquanto): os laços pendentes não são pedidos; um aviso diz onde decidi-los. */
+export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra, abrirNoLivro, temLivro, somenteLeitura = false }) {
   const C = CONFIG.observatorio.constelacao;
   const N = C.nomes;
   // ?estrelas=N: uma campanha fictícia de teste, fora dos livros e sem laços pendentes
@@ -49,7 +51,8 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     ? [{ numero: 0, nome: `Teste (${nTeste} estrelas)`, entradas: gerarCampanha({ n: nTeste }).entries, semLivros: true }]
     : eras.filter((e) => e.entradas?.length);
   // ?pendentes=depois: abre a Teia sem pedir a decisão (capturas da constelação)
-  const pedirDecisao = !(nTeste > 0) && params.get('pendentes') !== 'depois';
+  const pedirDecisao = !(nTeste > 0) && params.get('pendentes') !== 'depois' && !somenteLeitura;
+  const aviso = somenteLeitura ? criarAviso('obs-aviso') : null;
 
   let constelacao = null;
   let era = null;
@@ -58,6 +61,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
   let tamanho = [1920, 1080];
   let sujo = false; // os dados da era mudaram (capítulo escrito) desde que a constelação foi feita
   let decidindoAqui = false;
+  const posicoesPorEra = new Map(); // número da era -> posições da física (a constelação volta como estava)
   lacos.aoMudar(() => {
     if (!decidindoAqui) sujo = true;
   });
@@ -75,7 +79,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
   function construir(nova, { visivel = 1 } = {}) {
     era = nova;
     entradasEra = era.semLivros ? era.entradas : lacos.entradasDaEra(era);
-    constelacao = criarConstelacao(teiaDeEntradas(entradasEra), { semente: 20261210 + era.numero });
+    constelacao = criarConstelacao(teiaDeEntradas(entradasEra), { semente: 20261210 + era.numero, posicoes: posicoesPorEra.get(era.numero) });
     constelacao.redimensionar(...tamanho);
     if (params.has('t')) constelacao.assentarJa();
     constelacao.definirVisivel(visivel, true);
@@ -90,6 +94,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     if (!nova || (nova === era && !sujo)) return;
     soltarEscolha();
     if (constelacao) {
+      posicoesPorEra.set(era.numero, constelacao.posicoesFisicas());
       constelacao.definirVisivel(0);
       sumindo.push(constelacao);
     }
@@ -387,6 +392,39 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
 
   if (erasTeia.length) construir(eraInicial());
 
+  // ---------------------------------------------------------------- dados novos (app)
+  // As eras (a mesma lista da biblioteca) já foram trocadas. Na tela, a constelação se refaz
+  // na hora (as estrelas que continuam ficam onde estavam, e a escolhida continua escolhida);
+  // fora dela, na próxima entrada no Observatório.
+  function refazer() {
+    const alvo = erasTeia.find((e) => e.numero === era?.numero) || eraInicial();
+    if (!alvo) {
+      // nenhuma era com inscrições: a constelação some
+      soltarEscolha();
+      if (constelacao) {
+        constelacao.definirVisivel(0);
+        sumindo.push(constelacao);
+      }
+      constelacao = null;
+      era = null;
+      busca.recarregar([]);
+      desenharSeletor();
+      sujo = false;
+      return;
+    }
+    const escolhido = constelacao?.escolhida >= 0 ? constelacao.nos[constelacao.escolhida].id : null;
+    trocarEra(alvo.numero);
+    const j = escolhido !== null ? constelacao.indiceDe(escolhido) : -1;
+    if (j >= 0) escolher(j);
+  }
+  function atualizarDados(naTela) {
+    if (nTeste > 0) return;
+    erasTeia.splice(0, erasTeia.length, ...eras.filter((e) => e.entradas?.length));
+    sujo = true;
+    if (naTela && !pendentes.length) refazer();
+    else desenharSeletor();
+  }
+
   return {
     get constelacao() {
       return constelacao;
@@ -395,6 +433,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
       return era;
     },
     erasTeia,
+    atualizarDados,
     atualizar,
     rotular,
     trocarEra,
@@ -413,7 +452,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     },
     /** ao começar a entrar no Observatório: com laços pendentes, a Teia fica escondida */
     antesDeEntrar() {
-      if (sujo && era) trocarEra(era.numero);
+      if (sujo) refazer();
       // os da era que vai aparecer primeiro; depois os das outras, na ordem das eras
       const todos = pedirDecisao ? lacos.todos() : [];
       pendentes = [...todos.filter((x) => x.era === era?.numero), ...todos.filter((x) => x.era !== era?.numero)];
@@ -422,6 +461,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     /** já no Observatório: pede a decisão sobre os laços pendentes */
     aoChegar() {
       if (pendentes.length) abrirPendentes();
+      else if (aviso && lacos.total > 0) aviso(AVISO_LACOS_NO_APP, 6000);
     },
     /** ao sair: a escolha e a busca se desfazem */
     aoSair() {

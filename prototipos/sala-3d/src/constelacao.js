@@ -165,7 +165,10 @@ const FRAG_FIO = /* glsl */ `
 
 // ---------------------------------------------------------------- a constelação
 /** teia: { nos: [{ id, name, category, pj? }], arestas: [{ a, b, tipo }] } (teia-dados.js) */
-export function criarConstelacao(teia, { semente = 20261210 } = {}) {
+// posicoes (opcional): Map(id -> [x, y, z]) da física de uma constelação anterior
+// (posicoesFisicas()): as estrelas que continuam começam onde estavam, e só as novas sorteiam
+// lugar. Assim, refazer a constelação com os dados novos não embaralha o céu.
+export function criarConstelacao(teia, { semente = 20261210, posicoes = null } = {}) {
   const C = CONFIG.observatorio.constelacao;
   const E = C.estrela, F = C.fio, P = C.pulso, RS = C.respirar, S = C.selecao, T = C.tecer;
   const centro = new THREE.Vector3(...CONFIG.observatorio.centro);
@@ -180,6 +183,11 @@ export function criarConstelacao(teia, { semente = 20261210 } = {}) {
   const arestas = teia.arestas.filter((a) => indice.has(a.a) && indice.has(a.b)).map((a) => ({ ...a }));
   const lacos = arestas.map((a) => [indice.get(a.a), indice.get(a.b)]);
   const grafo = criarGrafo(rnd);
+  if (posicoes?.size) {
+    // o grafo guarda as posições dos ids que já conhecia (teia-fisica.reconstruir)
+    grafo.ids = [...posicoes.keys()];
+    grafo.pos = new Float64Array(grafo.ids.flatMap((id) => posicoes.get(id)));
+  }
   grafo.reconstruir(ids, arestas.map((a) => [a.a, a.b]));
   // fios que saem de cada estrela (índices em arestas)
   let fiosDe = [];
@@ -341,7 +349,9 @@ export function criarConstelacao(teia, { semente = 20261210 } = {}) {
   const mundo = new Float32Array(n * 3); // posição de cada estrela na sala (sem a respiração)
   let escala = null;
   const cS = [0, 0, 0];
-  let passos = 0;
+  // herdando o lugar da maioria das estrelas, a física começa morna, como ao tecer um laço
+  const herdadas = posicoes ? ids.filter((id) => posicoes.has(id)).length : 0;
+  let passos = herdadas > n / 2 ? T.reaquecer : 0;
   let assentada = n < 2;
 
   const fisica = { ...FISICA, limite: C.limite };
@@ -601,6 +611,10 @@ export function criarConstelacao(teia, { semente = 20261210 } = {}) {
       return alvo.fromArray(pos, 3 * i);
     },
     indiceDe: (id) => indice.get(id) ?? -1,
+    /** posições na física (para a próxima constelação da mesma era começar delas) */
+    posicoesFisicas() {
+      return new Map(ids.map((id, k) => [id, [grafo.pos[3 * k], grafo.pos[3 * k + 1], grafo.pos[3 * k + 2]]]));
+    },
     vizinhasDe: (i) => [...new Set(fiosDe[i].flatMap((f) => lacos[f]))].filter((j) => j !== i),
     get escolhida() {
       return escolhida;

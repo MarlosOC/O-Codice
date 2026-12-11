@@ -178,18 +178,63 @@ if not ok:
     print(json.dumps({"pular": motivo})); sys.exit(0)
 from PySide6.QtCore import QTimer, Qt
 from codice.sala.aba import AbaScriptorium
-aba = AbaScriptorium(); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+from codice.ui.estado import Codice
+def ent(id_, cat, nome, **extra):
+    return {"id": id_, "category": cat, "name": nome, "summary": "", "tags": [], "related": [], "log": [],
+            "createdAt": "2026-01-01T10:00:%02d" % len(id_), **extra}
+# dados de exemplo: duas eras (a I sem o campo "era"), um assunto com dois capítulos
+codice = Codice({"title": "Teste", "eras": [{"numero": 2, "nome": "Era das Cinzas"}], "entries": [
+    ent("a1", "personagem", "Aldric"), ent("a2", "local", "Forte"),
+    ent("b1", "personagem", "Guthos", era=2), ent("b22", "personagem", "Guthos", era=2, assunto="b1")]})
+aba = AbaScriptorium(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
 aba.resize(800, 450); aba.show()
 rel = {}
+ESTADO = '''JSON.stringify({
+  eras: window.__sala.eras.map((e) => [e.numero, e.nome, e.entradas.map((x) => x.id)]),
+  volumes: window.__sala.arrumacao.livros.map((l) => l.volume.id).sort(),
+  malhas: window.__sala.livros.total,
+  resumo: window.__sala.livros.pecasDe('1-personagem-1').livro.volume.capitulos[0].resumo,
+  leitura: window.__sala.somenteLeitura, sinc: window.__sala.sincronizacoes })'''
 def fim(motivo=None):
     rel.update(motivo=motivo or aba.motivo, erros=aba.ponte.erros, carregada=aba.carregada,
+               leituras=aba.ponte.leituras, envios=aba.ponte.envios,
                pasta=os.path.isdir(os.path.join(os.environ["APPDATA"], "CodiceDaCampanha", "sala")))
     aba.encerrar()
     print(json.dumps(rel)); app.quit()
+def estado(chave, depois):
+    aba.pagina.runJavaScript(ESTADO, 0, lambda r: (rel.__setitem__(chave, json.loads(r)), depois()))
+def esperar_sinc(n, depois, k=0):
+    aba.pagina.runJavaScript("window.__sala.sincronizacoes", 0, lambda v: depois() if (v or 0) >= n or k > 200
+                             else QTimer.singleShot(50, lambda: esperar_sinc(n, depois, k + 1)))
+def esperar_js(cond, depois, k=0):
+    aba.pagina.runJavaScript(f"!!({cond})", 0, lambda ok: depois() if ok or k > 600
+                             else QTimer.singleShot(50, lambda: esperar_js(cond, depois, k + 1)))
+def mudar_texto():
+    # só o texto muda (nenhum volume surge): o volume é atualizado no lugar, sem refazer as malhas
+    codice.entrada("a1")["summary"] = "Cavaleiro exilado."
+    codice.salvar()
+    esperar_sinc(2, lambda: estado("texto", abrir_livro))
+def abrir_livro():
+    aba.pagina.runJavaScript("window.__sala.interacoes.leitura.abrir('1-personagem-1')")
+    esperar_js("window.__sala.interacoes.leitura.fase === 'lendo'", mudar_com_livro)
+def mudar_com_livro():
+    # com o livro aberto, a estante espera: o livro não muda debaixo de quem lê
+    codice.entrada("a1")["summary"] = "De volta ao forte."
+    codice.salvar()
+    esperar_sinc(3, lambda: estado("com_livro", fechar_livro))
+def fechar_livro():
+    aba.pagina.runJavaScript("window.__sala.interacoes.leitura.sair()")
+    esperar_js("!window.__sala.interacoes.leitura.ativa", lambda: estado("livro_fechado", fim))
+def mudar_volumes():
+    # dois salvamentos seguidos viram um envio só; o item na Era das Cinzas abre um volume novo
+    codice.entradas.append(ent("c1", "item", "Lâmina", era=2))
+    codice.salvar()
+    codice.salvar()
+    esperar_sinc(1, lambda: estado("volume_novo", mudar_texto))
 def pronta(info):
     rel["info"] = info
     aba.pagina.runJavaScript("JSON.stringify([innerWidth, innerHeight, !!window.__sala.pronta])", 0,
-                             lambda r: (rel.__setitem__("tamanho", json.loads(r)), fim()))
+                             lambda r: (rel.__setitem__("tamanho", json.loads(r)), estado("inicio", mudar_volumes)))
 aba.ponte.pronta.connect(pronta)
 aba.ponte.sem_webgl.connect(lambda m: fim("sem WebGL 2: " + m))
 QTimer.singleShot(90000, lambda: fim("tempo esgotado"))
@@ -208,3 +253,86 @@ def test_a_sala_abre_no_app_e_avisa_pela_ponte():
     assert r["tamanho"] == [800, 450, True]
     assert r["info"]["versao"].startswith("WebGL 2.0") and r["info"]["gpu"]
     assert r["pasta"]                    # o perfil da página fica em %APPDATA%\CodiceDaCampanha\sala
+
+    # os dados do códice chegam pela ponte (uma leitura ao abrir), divididos em eras
+    assert r["leituras"] == 1
+    ini = r["inicio"]
+    assert ini["eras"] == [[1, "Primeira Era", ["a1", "a2"]], [2, "Era das Cinzas", ["b1", "b22"]]]
+    assert ini["volumes"] == ["1-local-1", "1-personagem-1", "2-personagem-1"]
+    assert ini["malhas"] == 3 and ini["leitura"] is True and ini["sinc"] == 0
+    # um volume novo: as malhas são refeitas; dois salvamentos seguidos, um envio
+    novo = r["volume_novo"]
+    assert novo["volumes"] == ["1-local-1", "1-personagem-1", "2-item-1", "2-personagem-1"]
+    assert novo["malhas"] == 4 and novo["eras"][1][2] == ["b1", "b22", "c1"]
+    # só o texto: o mesmo volume, com o resumo novo
+    assert r["texto"]["resumo"] == "Cavaleiro exilado." and r["texto"]["malhas"] == 4
+    # com o livro aberto, os dados novos esperam ele fechar
+    assert r["com_livro"]["resumo"] == "Cavaleiro exilado." and r["com_livro"]["sinc"] == 3
+    assert r["livro_fechado"]["resumo"] == "De volta ao forte."
+    assert r["envios"] == 3
+
+
+SCRIPT_OBSERVATORIO = r"""
+import json, os, sys, tempfile
+os.environ["APPDATA"] = tempfile.mkdtemp(prefix="codice_teste_sala_")
+os.environ["CODICE_SALA_QUERY"] = "observatorio"
+sys.path.insert(0, sys.argv[1])
+from codice.sala import web
+if not web.sala_disponivel():
+    print(json.dumps({"pular": "a sala não foi gerada (npm run build:app)"})); sys.exit(0)
+from codice.app import criar_aplicacao
+app = criar_aplicacao([])
+from codice.sala import motor
+ok, motivo = motor.motor_disponivel()
+if not ok:
+    print(json.dumps({"pular": motivo})); sys.exit(0)
+from PySide6.QtCore import QTimer, Qt
+from codice.sala.aba import AbaScriptorium
+from codice.ui.estado import Codice
+nomes = ["Aldric", "Brina", "Caeli", "Doran", "Elric", "Fenna"]
+def ent(i, nome):
+    laco = [{"name": nomes[i - 1], "category": "personagem"}] if i else []
+    return {"id": f"p{i}", "category": "personagem", "name": nome, "summary": "", "tags": [],
+            "related": laco, "log": [], "createdAt": f"2026-01-01T10:00:0{i}"}
+codice = Codice({"title": "Teste", "entries": [ent(i, n) for i, n in enumerate(nomes)]})
+aba = AbaScriptorium(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+aba.resize(800, 450); aba.show()
+rel = {}
+ESTADO = '''(() => { const c = window.__sala.observatorio.obs.teia.constelacao;
+  return JSON.stringify({ n: c.n, ids: c.nos.map((x) => x.id),
+    escolhida: c.escolhida >= 0 ? c.nos[c.escolhida].id : null, sinc: window.__sala.sincronizacoes }); })()'''
+def fim(motivo=None):
+    rel.update(motivo=motivo or aba.motivo, erros=aba.ponte.erros)
+    aba.encerrar()
+    print(json.dumps(rel)); app.quit()
+def esperar_js(cond, depois, k=0):
+    aba.pagina.runJavaScript(f"!!({cond})", 0, lambda ok: depois() if ok or k > 600
+                             else QTimer.singleShot(50, lambda: esperar_js(cond, depois, k + 1)))
+def estado(chave, depois):
+    aba.pagina.runJavaScript(ESTADO, 0, lambda r: (rel.__setitem__(chave, json.loads(r)), depois()))
+def escolher():
+    o = "window.__sala.observatorio.obs"
+    aba.pagina.runJavaScript(f"{o}.teia.escolher({o}.constelacao.indiceDe('p2'))")
+    estado("inicio", inscrever)
+def inscrever():
+    codice.entradas.append(ent(6, "Gwyn"))     # ligada a Fenna
+    codice.salvar()
+    esperar_js("window.__sala.sincronizacoes >= 1", lambda: QTimer.singleShot(300, lambda: estado("depois", fim)))
+aba.ponte.pronta.connect(lambda info: esperar_js("window.__sala.observatorio.obs?.constelacao", escolher))
+aba.ponte.sem_webgl.connect(lambda m: fim("sem WebGL 2: " + m))
+QTimer.singleShot(90000, lambda: fim("tempo esgotado"))
+app.exec()
+"""
+
+
+def test_no_observatorio_a_constelacao_acompanha_os_dados():
+    r = _rodar(SCRIPT_OBSERVATORIO, timeout=150)
+    if "pular" in r:
+        pytest.skip(r["pular"])
+    if r["motivo"].startswith("sem WebGL 2"):
+        pytest.skip(r["motivo"])
+    assert r["motivo"] == "" and r["erros"] == [], r
+    assert r["inicio"]["n"] == 6 and r["inicio"]["escolhida"] == "p2"
+    # a estrela nova aparece na hora, sem recarregar a página, e a escolhida continua escolhida
+    assert r["depois"]["n"] == 7 and "p6" in r["depois"]["ids"]
+    assert r["depois"]["escolhida"] == "p2" and r["depois"]["sinc"] == 1

@@ -49,6 +49,9 @@ def main():
     tmp = tempfile.mkdtemp(prefix="codice_medida_")
     os.environ["APPDATA"] = os.path.join(tmp, "appdata")
     os.makedirs(os.environ["APPDATA"])
+    sys.path.insert(0, os.path.join(RAIZ, "ferramentas"))
+    import exemplo_da_sala
+    exemplo_da_sala.gravar(os.environ["APPDATA"], "eras")   # as oito eras: era2 e 787 são delas
     os.environ.pop("CODICE_SEM_SALA", None)
     if not args.vsync:
         os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = "--disable-gpu-vsync --disable-frame-rate-limit"

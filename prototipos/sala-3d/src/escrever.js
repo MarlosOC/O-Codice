@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { corrigir, novaEntrada, momentoDepois, registrar, textoDoCapitulo, normalizarEdicao, dataSessao } from './escrita.js';
 import { volumesDaEra, TEMA, TEMA_PADRAO } from './acervo.js';
 import { criarIndice, buscar, normalizar } from './busca.js';
+import { AVISO_SO_LEITURA } from './app.js';
 
 export const CHAVE_ESCRITA = 'codice-sala3d:escrita';
 
@@ -77,7 +78,8 @@ const novoId = () => `c${Date.now().toString(36)}${Math.random().toString(36).sl
 
 // livro: adaptador da leitura (leitura.js): volume, impressor, aberto, paginacao, camera,
 // repaginar(pag), irParaPagina(p), mudou() (barra e título)
-export function criarEscrita({ eras, guardar = true }) {
+// somenteLeitura: nada se escreve; um clique na página só mostra o aviso (avisar)
+export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avisar = null }) {
   // ---------------------------------------------------------------- campo invisível
   const campo = el('textarea', 'escrita-campo');
   campo.spellcheck = false;
@@ -377,6 +379,10 @@ export function criarEscrita({ eras, guardar = true }) {
 
   function clique(ndc) {
     if (!livro) return;
+    if (somenteLeitura) {
+      if (sob(ndc)) avisar?.(AVISO_SO_LEITURA);
+      return;
+    }
     if (caixa.classList.contains('aberta')) {
       // clicar fora da caixa do assunto a fecha (como o Esc)
       fecharAssunto();
@@ -420,7 +426,7 @@ export function criarEscrita({ eras, guardar = true }) {
 
   // o cursor do mouse vira o de texto sobre as páginas
   function sobrePagina(ndc) {
-    if (!livro) return false;
+    if (!livro || somenteLeitura) return false;
     return !!sob(ndc);
   }
 
@@ -439,7 +445,7 @@ export function criarEscrita({ eras, guardar = true }) {
       if (!livro) return {};
       const o = { cursor: pisca && focado() && p === paginaCursor, selecao: focado() };
       const pag = livro.paginacao;
-      if (pag && p === pag.escritas + 1 && !nova) {
+      if (pag && p === pag.escritas + 1 && !nova && !somenteLeitura) {
         o.dica = podeEscrever() ? 'Clique aqui para inscrever\num novo capítulo' : 'Este volume está cheio:\nos próximos capítulos vão no seguinte';
       }
       return o;

@@ -143,10 +143,25 @@ def agendar(app, janela, pasta, inicio):
                                   "erros_js": list(s.ponte.erros) if s.ponte else [],
                                   "memoria_mb": memoria_mb()}
             janela.grab().save(os.path.join(pasta, "scriptorium.png"))
-            janela.abas.setCurrentWidget(janela.tomo)
-            QTimer.singleShot(300, checar_tomo)
+            if pronta and s.pagina is not None:
+                # os dados do códice chegaram pela ponte: as eras e os livros da estante
+                s.pagina.runJavaScript(
+                    "JSON.stringify({ eras: window.__sala.eras.map((e) => [e.numero, e.entradas.length]),"
+                    " livros: window.__sala.livros.total, somenteLeitura: window.__sala.somenteLeitura })",
+                    0, dados_da_sala)
+            else:
+                dados_da_sala(None)
         else:
             QTimer.singleShot(250, lambda: esperar_scriptorium(tentativas + 1))
+
+    def dados_da_sala(texto):
+        try:
+            rel["scriptorium"]["dados"] = json.loads(texto) if texto else None
+            rel["scriptorium"]["entradas_no_app"] = len(janela.codice.entradas)
+        except (TypeError, ValueError) as e:
+            rel["scriptorium"]["dados"] = f"inválido: {e}"
+        janela.abas.setCurrentWidget(janela.tomo)
+        QTimer.singleShot(300, checar_tomo)
 
     def checar_tomo():
         janela.grab().save(os.path.join(pasta, "tomo.png"))

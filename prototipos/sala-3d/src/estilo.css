@@ -697,6 +697,14 @@ body.no-observatorio .restaurar,
 body.no-observatorio .aviso {
   display: none;
 }
+/* o aviso do Observatório (no app, só leitura: onde decidir os laços), acima da barra */
+.aviso.obs-aviso {
+  display: none;
+  bottom: 74px;
+}
+body.no-observatorio .aviso.obs-aviso {
+  display: block;
+}
 .obs-barra {
   position: fixed;
   left: 50%;

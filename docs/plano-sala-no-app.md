@@ -63,7 +63,20 @@ do protótipo, capturas das telas mexidas, CHANGELOG, commit, resumo. Depois, PA
   - se o app abre nela ou continua abrindo no Tomo.
 - PARAR com as medidas e as capturas da aba.
 
-## Fase 2: os dados reais, só leitura
+## Fase 2: os dados reais, só leitura (feita em 11/12/2026)
+
+> Resultado: no app, a sala mostra os dados do códice, lidos pela ponte, e acompanha cada
+> salvamento sem recarregar a página.
+> - Decidido nesta fase: a Era I se chama "Primeira Era". Até a fase 3, escrever nos livros e
+>   decidir laços ficam desligados no app, com um aviso curto.
+> - `codice/eras.py`: os campos opcionais e os capítulos, com paridade com o JS da sala.
+> - Sincronia, com 1.793 inscrições: 5 ms quando só muda texto; ~100 ms quando surge ou some um
+>   volume (as malhas da estante são refeitas). Com um livro aberto, a estante espera ele
+>   fechar. A constelação se refaz com as estrelas onde estavam.
+> - Ponto fraco, que já existia: salvar com 1.793 inscrições leva ~2,7 s, quase tudo para
+>   refazer as fichas do Tomo. Isso também atrasa a sala ao abrir (7,0 s, contra 4,3 s com o
+>   APPDATA vazio), porque os arquivos dela são servidos pela mesma thread. A fase 4 mexe no
+>   Tomo e pode resolver.
 
 - **`dados.py`**: os campos opcionais novos, cada um com seu padrão.
   - Nas entradas: `era` (1), `assunto` (o id da própria entrada), `historico` (lista vazia).

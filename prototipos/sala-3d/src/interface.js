@@ -271,14 +271,15 @@ export function criarRestaurar(aoClicar) {
 }
 
 // aviso curto no rodapé (ex.: estado de depuração)
-export function criarAviso() {
-  const a = el('div', 'aviso');
+// classe (opcional): o do Observatório é "aviso obs-aviso" (o da biblioteca some lá)
+export function criarAviso(classe = '') {
+  const a = el('div', `aviso ${classe}`.trim());
   document.body.appendChild(a);
   let t = null;
-  return (texto) => {
+  return (texto, ms = 2200) => {
     a.textContent = texto;
     a.classList.add('visivel');
     clearTimeout(t);
-    t = setTimeout(() => a.classList.remove('visivel'), 2200);
+    t = setTimeout(() => a.classList.remove('visivel'), ms);
   };
 }

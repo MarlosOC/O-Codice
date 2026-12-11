@@ -35,7 +35,8 @@ function bezier(p0, p1, p2, p3, t, alvo) {
 }
 
 // interacao: { aoComecar(), aoTerminar(), aoConfirmar(n) }
-export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEscrita = true, interacao }) {
+// somenteLeitura (no app, por enquanto): o livro abre e folheia, mas não se escreve nele
+export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEscrita = true, somenteLeitura = false, avisar = null, interacao }) {
   const L = CONFIG.leitura;
   const I = CONFIG.interacao;
   const camera = cam.camera;
@@ -71,7 +72,7 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
 
   // ---------------------------------------------------------------- estado
   let s = null; // a leitura em andamento
-  const escrita = criarEscrita({ eras, guardar: guardarEscrita });
+  const escrita = criarEscrita({ eras, guardar: guardarEscrita, somenteLeitura, avisar });
   const v3 = () => new THREE.Vector3();
   const tmp = v3(), tmp2 = v3();
 

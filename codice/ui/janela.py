@@ -57,7 +57,7 @@ class JanelaPrincipal(QMainWindow):
         self.abas = QTabWidget()
         self.abas.setDocumentMode(True)
         self.abas.tabBar().setDrawBase(False)
-        self.scriptorium = AbaScriptorium()
+        self.scriptorium = AbaScriptorium(self.codice)
         self.tomo = AbaTomo()
         self.teia = AbaTeia(self.codice)
         self.abas.addTab(self.scriptorium, "Scriptorium")   # a primeira: o app abre na sala

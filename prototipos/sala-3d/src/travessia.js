@@ -46,7 +46,7 @@ function caminho(pontos, olhar) {
   return { curva, olhar };
 }
 
-export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade }) {
+export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura = false }) {
   const O = CONFIG.observatorio;
   const TV = O.travessia;
   const exposicaoBiblioteca = CONFIG.render.exposicao;
@@ -112,7 +112,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
       // a constelação e a poeira (depois do reflexo do latão, que não as mostra); com ?t
       // (tempo congelado, capturas) a constelação já aparece assentada
       const teia = criarTeiaDoObservatorio({
-        cena, cam: camObs, eras, lacos, params, barra,
+        cena, cam: camObs, eras, lacos, params, barra, somenteLeitura,
         abrirNoLivro: (id) => sair({ depois: () => interacoes.abrirNoLivro(id) }),
         temLivro: (id) => !!interacoes.volumeDoCapitulo(id),
       });
@@ -428,6 +428,10 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
 
   return {
     preparar,
+    /** os dados mudaram (as eras já foram trocadas); a Teia ainda não montada já nasce com eles */
+    atualizarDados() {
+      preparando?.then(() => obs.teia.atualizarDados(estado !== 'biblioteca'));
+    },
     entrar,
     sair,
     quadro,

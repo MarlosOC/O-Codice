@@ -1,8 +1,13 @@
 // A sala dentro do app (aba Scriptorium do Códice). O app abre codice://sala/index.html?app
 // num QtWebEngine e injeta o qwebchannel.js; a ponte ("ponte", codice/sala/ponte.py) recebe
 // tudo como texto JSON. No navegador comum (o protótipo solto), nada disto faz efeito.
+// No app, a sala mostra os dados do códice e, por enquanto, só lê (somenteLeitura): escrever
+// nos livros e decidir laços chegam na fase 3 do plano (docs/plano-sala-no-app.md).
 
 export const noApp = new URLSearchParams(globalThis.location?.search ?? '').has('app');
+export const somenteLeitura = noApp;
+export const AVISO_SO_LEITURA = 'Só leitura, por enquanto: escrever nos livros chega na próxima etapa';
+export const AVISO_LACOS_NO_APP = 'Há laços sugeridos esperando. Por enquanto, decida em “Laços sugeridos”, na barra do app';
 
 let ponte = null;
 
@@ -16,6 +21,29 @@ export function conectarPonte() {
       ok(ponte);
     });
   });
+}
+
+/** Os dados do códice (o JSON de codice_dados.json), lidos do app; null fora dele. */
+export function lerDadosDoApp() {
+  if (typeof ponte?.lerDados !== 'function') return Promise.resolve(null);
+  return new Promise((ok) => ponte.lerDados((texto) => ok(lerJson(texto))));
+}
+
+/** fn(dados) a cada salvamento no app (o Tomo mudou algo). */
+export function aoMudarDados(fn) {
+  ponte?.dadosMudaram?.connect((texto) => {
+    const d = lerJson(texto);
+    if (d) fn(d);
+  });
+}
+
+function lerJson(texto) {
+  try {
+    const d = JSON.parse(texto);
+    return d && typeof d === 'object' && Array.isArray(d.entries) ? d : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Chama um slot da ponte (se houver) com o valor em JSON. */

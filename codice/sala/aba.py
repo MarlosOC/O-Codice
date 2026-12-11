@@ -1,10 +1,14 @@
 """Aba Scriptorium: a sala 3D (biblioteca e Observatório) dentro do app, num QWebEngineView.
 
+A página lê os dados do códice pela ponte ao abrir e recebe os dados novos a cada salvamento
+(Codice.mudou), agrupados: vários salvamentos seguidos viram um envio só. Ela só lê: nada
+volta da página para os dados nesta fase.
+
 Sem QtWebEngine, sem o build da sala ou sem WebGL 2, a aba mostra um aviso discreto em vez de
 uma tela preta.
 """
 
-from PySide6.QtCore import QUrl, Qt
+from PySide6.QtCore import QTimer, QUrl, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QStackedLayout, QVBoxLayout, QWidget
 
@@ -19,9 +23,15 @@ AVISO_SEM_WEBGL = ("Este computador não oferece WebGL 2, que o Scriptorium prec
 AVISO_CAIU = "O Scriptorium parou de responder. Troque de aba e volte para recarregar."
 
 
+# salvamentos seguidos (uma importação, várias decisões) viram um envio só
+ESPERA_ENVIO_MS = 150
+
+
 class AbaScriptorium(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, codice=None, parent=None):
+        """codice: o estado compartilhado (ui/estado.Codice); sem ele, a sala abre vazia."""
         super().__init__(parent)
+        self.codice = codice
         self.setObjectName("scriptorium")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(f"#scriptorium {{ background: {tema.SALA_FUNDO}; }}")
@@ -31,6 +41,10 @@ class AbaScriptorium(QWidget):
         self.motivo = ""          # por que a sala não está aparecendo ("" = está)
         self.carregada = False
         self._caiu = False
+        self._envio = QTimer(self)
+        self._envio.setSingleShot(True)
+        self._envio.setInterval(ESPERA_ENVIO_MS)
+        self._envio.timeout.connect(self._enviar_dados)
 
         self._pilha = QStackedLayout(self)
         self._aviso = QLabel()
@@ -59,7 +73,7 @@ class AbaScriptorium(QWidget):
         self.vista.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         self.pagina = motor.nova_pagina(self.vista)
         self.pagina.setBackgroundColor(QColor(tema.SALA_FUNDO))
-        self.ponte = Ponte(self)
+        self.ponte = Ponte(self, dados=(lambda: self.codice.data) if self.codice is not None else None)
         canal = QWebChannel(self.pagina)
         canal.registerObject("ponte", self.ponte)
         self.pagina.setWebChannel(canal)
@@ -77,6 +91,12 @@ class AbaScriptorium(QWidget):
         self._pilha.addWidget(self.vista)
         self._pilha.setCurrentWidget(self.vista)
         self.vista.load(QUrl(web.endereco_inicial()))
+        if self.codice is not None:
+            self.codice.mudou.connect(self._envio.start)
+
+    def _enviar_dados(self):
+        if self.ponte is not None and self.pagina is not None:
+            self.ponte.enviar_dados()
 
     def _mostrar_aviso(self, texto):
         self.motivo = texto
@@ -105,6 +125,12 @@ class AbaScriptorium(QWidget):
     def encerrar(self):
         """Solta a página antes do perfil (o QtWebEngine reclama, e às vezes trava, se o perfil
         for destruído com uma página viva)."""
+        self._envio.stop()
+        if self.codice is not None and self.ponte is not None:
+            try:
+                self.codice.mudou.disconnect(self._envio.start)
+            except (RuntimeError, TypeError):
+                pass
         if self.pagina is not None:
             from shiboken6 import delete
             pagina, self.pagina = self.pagina, None

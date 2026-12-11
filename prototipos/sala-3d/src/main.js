@@ -20,10 +20,9 @@ import { carregarFontesTexto } from './paginas.js';
 import { aplicarSalvo } from './escrita.js';
 import { lerEscritaSalva } from './escrever.js';
 import { criarTravessia } from './travessia.js';
-import { carregarDadosDoUsuario, eraDoUsuario } from './dados-usuario.js';
+import { carregarDadosDoUsuario, erasDosDados } from './dados-usuario.js';
 import { criarLacosPendentes, CHAVE_LACOS } from './lacos-pendentes.js';
-import dados from '../data/exemplo.json';
-import { noApp, conectarPonte, enviar, infoWebgl2, repassarErros, medirQuadros } from './app.js';
+import { noApp, somenteLeitura, conectarPonte, enviar, infoWebgl2, repassarErros, medirQuadros, lerDadosDoApp, aoMudarDados } from './app.js';
 
 const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
@@ -74,8 +73,10 @@ const modelosTrocados = await Promise.all([
 
 // livros a partir dos dados (criarLivros espera as fontes, os emblemas e o couro)
 const ordemEras = ORDENS_ERAS[params.get('ordem')] || CONFIG.estante.ordemEras;
-// ?dados=usuario: a cópia dos dados do app (public/usuario) é a única era, só para olhar
-const dadosUsuario = params.get('dados') === 'usuario' ? await carregarDadosDoUsuario() : null;
+// no app: os dados do códice, pela ponte (só leitura, por enquanto). No protótipo solto,
+// ?dados=usuario: a cópia dos dados do app (public/usuario), só para olhar; senão, o exemplo
+// (que só é carregado fora do app)
+const dadosUsuario = noApp ? ((await lerDadosDoApp()) || { entries: [] }) : params.get('dados') === 'usuario' ? await carregarDadosDoUsuario() : null;
 // ?estresse: as 12 eras cheias (3 volumes de cada tema), para medir a estante lotada
 const eras = params.has('estresse')
   ? Array.from({ length: 12 }, (_, k) => ({
@@ -86,8 +87,8 @@ const eras = params.has('estresse')
       ),
     }))
   : dadosUsuario
-    ? [eraDoUsuario(dadosUsuario)]
-    : aplicarSalvo(dados.eras, lerEscritaSalva()); // o que foi escrito nos livros (no navegador)
+    ? erasDosDados(dadosUsuario)
+    : aplicarSalvo((await import('../data/exemplo.json')).default.eras, lerEscritaSalva()); // o que foi escrito nos livros (no navegador)
 // no ?estresse, o que se escreve não é guardado (os dados são inventados); com os dados do
 // usuário também não (são uma cópia, só para olhar)
 const guardarEscrita = !params.has('estresse') && !dadosUsuario;
@@ -95,6 +96,7 @@ const guardarEscrita = !params.has('estresse') && !dadosUsuario;
 const lacos = criarLacosPendentes({
   eras: params.has('estresse') ? [] : eras,
   chave: dadosUsuario ? `${CHAVE_LACOS}:usuario` : CHAVE_LACOS,
+  guardar: !somenteLeitura,
 });
 // ?temas=alternado (ou vale, arco, tamanho) troca a ordem dos grupos de tema
 const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
@@ -120,14 +122,14 @@ const depuracao = criarDepuracao(renderer);
 
 // ---------------------------------------------------------------- interações (Fase 3)
 const interacoes = criarInteracoes({
-  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, lacos, qualidade,
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, somenteLeitura, lacos, qualidade,
   tempo: () => tempo,
   entrarNaTeia: () => travessia.entrar(),
 });
 
 // ---------------------------------------------------------------- Observatório (a Teia)
 // a sala atrás da passagem ciano; ?observatorio abre direto nela
-const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade });
+const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura });
 
 // a porta crepita enquanto houver laços pendentes; as contas são feitas era por era, quando
 // o navegador estiver ocioso (a maior era leva ~0,1 s)
@@ -147,6 +149,21 @@ function contarPendentes() {
   ocioso(proxima);
 }
 lacos.aoMudar(contarPendentes);
+
+// ---------------------------------------------------------------- dados novos (app)
+// A cada salvamento no app, os dados novos chegam pela ponte: as eras são trocadas no lugar
+// (todos os módulos guardam a mesma lista), a estante se refaz (só as malhas, se surgiu ou
+// sumiu um volume) e a constelação se refaz com as estrelas onde estavam.
+function sincronizar(d) {
+  const t0 = performance.now();
+  eras.splice(0, eras.length, ...erasDosDados(d));
+  interacoes.atualizarDados(); // com um livro aberto, espera ele fechar
+  travessia.atualizarDados();
+  lacos.invalidar(); // as sugestões são refeitas era a era (contarPendentes)
+  window.__sala.sincronizacoes++;
+  window.__sala.ultimaSincronizacaoMs = performance.now() - t0;
+}
+if (noApp) aoMudarDados(sincronizar);
 
 // ---------------------------------------------------------------- tamanho
 function redimensionar() {
@@ -296,4 +313,8 @@ window.__sala = {
   medirQuadros: (segundos = 5) => medirQuadros(segundos, () => ({ gpu: cronometroDaPagina(renderer)?.resultado ?? null, oculta: document.hidden })),
   lacos,
   eras,
+  somenteLeitura,
+  sincronizar, // testes: aplica dados no formato do app (como os que chegam pela ponte)
+  sincronizacoes: 0,
+  ultimaSincronizacaoMs: null,
 };

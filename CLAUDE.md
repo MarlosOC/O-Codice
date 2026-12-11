@@ -26,6 +26,9 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
 - `dados.py` — pasta de dados, carregar/salvar, histórico de versões, busca, importação. Sem Qt.
 - `deteccao.py` — laços nos dois sentidos, mesclagem de laços, arestas da Teia, sugestões
   (menções e coocorrência). Sem Qt.
+- `eras.py` — eras e capítulos: campos opcionais `era`, `assunto`, `historico` (entrada) e
+  `eras`, `era_atual` (raiz), sempre lidos com padrão (Era I, "Primeira Era"); capítulos de um
+  assunto em ordem de criação. Sem Qt. Paridade com o JS da sala em `tests/eras.test.mjs`.
 - `tema.py` — cores, fontes, QSS central, caminhos de assets e ícones SVG.
 - `ui/` — janela principal, barra lateral, Tomo, ficha, diálogos.
 - `teia/` — Teia do Destino: física (numpy), câmera, renderização.
@@ -122,8 +125,20 @@ Regras:
 - Medir: `ferramentas/medir_scriptorium.py` (no app, sem vsync) contra
   `medir-fps-observatorio.mjs --tamanho 1600x900 --dpr 1 --cenas biblioteca,500` (Chrome);
   `ferramentas/medir_abertura.py <exe>` (tempo até a janela, com a extração do arquivo único).
-- Capturas: `QWidget.grab()` da janela mostra a sala; NUNCA capture a tela (pega o que estiver
-  por cima, inclusive o que o usuário estiver fazendo).
+- DADOS: a página lê o códice pela ponte ao abrir (`Ponte.lerDados`, o JSON de
+  `codice_dados.json`) e recebe o novo a cada `Codice.mudou` (`dadosMudaram`, salvamentos seguidos
+  viram um envio só). `src/dados-usuario.js` divide em eras (mesmas regras de `eras.py`). A sala
+  troca as eras NO LUGAR (todos os módulos guardam a mesma lista): os volumes que continuam
+  recebem o texto novo no próprio objeto; se um volume surge ou some, as malhas são refeitas;
+  com um livro aberto, a estante espera ele fechar. A constelação se refaz com as estrelas onde
+  estavam. Por enquanto a sala SÓ LÊ no app (`somenteLeitura`): escrever e decidir laços chegam
+  na fase 3. Fora do app (protótipo solto) continuam o exemplo e `?dados=usuario`.
+- Dados de exemplo no formato do app: `ferramentas/exemplo_da_sala.py <APPDATA temporário>
+  [eras|uma-era]` (recusa pasta fora da pasta temporária); as ferramentas de medida e de
+  captura o usam.
+- Capturas: `ferramentas/capturas_scriptorium.py --modo eras|uma-era`. `QWidget.grab()` da
+  janela mostra a sala; NUNCA capture a tela (pega o que estiver por cima, inclusive o que o
+  usuário estiver fazendo).
 
 ## Mapa (aba "Mapa")
 - `codice/mapa/`: `blocos.py` (a imagem é lida UMA vez na importação e cortada em blocos JPEG de

@@ -123,6 +123,7 @@ export function criarInteracoes(ctx) {
   // livro aberto na mesa: enquanto dura, a sala não responde ao mouse nem às teclas
   const leitura = criarLeitura({
     cena, cam, livros, renderer, pos: ctx.pos, eras, guardarEscrita: ctx.guardarEscrita,
+    somenteLeitura: ctx.somenteLeitura, avisar: (t) => aviso(t),
     interacao: {
       aoComecar() {
         painel.fechar();
@@ -133,6 +134,7 @@ export function criarInteracoes(ctx) {
       },
       aoTerminar() {
         restaurar.mostrar(temEscritaSalva());
+        if (dadosNovos) atualizarDados(); // chegaram enquanto o livro estava aberto
       },
       aoConfirmar(n) {
         aviso(n === 1 ? 'Alteração confirmada' : `${n} alterações confirmadas`);
@@ -226,8 +228,10 @@ export function criarInteracoes(ctx) {
   }
 
   // ---------------------------------------------------------------- painéis
+  let painelDoLivro = null; // id do volume cujo painel está aberto
   function abrirPainelLivro(livro) {
     const v = livro.volume;
+    painelDoLivro = v.id;
     painel.abrir({
       titulo: `${TEMA[v.tema].rotulo} — Volume ${romano(v.numero)}`,
       subtitulo: v.nomeEra,
@@ -238,6 +242,7 @@ export function criarInteracoes(ctx) {
   }
   function abrirPainelObjeto(o) {
     if (!o.painel) return;
+    painelDoLivro = null;
     painel.abrir(typeof o.painel === 'function' ? o.painel() : o.painel);
   }
 
@@ -330,6 +335,63 @@ export function criarInteracoes(ctx) {
     }
     arrasto = null;
     atualizar.todosAntes = undefined; // refaz os destaques no próximo quadro
+    if (dadosNovos) atualizarDados(); // chegaram durante o arrasto
+  }
+
+  // ---------------------------------------------------------------- dados novos (app)
+  // As eras (a mesma lista do main.js) já foram trocadas. Com o livro aberto ou um grupo sendo
+  // arrastado, espera terminar. Os volumes que continuam na estante recebem os capítulos novos
+  // no próprio objeto (o mesmo que a estante, a busca e a leitura guardam); se algum volume
+  // surgiu ou sumiu, as malhas são refeitas.
+  let dadosNovos = false;
+  let aplicando = false;
+  function atualizarDados() {
+    dadosNovos = true;
+    if (leitura.ativa || estado === 'arrastando' || aplicando) return;
+    aplicando = true;
+    try {
+      while (dadosNovos && !leitura.ativa && estado !== 'arrastando') {
+        dadosNovos = false;
+        const antes = new Set(arrumacao.livros.map((l) => l.volume.id));
+        arrumacao = arrumar(eras, metades, ordemEras, { ordemTemas, ordemTemasPorEra: ordemPorEra });
+        for (const a of arrumacao.avisos) console.warn(a);
+        const mesmos = arrumacao.livros.length === antes.size && arrumacao.livros.every((l) => antes.has(l.volume.id));
+        if (mesmos) {
+          for (const l of arrumacao.livros) {
+            const v = livros.pecasDe(l.volume.id)?.livro.volume;
+            if (v && v !== l.volume) Object.assign(v, l.volume);
+          }
+          livros.posicionar(arrumacao);
+        } else {
+          if (foco && !arrumacao.livros.some((l) => l.volume.id === foco.volumeId)) soltarFoco(true);
+          const focado = foco;
+          livros.refazer(arrumacao);
+          if (focado) {
+            // o livro em foco continua para fora da estante
+            livros.deslocar(focado.volumeId, 0, 0, I.saidaLivro, true);
+            livros.fixarDestaque(focado.volumeId, 1);
+          }
+          hover = null;
+          hoverLivroId = null;
+          atualizar.todosAntes = undefined;
+        }
+        if (foco) {
+          // o capítulo em foco, com o texto novo (ou sem foco, se ele sumiu)
+          const v = livros.pecasDe(foco.volumeId)?.livro.volume;
+          const c = v?.capitulos.find((x) => x.id === foco.capitulo.id);
+          if (c) foco.capitulo = c;
+          else soltarFoco(true);
+        }
+        if (painel.aberto && painelDoLivro) {
+          const l = arrumacao.livros.find((x) => x.volume.id === painelDoLivro);
+          if (l) abrirPainelLivro(livros.pecasDe(l.volume.id)?.livro || l);
+          else painel.fechar();
+        }
+        busca.recarregar(itensDaBusca());
+      }
+    } finally {
+      aplicando = false;
+    }
   }
 
   // ---------------------------------------------------------------- eventos
@@ -578,6 +640,8 @@ export function criarInteracoes(ctx) {
       leitura.abrir(volumeId, { capitulo: id });
       return true;
     },
+    /** os dados mudaram (as eras já foram trocadas): a estante e a busca acompanham */
+    atualizarDados,
     // a Teia mudou o que é preciso restaurar (laços decididos)
     atualizarRestaurar() {
       if (!leitura.ativa) restaurar.mostrar(temEscritaSalva());

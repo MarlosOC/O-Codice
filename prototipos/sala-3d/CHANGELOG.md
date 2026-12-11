@@ -1,5 +1,58 @@
 # Sala 3D — o que mudou
 
+## Scriptorium, fase 2 — os dados reais, só leitura (branch `sala-no-app`)
+
+Plano: `docs/plano-sala-no-app.md`. No app, a sala deixa o exemplo e mostra o códice.
+
+- **Os dados chegam pela ponte**:
+  - Ao abrir, a página pede o JSON de `codice_dados.json` ao app (`Ponte.lerDados`).
+  - A cada salvamento, o app manda os dados novos (`dadosMudaram`). Salvamentos seguidos viram
+    um envio só (150 ms).
+  - No app, o exemplo nem é carregado: ele virou um pedaço separado do build. Fora do app
+    continuam o exemplo e `?dados=usuario`.
+- **Eras** (`src/dados-usuario.js`, `erasDosDados`; no app, `codice/eras.py`):
+  - Campos opcionais: `era` na entrada (sem ele, a Era I) e, na raiz, `eras` (nomes) e
+    `era_atual`.
+  - Uma era sem nome vira "Primeira Era", "Segunda Era"… (decidido com o usuário).
+  - Um arquivo de hoje, sem nenhum desses campos, abre como uma era só, sem conversão.
+  - Teste de paridade com o Python (`tests/eras.test.mjs`): as eras, as entradas de cada uma,
+    os capítulos de cada assunto, o mais recente e o resumo.
+- **A sala acompanha o Tomo sem recarregar a página**:
+  - As eras são trocadas no lugar: todos os módulos guardam a mesma lista.
+  - Os volumes que continuam na estante recebem o texto novo no próprio objeto.
+  - Se um volume surge ou some, as malhas da estante são refeitas no mesmo grupo
+    (`livros.refazer`).
+  - Com um livro aberto, a estante espera ele fechar; durante o arrasto de um grupo, também.
+  - A busca, o livro em foco e o painel de um volume acompanham.
+  - A constelação se refaz com as estrelas onde estavam: `criarConstelacao` aceita as posições da
+    anterior, e a física começa morna. Isso também vale ao trocar de era e voltar. A estrela
+    escolhida continua escolhida.
+  - Fora do Observatório, a constelação só se refaz na próxima entrada.
+- **Só leitura no app, até a fase 3** (decidido com o usuário):
+  - Clicar na página de um livro mostra "Só leitura, por enquanto: escrever nos livros chega na
+    próxima etapa", sem cursor de texto nem a dica de novo capítulo.
+  - Os laços pendentes não são pedidos ao entrar no Observatório. Um aviso diz para decidir em
+    "Laços sugeridos", na barra do app. A porta continua crepitando.
+- **Quanto custa** (1.793 inscrições, no app):
+  - Uma mudança só de texto leva 5 ms na página; um volume que surge ou some, ~100 ms.
+  - Salvar no app leva ~2,7 s, quase tudo nas fichas do Tomo. Isso já existia, mas agora também
+    atrasa a sala ao abrir: 7,0 s, contra 4,3 s com o APPDATA vazio. Os arquivos da sala são
+    servidos pela thread que monta o Tomo.
+- **Ferramentas**:
+  - `ferramentas/exemplo_da_sala.py` grava o exemplo no formato do app. O modo `eras` traz as
+    oito eras; o modo `uma-era` traz 787 inscrições sem eras, como os dados reais de hoje. Ele
+    só aceita uma pasta dentro da pasta temporária do sistema.
+  - `capturas_scriptorium.py --modo` e as medidas passam a usá-lo.
+  - O autoteste registra as eras e os livros que a sala recebeu.
+- **Capturas**: `capturas/app2-eras-*` (estante, livro com o aviso, Observatório com o aviso,
+  volume novo criado pelo app, Tomo) e `capturas/app2-uma-era-*`.
+- **Testes**:
+  - 247 no Python, mais 1 pulado: 25 novos em `tests/test_eras.py` e 1 em `test_sala.py`.
+  - Em `test_sala.py`, a sala no app lê os dados, divide em eras, ganha um volume novo, recebe
+    um texto novo no volume que já existia e espera o livro fechar. No Observatório, uma estrela
+    nova aparece e a escolhida continua escolhida.
+  - No protótipo, 121 testes (4 novos, em `eras.test.mjs`).
+
 ## Scriptorium, fase 1 — a sala numa aba do app (branch `sala-no-app`)
 
 Plano: `docs/plano-sala-no-app.md`. A sala ainda mostra os dados de exemplo; os dados reais
