@@ -1085,3 +1085,639 @@ body.decidindo-lacos .obs-barra {
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------- folhas por cima da cena
+   (folio.js: menu de pausa, baú, Acervo, leitor de PDF, folha do capítulo) */
+.folio-fundo {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3vh 3.5vw;
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 50%, rgba(10, 6, 4, 0.2), rgba(5, 3, 2, 0.6));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  z-index: 32;
+}
+.folio-fundo.lado-direita {
+  justify-content: flex-end;
+  background: linear-gradient(90deg, rgba(5, 3, 2, 0) 30%, rgba(5, 3, 2, 0.55));
+}
+.folio-fundo.lado-esquerda {
+  justify-content: flex-start;
+  background: linear-gradient(270deg, rgba(5, 3, 2, 0) 30%, rgba(5, 3, 2, 0.55));
+}
+.folio-fundo.aberto {
+  opacity: 1;
+  pointer-events: auto;
+}
+.folio {
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 248, 225, 0) 55%, rgba(120, 84, 40, 0.28) 100%),
+    url('/papel/papiro.png') center / 384px;
+  border: 1px solid #b89b68;
+  box-shadow:
+    0 18px 60px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(255, 245, 220, 0.35),
+    inset 0 0 40px rgba(110, 76, 36, 0.35);
+  color: var(--tinta);
+  user-select: text;
+  transform: translateY(10px);
+  transition: transform 0.3s;
+}
+.folio-fundo.lado-direita .folio {
+  transform: translateX(36px);
+}
+.folio-fundo.aberto .folio {
+  transform: none;
+}
+.folio-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 20px 0;
+}
+.folio-titulo {
+  margin: 0;
+  font: 700 20px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.04em;
+  color: var(--tinta);
+}
+.folio-fechar {
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--tinta-fraca);
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+}
+.folio-fechar:hover {
+  color: var(--tinta);
+}
+.folio-sub {
+  margin: 0 20px;
+  padding: 2px 0 8px;
+  border-bottom: 1px solid rgba(143, 113, 54, 0.45);
+  font: italic 15px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--tinta-suave);
+}
+.folio-sub:empty {
+  padding: 0 0 4px;
+}
+.folio-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 20px 12px;
+  font: 16px/1.42 'IM Fell English', Georgia, serif;
+}
+.folio-pe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid rgba(143, 113, 54, 0.45);
+}
+.folio-pe.vazio {
+  display: none;
+}
+.folio-espaco {
+  flex: 1;
+}
+.folio-secao {
+  margin: 4px 0 16px;
+}
+.folio-secao-titulo {
+  margin: 10px 0 6px;
+  font: 700 11px/1 'Cinzel', Georgia, serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.folio-secao-titulo.menor {
+  margin-top: 12px;
+  font-size: 10px;
+}
+.folio-texto {
+  margin: 4px 0 8px;
+}
+.folio-dica {
+  font: italic 14px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--tinta-fraca);
+  white-space: pre-line;
+}
+p.folio-dica {
+  margin: 4px 0 8px;
+}
+.folio-dica.erro,
+.folio-aviso.erro {
+  color: #8a2a1c;
+}
+.folio-aviso {
+  min-height: 0;
+  font: italic 15px/1.3 'IM Fell English', Georgia, serif;
+  color: #4d5e2a;
+}
+.folio-aviso:not(:empty) {
+  margin: 6px 0;
+}
+.folio-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.folio-linha > .folio-entrada:not(.curta),
+.folio-linha > .folio-campo {
+  flex: 1;
+  min-width: 120px;
+}
+.folio-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+}
+.folio-rotulo {
+  font: 700 10px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.folio-entrada,
+.folio-area,
+.folio-escolher {
+  box-sizing: border-box;
+  padding: 4px 7px;
+  font: 16px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--tinta);
+  background: rgba(255, 248, 228, 0.6);
+  border: 1px solid #b89b68;
+  border-radius: 2px;
+  outline: none;
+}
+.folio-entrada:focus,
+.folio-area:focus,
+.folio-escolher:focus {
+  border-color: var(--ouro-fosco);
+  background: rgba(255, 250, 236, 0.85);
+}
+.folio-entrada.curta {
+  width: 7em;
+}
+.folio-escolher.largo {
+  flex: 1;
+}
+.folio-area {
+  width: 100%;
+  min-height: 7em;
+  resize: vertical;
+}
+.folio-modelo {
+  max-height: 14em;
+  overflow: auto;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  font: 12px/1.35 Consolas, 'Cascadia Mono', monospace;
+  color: var(--tinta-suave);
+  background: rgba(255, 248, 228, 0.45);
+  border: 1px dashed #b89b68;
+  white-space: pre;
+}
+.folio-marca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.folio-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgba(143, 113, 54, 0.5);
+}
+.folio-botao {
+  padding: 5px 13px;
+  font: 600 12px/1.2 'Cinzel', Georgia, serif;
+  letter-spacing: 0.06em;
+  color: var(--texto-couro);
+  background: linear-gradient(180deg, var(--couro-claro), var(--couro));
+  border: 1px solid var(--ouro-fosco);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(193, 154, 73, 0.25);
+  white-space: nowrap;
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
+}
+.folio-botao:hover:not(:disabled) {
+  color: #f3dc9e;
+  border-color: var(--ouro);
+}
+.folio-botao.primario {
+  color: #f3dc9e;
+  border-color: var(--ouro);
+}
+.folio-botao.leve {
+  color: var(--tinta-suave);
+  background: none;
+  border-color: rgba(143, 113, 54, 0.5);
+  box-shadow: none;
+}
+.folio-botao.leve:hover:not(:disabled) {
+  color: var(--tinta);
+  border-color: var(--ouro-fosco);
+}
+.folio-botao.perigo {
+  color: #f0d2c4;
+  background: linear-gradient(180deg, #5a2219, #3b1610);
+  border-color: #8a3a28;
+}
+.folio-botao.perigo.leve {
+  color: #8a2a1c;
+  background: none;
+}
+.folio-botao:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.folio-escolha {
+  display: flex;
+  gap: 6px;
+}
+.folio-botao.ativo {
+  color: #f3dc9e;
+  border-color: var(--ouro);
+  background: linear-gradient(180deg, #4a2e1f, var(--couro-claro));
+}
+.folio-eras {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.folio-era {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.folio-era-num {
+  width: 2.6em;
+  font: 700 13px 'Cinzel', Georgia, serif;
+  color: var(--tinta-suave);
+}
+.folio-era .folio-entrada {
+  flex: 1;
+}
+/* o aviso da sala e a pergunta ficam por cima das folhas */
+body.com-camada .aviso {
+  z-index: 45;
+}
+body.com-camada .dica {
+  opacity: 0;
+}
+
+/* menu de pausa */
+.pausa .folio {
+  transition: transform 0.3s;
+}
+.pausa-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px 30px 10px;
+}
+.folio-botao.pausa-item {
+  padding: 10px 16px;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+}
+
+/* baú: as versões */
+.bau-versoes {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  max-height: 34vh;
+  overflow: auto;
+  border-top: 1px solid rgba(143, 113, 54, 0.3);
+}
+.bau-versao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 2px;
+  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
+}
+.bau-versao-texto {
+  flex: 1;
+}
+.bau-versao-quando {
+  font: 16px/1.2 'IM Fell English', Georgia, serif;
+}
+.bau-vazio {
+  padding: 8px 2px;
+  font-style: italic;
+  color: var(--tinta-fraca);
+}
+
+/* Acervo: os livros em PDF */
+.acervo-lista {
+  margin-top: 8px;
+}
+.acervo-livro {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
+}
+.acervo-capa {
+  flex: none;
+  width: 62px;
+  height: 84px;
+  background: rgba(90, 58, 38, 0.25);
+  border: 1px solid #b89b68;
+  overflow: hidden;
+}
+.acervo-capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.acervo-meio {
+  flex: 1;
+  min-width: 0;
+}
+.acervo-titulo {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 700 15px/1.25 'Cinzel', Georgia, serif;
+  color: var(--tinta);
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+}
+input.acervo-titulo,
+.acervo-meio > .folio-entrada {
+  width: 100%;
+}
+.acervo-titulo:hover {
+  color: #5a3a26;
+}
+.acervo-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font: 14px 'IM Fell English', Georgia, serif;
+  color: var(--tinta-suave);
+}
+.acervo-sigla {
+  font: 700 11px/1.4 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+  color: var(--tinta);
+}
+.acervo-estado {
+  margin-top: 2px;
+  font: italic 14px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--tinta-fraca);
+}
+.acervo-estado.erro {
+  color: #8a2a1c;
+}
+.acervo-progresso {
+  height: 4px;
+  margin: 4px 0;
+  background: rgba(143, 113, 54, 0.25);
+}
+.acervo-progresso > div {
+  height: 100%;
+  background: var(--ouro-fosco);
+}
+.acervo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.acervo-vazio-titulo {
+  margin: 18px 0 2px;
+  font: 700 14px 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+}
+.acervo-vazio {
+  font-style: italic;
+  color: var(--tinta-fraca);
+}
+.acervo-trecho {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 7px 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+}
+.acervo-trecho:hover {
+  background: rgba(255, 248, 228, 0.4);
+}
+.acervo-trecho-cab {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 14px;
+  color: var(--tinta-suave);
+}
+.acervo-trecho-texto {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+.acervo-trecho-texto b {
+  background: rgba(193, 154, 73, 0.35);
+  font-weight: normal;
+}
+
+/* leitor de PDF: a página ocupa o folio; a cena escurece atrás */
+.folio-fundo.leitor-pdf {
+  background: rgba(5, 3, 2, 0.78);
+}
+.leitor-pdf .folio {
+  height: 94vh;
+  max-height: 94vh;
+}
+.leitor-pdf .folio-corpo {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+  overflow: hidden;
+}
+.leitor-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(143, 113, 54, 0.35);
+}
+.leitor-barra .folio-botao {
+  padding: 4px 10px;
+}
+.leitor-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin-top: 8px;
+  padding: 10px;
+  background: rgba(40, 26, 18, 0.55);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.5);
+}
+.leitor-quadro {
+  position: relative;
+  margin: 0 auto;
+  width: max-content;
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6);
+}
+.leitor-pagina {
+  display: block;
+  background: #fff;
+}
+.leitor-marcas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.leitor-destaque,
+.leitor-resultado {
+  position: absolute;
+  background: rgba(240, 196, 70, 0.38);
+  mix-blend-mode: multiply;
+}
+.leitor-resultado.atual {
+  background: rgba(230, 140, 40, 0.55);
+  outline: 2px solid rgba(160, 80, 20, 0.7);
+}
+
+/* folha do capítulo */
+.folha-registro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.folha-registro .folio-entrada {
+  width: 9em;
+  flex: none;
+}
+.folha-registro-texto {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--tinta-suave);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.folha-laco {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0;
+}
+.folha-laco .folio-entrada {
+  flex: 1;
+  min-width: 0;
+}
+.folha-laco .folio-escolher {
+  max-width: 11em;
+}
+.folha-entrando {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+.folha-filiacao {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(143, 113, 54, 0.35);
+  background: rgba(255, 248, 228, 0.25);
+}
+.folha-canon {
+  padding: 4px 12px 8px;
+  border-left: 3px double rgba(143, 113, 54, 0.6);
+}
+.folha-citacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -4px 0 8px;
+}
+.folio-botao.citacao {
+  padding: 1px 7px;
+  font: 600 10px/1.3 'Cinzel', Georgia, serif;
+  color: var(--tinta-suave);
+  background: rgba(255, 248, 228, 0.5);
+  border-color: rgba(143, 113, 54, 0.5);
+  box-shadow: none;
+}
+.folio-botao.citacao:hover {
+  color: var(--tinta);
+}
+.leitura-botao.folha {
+  font-style: italic;
+}
+.obs-pend-fonte {
+  padding: 0;
+  font: inherit;
+  color: var(--tinta);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+}
+
+/* busca (Ctrl+K): os trechos dos livros do Acervo, abaixo das inscrições */
+.busca-lista li.busca-secao {
+  display: block;
+  padding: 10px 18px 4px;
+  font: 700 10px/1 'Cinzel', Georgia, serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ouro-fosco);
+  border-top: 1px solid rgba(193, 154, 73, 0.25);
+  cursor: default;
+}
+.busca-lista li.busca-trecho {
+  display: block;
+}
+.busca-sigla {
+  font: 700 11px 'Cinzel', Georgia, serif;
+  letter-spacing: 0.06em;
+  color: var(--ouro);
+}
+.busca-trecho .busca-detalhe {
+  margin-left: 8px;
+}
+.busca-texto {
+  display: block;
+  margin-top: 2px;
+  font: 14px/1.3 'IM Fell English', Georgia, serif;
+  color: var(--texto-couro-suave);
+}
+.busca-texto b {
+  color: var(--texto-couro);
+  font-weight: normal;
+  border-bottom: 1px solid var(--ouro-fosco);
+}

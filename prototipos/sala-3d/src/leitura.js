@@ -36,7 +36,8 @@ function bezier(p0, p1, p2, p3, t, alvo) {
 
 // interacao: { aoComecar(), aoTerminar(), aoConfirmar(n) }
 // somenteLeitura (no app, por enquanto): o livro abre e folheia, mas não se escreve nele
-export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEscrita = true, somenteLeitura = false, avisar = null, interacao }) {
+// gravarEscrita(itens): no app, grava os capítulos confirmados pela ponte (senão, no navegador)
+export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEscrita = true, gravarEscrita = null, somenteLeitura = false, avisar = null, interacao }) {
   const L = CONFIG.leitura;
   const I = CONFIG.interacao;
   const camera = cam.camera;
@@ -56,12 +57,13 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
   const indicador = el('span', 'leitura-paginas', '');
   const bProxima = mk('Próxima ▶', 'Próxima página (→)', () => api.proxima());
   const bUltima = mk('⏭', 'Última página escrita (End)', () => api.ultima());
+  const bFolha = mk('Folha', 'Outros nomes, tags, sessões, laços (e a folha de personagem) dos capítulos destas páginas', () => abrirFolha(), 'folha');
   const bConfirmar = mk('Confirmar', 'Guardar o que foi escrito e corrigido', () => api.confirmar(), 'confirmar');
   bConfirmar.disabled = true;
   const estado = el('span', 'leitura-estado', '');
   const bSair = mk('Sair', 'Fechar o livro e devolvê-lo à estante (Esc)', () => api.sair(), 'sair');
   const bPerto = mk('De perto', 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)', () => api.alternarPerto(), 'perto');
-  botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bPerto, el('span', 'leitura-sep'), bConfirmar, bSair);
+  botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bPerto, bFolha, el('span', 'leitura-sep'), bConfirmar, bSair);
   const topo = el('div', 'leitura-topo');
   topo.append(titulo, estado);
   barra.append(topo, botoes);
@@ -72,7 +74,25 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
 
   // ---------------------------------------------------------------- estado
   let s = null; // a leitura em andamento
-  const escrita = criarEscrita({ eras, guardar: guardarEscrita, somenteLeitura, avisar });
+  const escrita = criarEscrita({ eras, guardar: guardarEscrita, aoGravar: gravarEscrita, somenteLeitura, avisar });
+
+  // os capítulos (já gravados) que aparecem na dupla aberta: [{ id, nome }]
+  function capitulosDaDupla() {
+    const pag = s?.paginacao;
+    if (!pag || !s.aberto) return [];
+    const d = s.aberto.dupla;
+    const indices = d === 0 ? [0] : [2 * d - 1, 2 * d];
+    const vistos = new Set();
+    for (const i of indices) for (const l of pag.paginas[i]?.linhas || []) if (l.capitulo !== undefined) vistos.add(l.capitulo);
+    return [...vistos].sort((a, b) => a - b).map((i) => pag.capitulos[i]).filter((c) => c && !c.nova && c.id).map((c) => ({ id: c.id, nome: c.titulo }));
+  }
+  function abrirFolha() {
+    if (!s || s.fase !== 'lendo') return;
+    const caps = capitulosDaDupla();
+    if (!caps.length) return avisar?.('Nenhum capítulo nestas páginas');
+    escrita.parar();
+    interacao?.abrirFolha?.(caps);
+  }
   const v3 = () => new THREE.Vector3();
   const tmp = v3(), tmp2 = v3();
 
@@ -121,6 +141,7 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     bProxima.disabled = ocupado || d >= ultimaDupla(escritas);
     bUltima.disabled = ocupado || d === duplaDeParada(escritas);
     bSair.disabled = ocupado;
+    bFolha.disabled = ocupado || !capitulosDaDupla().length;
     bPerto.disabled = s.fase !== 'lendo' && s.fase !== 'virando';
     bPerto.textContent = s.perto ? 'Livro inteiro' : 'De perto';
     bPerto.title = s.perto ? 'Voltar a ver as duas páginas inteiras (Z ou Esc)' : 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)';
@@ -519,6 +540,13 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     abrir,
     sair,
     confirmar,
+    abrirFolha,
+    capitulosDaDupla,
+    /** os dados mudaram com o livro aberto (folha guardada, capítulo arrancado, sincronia):
+     *  o volume e as páginas acompanham, sem perder o que se está escrevendo */
+    recarregar() {
+      if (s) escrita.recarregar();
+    },
     // de perto (para o botão, a tecla Z e as capturas)
     alternarPerto() {
       if (s?.perto) sairDePerto();

@@ -1,4 +1,4 @@
-"""Scriptorium (a sala 3D no QtWebEngine): as regras puras de codice/sala/web.py e, num
+"""A sala 3D no QtWebEngine (a interface do app): as regras puras de codice/sala/web.py e, num
 subprocesso com a plataforma gráfica normal, a sala de verdade e as trancas de rede."""
 import json
 import os
@@ -85,16 +85,16 @@ def test_endereco_inicial(monkeypatch):
     assert web.endereco_inicial() == "codice://sala/index.html?app&estrelas=500"
 
 
-def test_sem_motor_a_aba_mostra_um_aviso():
-    # nos testes o Scriptorium fica desligado (CODICE_SEM_SALA=1, conftest): a aba não quebra
+def test_sem_motor_a_cena_mostra_um_aviso():
+    # nos testes a sala fica desligada (CODICE_SEM_SALA=1, conftest): a cena não quebra
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from codice.app import criar_aplicacao
     criar_aplicacao([])
-    from codice.sala.aba import AbaScriptorium
-    aba = AbaScriptorium()
-    assert aba.vista is None and "não está disponível" in aba.motivo
-    aba.ativar(True)
-    aba.encerrar()
+    from codice.sala.cena import CenaDaSala
+    cena = CenaDaSala()
+    assert cena.vista is None and cena.ponte is None and "não está disponível" in cena.motivo
+    cena.focar()
+    cena.encerrar()
 
 
 # ---------------------------------------------------------------- de verdade (subprocesso)
@@ -177,7 +177,7 @@ ok, motivo = motor.motor_disponivel()
 if not ok:
     print(json.dumps({"pular": motivo})); sys.exit(0)
 from PySide6.QtCore import QTimer, Qt
-from codice.sala.aba import AbaScriptorium
+from codice.sala.cena import CenaDaSala
 from codice.ui.estado import Codice
 def ent(id_, cat, nome, **extra):
     return {"id": id_, "category": cat, "name": nome, "summary": "", "tags": [], "related": [], "log": [],
@@ -186,7 +186,7 @@ def ent(id_, cat, nome, **extra):
 codice = Codice({"title": "Teste", "eras": [{"numero": 2, "nome": "Era das Cinzas"}], "entries": [
     ent("a1", "personagem", "Aldric"), ent("a2", "local", "Forte"),
     ent("b1", "personagem", "Guthos", era=2), ent("b22", "personagem", "Guthos", era=2, assunto="b1")]})
-aba = AbaScriptorium(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+aba = CenaDaSala(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
 aba.resize(800, 450); aba.show()
 rel = {}
 ESTADO = '''JSON.stringify({
@@ -218,13 +218,25 @@ def abrir_livro():
     aba.pagina.runJavaScript("window.__sala.interacoes.leitura.abrir('1-personagem-1')")
     esperar_js("window.__sala.interacoes.leitura.fase === 'lendo'", mudar_com_livro)
 def mudar_com_livro():
-    # com o livro aberto, a estante espera: o livro não muda debaixo de quem lê
+    # com o livro aberto, o texto salvo entra no próprio livro (a estante refaz as malhas só depois)
     codice.entrada("a1")["summary"] = "De volta ao forte."
     codice.salvar()
     esperar_sinc(3, lambda: estado("com_livro", fechar_livro))
 def fechar_livro():
     aba.pagina.runJavaScript("window.__sala.interacoes.leitura.sair()")
-    esperar_js("!window.__sala.interacoes.leitura.ativa", lambda: estado("livro_fechado", fim))
+    esperar_js("!window.__sala.interacoes.leitura.ativa", lambda: estado("livro_fechado", gravar_pela_pagina))
+def gravar_pela_pagina():
+    # a página grava (como a folha do capítulo faz): o arquivo muda e os dados novos voltam a ela
+    aba.pagina.runJavaScript("window.__sala.chamar('salvarFolha', { id: 'a2', campos: { name: 'Forte Velho', tags: ['ruína'] } })"
+                             ".then((r) => (window.__resposta = JSON.stringify(r)))")
+    esperar_js("window.__resposta", lambda: aba.pagina.runJavaScript("window.__resposta", 0, gravou))
+def gravou(r):
+    rel["resposta"] = json.loads(r)
+    salvo = json.load(open(os.path.join(os.environ["APPDATA"], "CodiceDaCampanha", "codice_dados.json"), encoding="utf-8"))
+    rel["gravado"] = next(([e["name"], e["tags"]] for e in salvo["entries"] if e["id"] == "a2"), None)
+    esperar_sinc(4, lambda: aba.pagina.runJavaScript(
+        "JSON.stringify(window.__sala.eras[0].entradas.find((e) => e.id === 'a2').name)", 0,
+        lambda n: (rel.__setitem__("nome_na_sala", json.loads(n)), fim())))
 def mudar_volumes():
     # dois salvamentos seguidos viram um envio só; o item na Era das Cinzas abre um volume novo
     codice.entradas.append(ent("c1", "item", "Lâmina", era=2))
@@ -258,18 +270,24 @@ def test_a_sala_abre_no_app_e_avisa_pela_ponte():
     assert r["leituras"] == 1
     ini = r["inicio"]
     assert ini["eras"] == [[1, "Primeira Era", ["a1", "a2"]], [2, "Era das Cinzas", ["b1", "b22"]]]
-    assert ini["volumes"] == ["1-local-1", "1-personagem-1", "2-personagem-1"]
-    assert ini["malhas"] == 3 and ini["leitura"] is True and ini["sinc"] == 0
+    # a era atual (a I) tem um livro de cada tema, mesmo em branco, para escrever nele
+    em_branco = sorted(f"1-{t}-1" for t in ("lore", "local", "faccao", "personagem", "jogador", "evento", "item"))
+    assert ini["volumes"] == em_branco + ["2-personagem-1"]
+    assert ini["malhas"] == 8 and ini["leitura"] is False and ini["sinc"] == 0   # no app, a sala grava
     # um volume novo: as malhas são refeitas; dois salvamentos seguidos, um envio
     novo = r["volume_novo"]
-    assert novo["volumes"] == ["1-local-1", "1-personagem-1", "2-item-1", "2-personagem-1"]
-    assert novo["malhas"] == 4 and novo["eras"][1][2] == ["b1", "b22", "c1"]
+    assert novo["volumes"] == em_branco + ["2-item-1", "2-personagem-1"]
+    assert novo["malhas"] == 9 and novo["eras"][1][2] == ["b1", "b22", "c1"]
     # só o texto: o mesmo volume, com o resumo novo
-    assert r["texto"]["resumo"] == "Cavaleiro exilado." and r["texto"]["malhas"] == 4
-    # com o livro aberto, os dados novos esperam ele fechar
-    assert r["com_livro"]["resumo"] == "Cavaleiro exilado." and r["com_livro"]["sinc"] == 3
+    assert r["texto"]["resumo"] == "Cavaleiro exilado." and r["texto"]["malhas"] == 9
+    # com o livro aberto, o texto novo entra nele (o que se grava nos livros volta por aqui)
+    assert r["com_livro"]["resumo"] == "De volta ao forte." and r["com_livro"]["sinc"] == 3
     assert r["livro_fechado"]["resumo"] == "De volta ao forte."
-    assert r["envios"] == 3
+    # o que a página grava vai para o arquivo (pela ponte) e volta para a sala
+    assert r["resposta"] == {"ok": True}
+    assert r["gravado"] == ["Forte Velho", ["ruína"]]
+    assert r["nome_na_sala"] == "Forte Velho"
+    assert r["envios"] == 4
 
 
 SCRIPT_OBSERVATORIO = r"""
@@ -287,7 +305,7 @@ ok, motivo = motor.motor_disponivel()
 if not ok:
     print(json.dumps({"pular": motivo})); sys.exit(0)
 from PySide6.QtCore import QTimer, Qt
-from codice.sala.aba import AbaScriptorium
+from codice.sala.cena import CenaDaSala
 from codice.ui.estado import Codice
 nomes = ["Aldric", "Brina", "Caeli", "Doran", "Elric", "Fenna"]
 def ent(i, nome):
@@ -295,7 +313,7 @@ def ent(i, nome):
     return {"id": f"p{i}", "category": "personagem", "name": nome, "summary": "", "tags": [],
             "related": laco, "log": [], "createdAt": f"2026-01-01T10:00:0{i}"}
 codice = Codice({"title": "Teste", "entries": [ent(i, n) for i, n in enumerate(nomes)]})
-aba = AbaScriptorium(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+aba = CenaDaSala(codice); aba.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
 aba.resize(800, 450); aba.show()
 rel = {}
 ESTADO = '''(() => { const c = window.__sala.observatorio.obs.teia.constelacao;

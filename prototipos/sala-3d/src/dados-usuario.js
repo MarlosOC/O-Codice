@@ -59,7 +59,8 @@ export function listaDeEras(d) {
 export function erasDosDados(d) {
   const descartadas = Array.isArray(d?.dismissed_suggestions) ? d.dismissed_suggestions : [];
   const sugestoesLivros = Array.isArray(d?.sugestoes_livros) ? d.sugestoes_livros : [];
-  const eras = listaDeEras(d).map((e) => ({ ...e, entradas: [], descartadas, sugestoesLivros }));
+  const atual = eraAtual(d);
+  const eras = listaDeEras(d).map((e) => ({ ...e, entradas: [], descartadas, sugestoesLivros, atual: e.numero === atual }));
   const porNumero = new Map(eras.map((e) => [e.numero, e]));
   for (const e of Array.isArray(d?.entries) ? d.entries : []) {
     if (e && typeof e === 'object' && e.id) porNumero.get(eraDe(e)).entradas.push(e);

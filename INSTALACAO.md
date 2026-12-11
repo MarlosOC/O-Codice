@@ -33,7 +33,7 @@ winget install --id Git.Git -e
 winget install --id Python.Python.3.12 -e
 ```
 
-- O **Python tem que ser o 3.12** (o moderngl, usado pela Teia em 3D, ainda não tem versão para o 3.14).
+- O **Python tem que ser o 3.12** (o moderngl, usado nos testes da Teia antiga, ainda não tem versão para o 3.14).
 - Feche e abra o PowerShell de novo depois de instalar, para ele achar o `git` e o `py`.
 - Confira: `py -3.12 --version` deve mostrar `Python 3.12.x`.
 
@@ -73,9 +73,9 @@ GitHub). Clone numa pasta sua, por exemplo a Área de Trabalho.
 Na pasta do projeto, dê dois cliques em **`build_exe.bat`**. Ele:
 
 1. cria o ambiente Python isolado (`.venv`) com o Python 3.12;
-2. instala as dependências (PySide6, moderngl, numpy, PyMuPDF, PyInstaller…);
+2. instala as dependências (PySide6, numpy, PyMuPDF, PyInstaller…) e gera a sala 3D (Node.js);
 3. roda os testes — se algum falhar, o `.exe` não é gerado;
-4. gera **`dist\CodiceDaCampanha.exe`** (~55 MB).
+4. gera **`dist\CodiceDaCampanha.exe`** (~179 MB).
 
 Leva uns 5 minutos na primeira vez. Depois, **renomeie o arquivo para `Códex.exe`** (é o nome usado
 no dia a dia), mova-o para onde quiser e crie um atalho na Área de Trabalho (botão direito → Enviar
@@ -88,7 +88,9 @@ Abra o Códex: a sua campanha deve aparecer como antes.
 
 ## 5. Oráculo (Ollama + modelos) — opcional
 
-O Oráculo (aba Oráculo e "Buscar nos livros") roda os modelos de linguagem no seu computador.
+O Oráculo roda os modelos de linguagem no seu computador. Por enquanto ele está fora da
+interface (pausado na troca para as salas 3D): o código continua no app, e esta seção vale
+para quando ele voltar.
 
 ### 5.1 Instalar o Ollama no D: (o C: é pequeno)
 
@@ -180,12 +182,11 @@ em si continua conversando só com o Ollama em localhost.
 
 ## 7. Checklist final
 
-- [ ] O Códice abre e mostra a sua campanha (Tomo e Teia do Destino).
-- [ ] Histórico de versões: as versões antigas aparecem.
-- [ ] Biblioteca: os livros aparecem (se a busca não achar nada, clique em Reindexar).
-- [ ] Configurar OCR: "OCR disponível (eng, por)".
-- [ ] Configurar Oráculo: "Testar conexão" OK, 2 modelos.
-- [ ] Oráculo: uma pergunta de teste responde com citações.
+- [ ] O Códice abre na biblioteca e os livros da estante mostram a sua campanha.
+- [ ] O Observatório (a porta ciano) mostra a Teia.
+- [ ] No baú (debaixo da mesa): as versões antigas aparecem.
+- [ ] No livro sobre a mesa (o Acervo): os PDFs aparecem (se a busca não achar nada, Reindexar).
+- [ ] Esc → Configurações → OCR: "OCR disponível (eng, por)".
 
 ---
 

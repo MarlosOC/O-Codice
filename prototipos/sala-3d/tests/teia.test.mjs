@@ -126,8 +126,9 @@ test('paridade com o app (Python): arestas, tipos e passos da física', { skip: 
 import json, sys
 import numpy as np
 sys.path.insert(0, sys.argv[1])
+sys.path.append(sys.argv[1] + '/legacy')  # (no fim: legacy/codice.py não pode esconder o pacote) a física da Teia antiga (Qt), guardada em legacy/
 from codice import deteccao
-from codice.teia import fisica
+from interface_qt.teia import fisica
 ent = json.load(open(sys.argv[2], encoding='utf-8'))
 edges, types = deteccao.graph_edges(ent['dados']['entries'])
 pos = np.array(ent['pos0'], dtype=np.float64).reshape(-1, 3)

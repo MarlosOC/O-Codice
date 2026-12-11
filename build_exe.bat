@@ -1,8 +1,8 @@
 @echo off
 REM Gera o executavel do Codice da Campanha: dist\CodiceDaCampanha.exe (arquivo unico).
 REM Rode este arquivo no Windows, na pasta do projeto. Precisa do Python 3.12 instalado
-REM (o moderngl ainda nao tem pacote pronto para o Python 3.14) e do Node.js (gera a sala 3D,
-REM o Scriptorium, em assets\sala).
+REM (o moderngl da Teia antiga, usado nos testes de legacy\, ainda nao tem pacote para o 3.14)
+REM e do Node.js (gera a sala 3D, a interface do app, em assets\sala).
 
 cd /d "%~dp0"
 
@@ -23,7 +23,7 @@ echo Instalando/atualizando as dependencias...
 if errorlevel 1 goto erro
 
 echo.
-echo Gerando o Scriptorium (a sala 3D, em prototipos\sala-3d)...
+echo Gerando a sala 3D (prototipos\sala-3d)...
 where npm >nul 2>nul
 if errorlevel 1 (
     echo.

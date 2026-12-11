@@ -1,5 +1,69 @@
 # Sala 3D — o que mudou
 
+## Interface só com as salas, fase 1 — a troca da interface (branch `interface-salas`)
+
+Plano: `docs/plano-interface-salas.md` (o inventário da fase 0 e as 10 decisões). O app abre
+direto na biblioteca; a interface Qt antiga foi para `legacy/interface_qt/`, sem apagar nada.
+
+- **A janela é só a moldura da cena** (`codice/sala/janela.py`):
+  - A barra de título do Windows e a sala por dentro; nada de menus, barra lateral nem abas.
+  - F11 alterna a tela cheia (também com o foco dentro da página). Também em Configurações.
+- **Escrever nos livros grava de verdade** (no app, pela ponte):
+  - Capítulos escritos e corrigidos vão para `codice_dados.json` (`acoes.aplicar_capitulos`),
+    com versão no histórico. O texto novo volta para o livro aberto.
+  - A era atual ganha um livro em branco de cada tema, para começar um assunto novo.
+  - O formulário de nova entrada saiu: o registro é feito só pelos livros.
+- **A folha do capítulo** (botão "Folha" na barra do livro aberto; uma folha de pergaminho ao lado):
+  - Nome, outros nomes, tags, a sessão de cada registro e os laços (tipo e inscrição, com nomes
+    ainda não cadastrados). Os laços declarados em outras inscrições aparecem, só para ler.
+  - A folha de personagem dos PJs (raça, classe, terra natal, história, filiações).
+  - "Segundo os livros" (a camada `canon`), só para ler; cada citação abre o PDF na página.
+  - "Arrancar o capítulo" (excluir), com confirmação.
+  - Salvar uma folha sem mudar nada não muda o JSON: um laço antigo sem tipo continua sem tipo,
+    e um campo que a entrada não tinha só entra se ganhou conteúdo.
+- **O livro sobre a mesa é o Acervo** (`src/acervo-pdf.js`):
+  - Os PDFs com capa, estado da indexação e progresso; adicionar (seletor do Windows, depois
+    título, sigla e idioma), pausar/continuar/reindexar, remover, buscar em todos.
+  - O leitor por cima da sala escurecida: página, zoom, ajustar à largura, busca no livro com
+    as ocorrências destacadas. As páginas são desenhadas pelo PyMuPDF no app
+    (`codice://sala/_acervo/...`). O zoom e o tamanho da janela não perdem o ponto da leitura.
+- **O pergaminho da mesa abre o mapa**: a câmera desce até ele e o mapa Qt (com todas as
+  ferramentas) abre por cima da cena. Esc ou "← Voltar à sala" volta; Ctrl+K volta e abre a busca.
+  Sem mapa importado, o "Voltar" e o Esc também funcionam (antes a barra inteira ficava desligada).
+- **O baú** (debaixo da mesa): cópia de segurança (.zip, com ou sem os PDFs), o histórico de
+  versões com "Restaurar" e "Abrir a pasta dos dados". A câmera vai até ele pelo lado oposto ao
+  da cadeira.
+- **Ctrl+K** busca nas inscrições e, abaixo, "Nos livros do Acervo" (trechos dos PDFs; um clique
+  abre o leitor na página).
+- **Laços sugeridos**: no Observatório, aprovar ou recusar grava nos dados (`acoes.decidir_laco`;
+  a recusa vai para `dismissed_suggestions`). A fonte de um laço vindo dos livros abre o PDF.
+- **Menu de pausa (Esc na vista inicial)**: Continuar, Importar sessão (o JSON de sempre, entra na
+  era atual), Configurações (qualidade gráfica, tela cheia, nome do códice, eras — nome, era
+  atual, começar uma nova —, pasta do Tesseract), Ajuda (reescrita para as salas) e Sair.
+  O seletor de qualidade saiu dos cantos das duas salas.
+- **Sem aceleração de vídeo** (SwiftShader, llvmpipe): a sala passa para a qualidade baixa e avisa.
+- **Oráculo pausado**: fora da interface, com o código mantido; o serviço de embeddings não roda.
+- **Python**:
+  - `codice/acoes.py` (puro): tudo o que a página pede, validado.
+  - `codice/sala/ponte.py` reescrita: slots de dados, configurações, baú, Acervo e janela; tudo em
+    texto JSON. `codice/sala/acervo.py`: lista, páginas (3 documentos abertos no máximo), busca.
+  - `codice/sala/aba.py` virou `cena.py`. Salvar ficou bem mais rápido sem o Tomo: 187 ms com
+    1.793 inscrições (antes ~2,7 s).
+  - Foram para `legacy/interface_qt/`: `codice/ui/` (janela, barra lateral, Tomo, ficha, editor,
+    laços sugeridos, versões, importação, ajuda, biblioteca, leitor, Oráculo), `codice/teia/` e
+    os testes deles (`legacy/interface_qt/tests`, 46, rodam à parte). `abrir.py` abre a
+    interface antiga.
+  - O .exe não leva mais o moderngl (178,6 MB). O autoteste confere a sala, as folhas de pausa,
+    baú e Acervo, o leitor de PDF e o mapa.
+- **Ferramentas**: `capturas_scriptorium.py` → `capturas_sala.py` (folha, pausa, Configurações,
+  busca, baú, Acervo, mesa e mapa); `medir_scriptorium.py` → `medir_sala.py`.
+- **Capturas**: `capturas/app3-eras-*` e `capturas/app3-uma-era-*`.
+- **Conferido com uma cópia dos dados reais** (cópia de segurança feita antes, ao lado da pasta
+  de dados): o .exe abre a sala em ~3 s, sem erros de JavaScript; salvar todas as folhas sem
+  mudar nada deixa as inscrições iguais.
+- **Testes**: 226 no Python, mais 1 pulado (novos: `test_acoes.py`, `test_ponte.py`; `test_sala.py`
+  grava pela página; o mapa abre e fecha sobre a sala). 121 no protótipo.
+
 ## Scriptorium, fase 2 — os dados reais, só leitura (branch `sala-no-app`)
 
 Plano: `docs/plano-sala-no-app.md`. No app, a sala deixa o exemplo e mostra o códice.

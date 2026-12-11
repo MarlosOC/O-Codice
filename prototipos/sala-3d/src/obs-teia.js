@@ -14,7 +14,7 @@ import { categoria, TIPOS_LACO } from './modelo.js';
 import { criarConstelacao } from './constelacao.js';
 import { teiaDeEntradas, capituloMaisRecente, resumoDoAssunto, lacosDoAssunto, assuntoDe } from './teia-dados.js';
 import { criarBusca, criarAviso } from './interface.js';
-import { AVISO_LACOS_NO_APP } from './app.js';
+import { AVISO_SO_LEITURA } from './app.js';
 import { gerarCampanha } from './teia-exemplo.js';
 import { romano } from './acervo.js';
 import { paragrafos } from './escrita.js';
@@ -42,7 +42,7 @@ const isolar = (e) => {
 /** cam: a câmera do Observatório (obs-camera.js); abrirNoLivro(id da inscrição);
  *  temLivro(id) diz se a inscrição está num livro da estante. somenteLeitura (no app, por
  *  enquanto): os laços pendentes não são pedidos; um aviso diz onde decidi-los. */
-export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra, abrirNoLivro, temLivro, somenteLeitura = false }) {
+export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra, abrirNoLivro, temLivro, somenteLeitura = false, abrirFonte = null }) {
   const C = CONFIG.observatorio.constelacao;
   const N = C.nomes;
   // ?estrelas=N: uma campanha fictícia de teste, fora dos livros e sem laços pendentes
@@ -285,7 +285,17 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     }
     if (s.mencoes.length > 3) carta.append(el('div', 'obs-pend-onde', `… e mais ${s.mencoes.length - 3} ${s.mencoes.length - 3 === 1 ? 'menção' : 'menções'}`));
     if (s.sessoes.length) carta.append(el('div', 'obs-pend-onde', `juntos em ${s.sessoes.length} sessões: ${s.sessoes.join(', ')}`));
-    if (s.fonte?.sigla || s.fonte?.pagina) carta.append(el('div', 'obs-pend-onde', `fonte: ${s.fonte.sigla || '?'}, p. ${s.fonte.pagina || '?'}`));
+    if (s.fonte?.sigla || s.fonte?.pagina) {
+      const onde = el('div', 'obs-pend-onde', 'fonte: ');
+      const t = `${s.fonte.sigla || '?'}, p. ${s.fonte.pagina || '?'}`;
+      if (abrirFonte && s.fonte.livro_id) {
+        const b = el('button', 'obs-pend-fonte', t);
+        b.title = 'Abrir o livro nesta página';
+        b.addEventListener('click', () => abrirFonte(s.fonte, nomeDe(ib, s).name));
+        onde.append(b);
+      } else onde.append(t);
+      carta.append(onde);
+    }
     const pe = el('footer', 'obs-pend-botoes');
     const depois = el('button', 'obs-pend-botao depois', 'Decidir depois');
     depois.title = 'Abrir a Teia agora; os laços continuam esperando (Esc)';
@@ -461,7 +471,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     /** já no Observatório: pede a decisão sobre os laços pendentes */
     aoChegar() {
       if (pendentes.length) abrirPendentes();
-      else if (aviso && lacos.total > 0) aviso(AVISO_LACOS_NO_APP, 6000);
+      else if (aviso && lacos.total > 0) aviso(AVISO_SO_LEITURA, 6000);
     },
     /** ao sair: a escolha e a busca se desfazem */
     aoSair() {

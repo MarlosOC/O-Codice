@@ -6,7 +6,8 @@ import { lerDecisoes, pendentesDaEra, entradasComDecisoes, decidir } from './tei
 
 export const CHAVE_LACOS = 'codice-sala3d:lacos';
 
-export function criarLacosPendentes({ eras, chave = CHAVE_LACOS, guardar = true }) {
+// aoDecidir(sugestao, aprovar): no app, a decisão vai para os dados (pela ponte)
+export function criarLacosPendentes({ eras, chave = CHAVE_LACOS, guardar = true, aoDecidir = null }) {
   let decisoes = lerDecisoes(guardar ? localStorage.getItem(chave) : null);
   const cache = new Map(); // número da era -> pendentes
   const ouvintes = new Set();
@@ -43,6 +44,7 @@ export function criarLacosPendentes({ eras, chave = CHAVE_LACOS, guardar = true 
         } catch { /* sem armazenamento: vale só nesta sessão */ }
       }
       cache.delete(sugestao.era);
+      aoDecidir?.(sugestao, aprovar);
       avisar();
     },
     /** uma era mudou (capítulo escrito ou corrigido nos livros) */

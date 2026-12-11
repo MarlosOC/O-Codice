@@ -14,6 +14,13 @@ Este plano substitui as fases 3 a 6 de `docs/plano-sala-no-app.md`. Escrever de 
 livros (a antiga fase 3) passa a fazer parte da fase 1 daqui, porque o formulário de nova
 entrada sai.
 
+## Andamento
+
+- **Fase 0 (inventário): feita.** As 10 decisões abaixo foram aprovadas como recomendadas.
+- **Fase 1 (troca da interface): feita**, esperando aprovação. O que mudou está no CHANGELOG
+  (`prototipos/sala-3d/CHANGELOG.md`).
+- **Fase 2 (tela de abertura):** depois da aprovação da fase 1.
+
 ## Fase 0: inventário
 
 Legenda da situação:

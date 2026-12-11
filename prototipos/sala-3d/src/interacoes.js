@@ -2,16 +2,20 @@
 // - passar o mouse: brilho suave e nome do objeto; Espaço (segurado) destaca todos;
 // - clicar num livro: ele é levado até a mesa e aberto (leitura.js);
 // - clicar na passagem ciano: a câmera atravessa até o Observatório (travessia.js);
-// - clicar nos outros objetos: painel provisório (mesa com o mapa, Acervo, baú);
+// - clicar nos outros objetos: a câmera vai até eles e abre o que guardam (o mapa da mesa, o
+//   Acervo, o baú: main.js, ctx.abrirObjeto); Esc volta;
+// - Esc na vista inicial, sem nada aberto: o menu de pausa (ctx.abrirPausa);
 // - castiçal: clicar e segurar o ergue do lugar; ele acompanha o cursor e a roda (zoom) o
 //   leva junto para perto dos livros; ao soltar, ele volta;
 // - livros: arrastar move o GRUPO do tema dentro da era (arrumação salva no navegador);
 // - Ctrl+K: busca; o livro escolhido desliza para fora e a câmera se aproxima; Esc volta;
-// - L (depuração): liga/desliga "há laços pendentes" (a luz ciano crepita como um raio).
+// - L (depuração, só no protótipo solto): liga/desliga "há laços pendentes" (a luz ciano crepita).
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { criarBrilho } from './brilho.js';
-import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso, criarRestaurar, criarSeletorQualidade } from './interface.js';
+import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso, criarRestaurar } from './interface.js';
+import { camadaAberta } from './folio.js';
+import { noApp } from './app.js';
 import { CHAVE_ESCRITA, lerEscritaSalva, perguntar } from './escrever.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
 import { velaNaMao } from './apoios.js';
@@ -65,14 +69,16 @@ export function criarInteracoes(ctx) {
     {
       chave: 'mesa',
       nome: 'Mapa da campanha',
+      sub: 'desenhar, escrever, marcar',
       raizes: naMesa,
-      painel: { titulo: 'Mapa da campanha', subtitulo: 'A mesa sob a janela', paragrafos: ['Aqui se abrirá o mapa da campanha, com as marcações feitas à mão.'] },
+      acao: () => ctx.abrirObjeto?.('mapa'),
     },
     {
       chave: 'acervo',
       nome: 'Acervo',
+      sub: 'os livros em PDF',
       raizes: [mesa.livro],
-      painel: { titulo: 'Acervo', subtitulo: 'O livro fechado sobre a mesa', paragrafos: ['Aqui se abrirá o Acervo: os livros da campanha em PDF.'] },
+      acao: () => ctx.abrirObjeto?.('acervo'),
     },
     {
       chave: 'castical',
@@ -82,9 +88,10 @@ export function criarInteracoes(ctx) {
     },
     {
       chave: 'bau',
-      nome: 'Backup e histórico',
+      nome: 'O Baú',
+      sub: 'backup e histórico de versões',
       raizes: [mesa.bau],
-      painel: { titulo: 'Backup e histórico', subtitulo: 'O baú sob a mesa', paragrafos: ['Aqui ficarão o backup do Códice e o arquivo de versões.'] },
+      acao: () => ctx.abrirObjeto?.('bau'),
     },
     {
       chave: 'teia',
@@ -118,11 +125,10 @@ export function criarInteracoes(ctx) {
   const rotulos = criarRotulos();
   const painel = criarPainel();
   criarDica();
-  if (ctx.qualidade) criarSeletorQualidade(ctx.qualidade, { fixo: true });
   const aviso = criarAviso();
   // livro aberto na mesa: enquanto dura, a sala não responde ao mouse nem às teclas
   const leitura = criarLeitura({
-    cena, cam, livros, renderer, pos: ctx.pos, eras, guardarEscrita: ctx.guardarEscrita,
+    cena, cam, livros, renderer, pos: ctx.pos, eras, guardarEscrita: ctx.guardarEscrita, gravarEscrita: ctx.gravarCapitulos || null,
     somenteLeitura: ctx.somenteLeitura, avisar: (t) => aviso(t),
     interacao: {
       aoComecar() {
@@ -136,6 +142,7 @@ export function criarInteracoes(ctx) {
         restaurar.mostrar(temEscritaSalva());
         if (dadosNovos) atualizarDados(); // chegaram enquanto o livro estava aberto
       },
+      abrirFolha: (capitulos) => ctx.abrirFolha?.(capitulos),
       aoConfirmar(n) {
         aviso(n === 1 ? 'Alteração confirmada' : `${n} alterações confirmadas`);
         busca.recarregar(itensDaBusca()); // os capítulos novos entram na busca
@@ -162,7 +169,10 @@ export function criarInteracoes(ctx) {
     }
     return itens;
   }
-  const busca = criarBusca(itensDaBusca(), (item) => focarLivro(item.volumeId, item.capitulo));
+  const busca = criarBusca(itensDaBusca(), (item) => focarLivro(item.volumeId, item.capitulo), {
+    trechos: ctx.buscarTrechos || null, // os PDFs do Acervo (no app)
+    aoEscolherTrecho: (t, q) => ctx.abrirTrecho?.(t, q),
+  });
 
   // o que foi escrito nos livros fica no navegador; "Restaurar exemplo" apaga e recarrega
   // (e os laços confirmados ou recusados na Teia também)
@@ -244,6 +254,34 @@ export function criarInteracoes(ctx) {
     if (!o.painel) return;
     painelDoLivro = null;
     painel.abrir(typeof o.painel === 'function' ? o.painel() : o.painel);
+  }
+
+  // ---------------------------------------------------------------- câmera até a mesa
+  // de onde se olha cada objeto: distância e elevação (graus), do lado da cadeira (+x)
+  const VISTAS = {
+    mapa: { raiz: mesa.mapa, dist: 1.05, elevacao: 64, dz: 0.05 },
+    acervo: { raiz: mesa.livro, dist: 0.8, elevacao: 50, dz: 0.18 },
+    bau: { raiz: mesa.bau, dist: 1.5, elevacao: 20, dz: -0.45, alturaAlvo: 0.25 }, // do lado oposto ao da cadeira
+  };
+  let naObjeto = null;
+  function irAoObjeto(chave) {
+    const v = VISTAS[chave];
+    if (!v?.raiz) return;
+    if (foco) soltarFoco(false);
+    painel.fechar();
+    const alvo = v.raiz.getWorldPosition(new THREE.Vector3());
+    alvo.y += v.alturaAlvo || 0;
+    const el = THREE.MathUtils.degToRad(v.elevacao);
+    const pos = alvo.clone().add(new THREE.Vector3(Math.cos(el) * v.dist, Math.sin(el) * v.dist, v.dz || 0));
+    cam.definirDuracaoFoco(1.1);
+    cam.irPara(pos, alvo);
+    naObjeto = chave;
+  }
+  function voltarDoObjeto() {
+    if (!naObjeto) return;
+    naObjeto = null;
+    cam.definirDuracaoFoco();
+    cam.sairDoFoco();
   }
 
   // ---------------------------------------------------------------- busca → foco no livro
@@ -462,7 +500,7 @@ export function criarInteracoes(ctx) {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (pausada) return;
+    if (pausada || camadaAberta()) return;
     if (leitura.ativa) {
       if (leitura.teclas(e)) e.preventDefault();
       return;
@@ -476,14 +514,16 @@ export function criarInteracoes(ctx) {
     if (e.key === I.teclaDestacarTodos) {
       destacarTodos = true;
       e.preventDefault();
-    } else if (e.key.toLowerCase() === I.teclaLacosPendentes && !e.ctrlKey && !e.altKey) {
+    } else if (!noApp && e.key.toLowerCase() === I.teclaLacosPendentes && !e.ctrlKey && !e.altKey) {
       const v = !luzes.lacosPendentes;
       luzes.definirLacosPendentes(v, ctx.tempo());
       aviso(v ? 'Depuração: há laços pendentes' : 'Depuração: nenhum laço pendente');
     } else if (e.key === 'Escape') {
       if (painel.aberto) painel.fechar();
       else if (foco) soltarFoco(true);
-      else cam.voltarAoInicio();
+      else if (naObjeto) voltarDoObjeto();
+      else if (cam.emFoco || cam.nivelZoom > 0.03) cam.voltarAoInicio();
+      else ctx.abrirPausa?.();
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -642,10 +682,18 @@ export function criarInteracoes(ctx) {
     },
     /** os dados mudaram (as eras já foram trocadas): a estante e a busca acompanham */
     atualizarDados,
+    /** a câmera vai até um objeto da mesa ('mapa', 'acervo', 'bau') e volta */
+    irAoObjeto,
+    voltarDoObjeto,
+    get naObjeto() {
+      return naObjeto;
+    },
     // a Teia mudou o que é preciso restaurar (laços decididos)
     atualizarRestaurar() {
       if (!leitura.ativa) restaurar.mostrar(temEscritaSalva());
     },
+    /** uma linha curta no rodapé (avisos dos módulos de fora: baú, Acervo, pausa) */
+    aviso: (t) => aviso(t),
     // para capturas e testes
     busca,
     leitura,

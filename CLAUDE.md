@@ -1,7 +1,8 @@
 # Códice da Campanha
 
 App de desktop (Windows) para registrar o mundo de uma campanha de RPG: personagens, locais,
-eventos, facções, itens e lore, com laços entre eles e uma "Teia do Destino" 3D.
+eventos, facções, itens e lore, com laços entre eles e uma "Teia do Destino" 3D. A interface é
+uma sala 3D (a biblioteca e o Observatório), num QtWebEngine.
 Distribuído como um único .exe (PyInstaller, `--onefile --noconsole`).
 
 ## Histórico
@@ -9,16 +10,23 @@ A interface foi migrada de Tkinter para Qt (PySide6) na branch `migracao-qt`. O 
 fica em `legacy/codice.py`, só como referência de comportamento: `tests/test_paridade_legado.py`
 compara a lógica nova com a dele.
 
+Em dezembro de 2026 (branch `interface-salas`, plano em `docs/plano-interface-salas.md`) a
+interface Qt de barra lateral e abas (Tomo, ficha, editor, Teia em OpenGL, Biblioteca, Oráculo)
+foi trocada pelas salas 3D. O código dela está em `legacy/interface_qt/` (com os testes; rode à
+parte: `pytest legacy\interface_qt\tests`), só como referência. O Oráculo está pausado: o
+código fica em `codice/oraculo/`, fora da interface.
+
 Especificações de referência (escritas para Tkinter; vale a intenção):
 - `docs/especificacao-estetica.md` — couro + pergaminho, fontes Cinzel / IM Fell English, textos temáticos.
 - `docs/especificacao-conexoes.md` — tipos de relação, laços nos dois lados, laços sugeridos.
 
 ## Ambiente
-- Python 3.12 num venv local: `.venv` (o moderngl não tem wheel para 3.14 no Windows).
+- Python 3.12 num venv local: `.venv` (o moderngl da Teia antiga não tem wheel para 3.14).
   Criar: `py -3.12 -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements-dev.txt`.
-- `requirements.txt`: só o que vai no .exe (PySide6-Essentials, PySide6-Addons/QtWebEngine, moderngl,
+- `requirements.txt`: só o que vai no .exe (PySide6-Essentials, PySide6-Addons/QtWebEngine,
   numpy, PyMuPDF). Node.js: gera a sala 3D (`npm run build:app` em `prototipos/sala-3d`).
-  `requirements-dev.txt`: Pillow (gerar texturas), pytest, PyInstaller.
+  `requirements-dev.txt`: moderngl (só os testes da Teia antiga), Pillow (gerar texturas),
+  pytest, PyInstaller.
 - Rodar: `.venv\Scripts\python main.py`. Testes: `.venv\Scripts\python -m pytest`.
 
 ## Arquitetura (pacote `codice/`)
@@ -29,29 +37,34 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
 - `eras.py` — eras e capítulos: campos opcionais `era`, `assunto`, `historico` (entrada) e
   `eras`, `era_atual` (raiz), sempre lidos com padrão (Era I, "Primeira Era"); capítulos de um
   assunto em ordem de criação. Sem Qt. Paridade com o JS da sala em `tests/eras.test.mjs`.
+- `acoes.py` — o que a sala pede ao códice (capítulos escritos nos livros, folha do capítulo,
+  arrancar, decidir laço, importar, nome, eras), validado e aplicado em `data`. Sem Qt.
 - `tema.py` — cores, fontes, QSS central, caminhos de assets e ícones SVG.
-- `ui/` — janela principal, barra lateral, Tomo, ficha, diálogos.
-- `teia/` — Teia do Destino: física (numpy), câmera, renderização.
+- `sala/` — a interface: a janela, a cena (QtWebEngine) e a ponte com a página (ver "A sala").
+- `ui/` — o que sobrou da interface Qt e a sala usa: `estado.py` (Codice: os dados e o sinal
+  `mudou`), `tarefas.py`, `fila_indexacao.py`, `widgets.py` (o mapa). `servico_semantico.py`
+  fica parado com o Oráculo.
 - `assets/` — fontes, texturas (geradas por `ferramentas/gerar_texturas.py`), SVGs.
-- `main.py` — ponto de entrada. `Abrir Codice (Qt).bat` abre pelo código-fonte, sem console.
+- `main.py` — ponto de entrada (abre a sala). `Abrir Codice (Qt).bat` abre pelo código-fonte, sem console.
 - `empacotamento/codice.spec` — receita do PyInstaller (exclusões de Qt/numpy comentadas);
   `build_exe.bat` cria o .venv, roda os testes e gera `dist\CodiceDaCampanha.exe`.
 - `codice/autoteste.py` — com `CODICE_AUTOTESTE=<pasta>` (e APPDATA temporário!), o app/.exe
-  confere fontes, texturas, ícones e a Teia, grava `autoteste.json` + capturas e fecha sem salvar.
-  Opcionais: `CODICE_AUTOTESTE_PDFS=<pasta>` (adiciona e indexa PDFs de exemplo, busca, abre o
-  leitor) e `CODICE_AUTOTESTE_ORACULO=1` (embeddings + uma pergunta, se o Ollama responder).
+  confere fontes, texturas, ícones e a sala (dados recebidos, folhas de pausa, baú e Acervo),
+  grava `autoteste.json` + capturas e fecha sem salvar. Opcionais: `CODICE_AUTOTESTE_PDFS=<pasta>`
+  (adiciona e indexa PDFs de exemplo, busca, abre o leitor da sala), `CODICE_AUTOTESTE_MAPA=<imagem>`
+  e `CODICE_AUTOTESTE_ORACULO=1` (embeddings + uma pergunta, se o Ollama responder).
   `CODICE_SEM_OCR=1` faz o app agir como se o Tesseract não estivesse instalado.
 - O .exe tem ~179 MB (o Chromium do QtWebEngine responde por ~120; o PyMuPDF por ~20): a janela
-  aparece em ~3,6 s e a sala fica pronta em ~7 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). Se o .exe em `dist\`
+  aparece em ~1 s e a sala fica pronta em ~3–5 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). Se o .exe em `dist\`
   estiver aberto (o usuário usa!), gere em outra pasta (`--distpath dist_novo`) — nunca feche o
   app do usuário.
 
 Regras:
 - NUNCA declare sinais Qt como `Signal(dict)` ou `Signal(list)`: o PySide converte o valor
   (dict vira QVariantMap) e quem recebe ganha uma CÓPIA — editar a cópia não muda os dados.
-  Use `Signal(object)` ou passe o `id`. A janela principal também resolve a entrada pelo id
-  (`JanelaPrincipal._original`) antes de abrir ficha, editar ou excluir.
-- Lógica sem interface fica em funções puras (`modelo`, `dados`, `deteccao`, física da Teia),
+  Use `Signal(object)` ou passe o `id`. A ponte da sala passa tudo como texto JSON e as ações
+  acham a entrada pelo id.
+- Lógica sem interface fica em funções puras (`modelo`, `dados`, `deteccao`, `acoes`, `eras`),
   sempre com testes em `tests/`.
 - Toda cor, fonte e QSS vem de `tema.py`; não espalhe cores literais pelos widgets.
 - Caminhos de assets sempre via `tema.resource_path()` (funciona no .exe, via `sys._MEIPASS`).
@@ -94,58 +107,68 @@ Regras:
   (ver INSTALACAO.md, passo 5).
 
 ## Teia do Destino
-- `teia/gl.py`: QOpenGLWidget + moderngl, OpenGL 3.3 core (o formato é definido em `app.py`
-  ANTES do QApplication). Física e projeção na CPU (numpy, `teia/fisica.py` e `teia/camera.py`),
-  desenho na GPU (quadriláteros instanciados, mistura aditiva), bloom em meia resolução,
-  composição no framebuffer do Qt via `ctx.detect_framebuffer(self.defaultFramebufferObject())`
-  a cada quadro. Nomes por cima com QPainter.
-- Antes do QPainter, `_liberar_estado_para_qpainter()` desfaz o estado do moderngl
-  (VAO/programa/texturas e GL_UNPACK_ALIGNMENT=4 — sem isso o texto sai embaralhado).
-- Sem OpenGL 3.3, `teia/aba.py` usa `teia/teia2d.py` (QPainter) com um aviso discreto; o mesmo
-  acontece se o OpenGL falhar depois de aberto (sinal `falhou`). As duas compartilham
-  `teia/interacao.py`.
-- Variáveis úteis: `CODICE_TEIA_2D=1` força a Teia 2D; `CODICE_FPS=1` mostra o tempo por quadro.
-- `QWidget.grab()` da janela não mostra os nomes da Teia OpenGL; para conferir, use
-  `grabFramebuffer()` do widget ou uma captura real da tela.
+- Mora no Observatório (a porta ciano da biblioteca), em JavaScript: `prototipos/sala-3d/src/`
+  (`teia-fisica.js`, `obs-teia.js`, `constelacao.js`). As arestas e os tipos seguem
+  `deteccao.graph_edges`; `tests/teia.test.mjs` compara com o Python (a física de referência é a
+  da Teia antiga, em `legacy/interface_qt/teia/fisica.py`).
+- A Teia antiga (QOpenGLWidget + moderngl, e a 2D em QPainter) está em `legacy/interface_qt/teia/`.
 
-## Scriptorium (aba da sala 3D; plano em `docs/plano-sala-no-app.md`)
+## A sala (a interface; plano em `docs/plano-interface-salas.md`)
+- O app abre direto na biblioteca. A janela (`sala/janela.py`, `JanelaSala`) é só a moldura: a
+  barra de título do Windows e a cena (`sala/cena.py`, `CenaDaSala`: o QWebEngineView), sem
+  menus nem abas. F11 (atalho da aplicação, vale com o foco na página) põe em tela cheia.
 - A sala 3D (biblioteca + Observatório) é o build de `prototipos/sala-3d` (`npm run build:app` →
-  `assets/sala/`, fora do git), aberto num QWebEngineView (`codice/sala/`): `web.py` (regras puras:
-  arquivo de cada endereço `codice://sala/...`, tipos, trancas de rede), `motor.py` (esquema,
-  perfil em `%APPDATA%\CodiceDaCampanha\sala\`, página que só navega na sala), `ponte.py`
-  (QWebChannel; tudo em texto JSON), `aba.py`. Do lado da página: `src/app.js` (`?app`).
+  `assets/sala/`, fora do git). `codice/sala/`: `web.py` (regras puras: arquivo de cada endereço
+  `codice://sala/...`, tipos, trancas de rede, rotas do Acervo), `motor.py` (esquema, perfil em
+  `%APPDATA%\CodiceDaCampanha\sala\`, página que só navega na sala; serve as capas e páginas dos
+  PDFs, desenhadas pelo PyMuPDF em `codice://sala/_acervo/...`), `ponte.py` (QWebChannel; tudo em
+  texto JSON; os slots respondem `{"ok": true, ...}` ou `{"ok": false, "erro"}`), `acervo.py`
+  (lista dos livros, páginas, busca num livro). Do lado da página: `src/app.js` (`?app`,
+  `chamar(slot, valor)` e `ouvir(sinal, fn)`).
+- Onde mora cada função: os livros da estante (escrever e corrigir capítulos; botão "Folha":
+  apelidos, tags, laços, sessões, folha de PJ, "Segundo os livros" e "Arrancar o capítulo"), o
+  livro sobre a mesa (Acervo de PDFs e o leitor), o pergaminho da mesa (o mapa, em Qt, por cima
+  da cena; Esc ou "Voltar à sala" volta), o baú (backup, versões, pasta dos dados), a porta ciano
+  (Observatório e laços sugeridos), Ctrl+K (busca nas inscrições e nos PDFs) e Esc na vista
+  inicial (menu de pausa: Continuar, Importar sessão, Configurações — qualidade, tela cheia, nome
+  do códice, eras, OCR —, Ajuda, Sair). Módulos: `folio.js` (folhas por cima da cena, pilha de
+  camadas: a de cima recebe o Esc), `pausa.js`, `bau.js`, `acervo-pdf.js`, `folha-capitulo.js`.
 - `motor.preparar_antes_do_qapp()` roda ANTES do QApplication (esquema, AA_ShareOpenGLContexts e o
-  Qt Quick em OpenGL — sem isso, com a Teia em QOpenGLWidget na mesma janela, a página fica com
-  innerWidth 0 e a tela preta).
+  Qt Quick em OpenGL; veio do tempo em que a Teia em QOpenGLWidget dividia a janela — sem isso, a
+  página ficava com innerWidth 0 e a tela preta. Mudar exige testar de novo).
 - REDE: além do interceptador (que NÃO vê navegações nem pedidos http da página), o Chromium roda
   com DNS desligado (`--host-resolver-rules`) e proxy numa porta fechada; `tests/test_sala.py`
   prova com uma porta local que escuta (e um controle sem trancas).
-- Nos testes, `CODICE_SEM_SALA=1` (conftest) desliga o Scriptorium; `test_sala.py` liga num
-  subprocesso. `CODICE_SALA_QUERY` acrescenta parâmetros à página (ex.: `observatorio&gpu`).
-- Medir: `ferramentas/medir_scriptorium.py` (no app, sem vsync) contra
+- Nos testes, `CODICE_SEM_SALA=1` (conftest) desliga a sala; `test_sala.py` liga num subprocesso.
+  `CODICE_SALA_QUERY` acrescenta parâmetros à página (ex.: `observatorio&gpu`). `tests/test_ponte.py`
+  testa os slots sem abrir a página.
+- Medir: `ferramentas/medir_sala.py` (no app, sem vsync) contra
   `medir-fps-observatorio.mjs --tamanho 1600x900 --dpr 1 --cenas biblioteca,500` (Chrome);
   `ferramentas/medir_abertura.py <exe>` (tempo até a janela, com a extração do arquivo único).
-- DADOS: a página lê o códice pela ponte ao abrir (`Ponte.lerDados`, o JSON de
-  `codice_dados.json`) e recebe o novo a cada `Codice.mudou` (`dadosMudaram`, salvamentos seguidos
-  viram um envio só). `src/dados-usuario.js` divide em eras (mesmas regras de `eras.py`). A sala
-  troca as eras NO LUGAR (todos os módulos guardam a mesma lista): os volumes que continuam
-  recebem o texto novo no próprio objeto; se um volume surge ou some, as malhas são refeitas;
-  com um livro aberto, a estante espera ele fechar. A constelação se refaz com as estrelas onde
-  estavam. Por enquanto a sala SÓ LÊ no app (`somenteLeitura`): escrever e decidir laços chegam
-  na fase 3. Fora do app (protótipo solto) continuam o exemplo e `?dados=usuario`.
+- DADOS: a página lê o códice pela ponte ao abrir (`Ponte.lerDados`) e recebe o novo a cada
+  `Codice.mudou` (`dadosMudaram`, salvamentos seguidos viram um envio só). `src/dados-usuario.js`
+  divide em eras (mesmas regras de `eras.py`); a era atual ganha um livro em branco de cada tema.
+  A sala troca as eras NO LUGAR (todos os módulos guardam a mesma lista): os volumes que continuam
+  recebem o texto novo no próprio objeto (também o livro aberto); se um volume surge ou some, as
+  malhas são refeitas quando o livro fechar. A constelação se refaz com as estrelas onde estavam.
+  O que a página grava passa por `acoes.py` e `Codice.salvar` (`dados.save_data`, com versão).
+  Um campo que a entrada não tinha só entra se ganhou conteúdo (salvar uma folha sem mudar nada
+  não muda o JSON). Fora do app (protótipo solto) continuam o exemplo e `?dados=usuario` (só leitura).
 - Dados de exemplo no formato do app: `ferramentas/exemplo_da_sala.py <APPDATA temporário>
   [eras|uma-era]` (recusa pasta fora da pasta temporária); as ferramentas de medida e de
   captura o usam.
-- Capturas: `ferramentas/capturas_scriptorium.py --modo eras|uma-era`. `QWidget.grab()` da
-  janela mostra a sala; NUNCA capture a tela (pega o que estiver por cima, inclusive o que o
-  usuário estiver fazendo).
+- Capturas: `ferramentas/capturas_sala.py --modo eras|uma-era`. `QWidget.grab()` da janela mostra
+  a sala; NUNCA capture a tela (pega o que estiver por cima, inclusive o que o usuário estiver
+  fazendo).
 
-## Mapa (aba "Mapa")
+## Mapa (o pergaminho da mesa)
 - `codice/mapa/`: `blocos.py` (a imagem é lida UMA vez na importação e cortada em blocos JPEG de
   512 px, numa pirâmide de níveis; a vista só lê os blocos visíveis, em segundo plano),
   `rascunho.py` (geometria pura do traço "à mão": retas que tremem e envergam, espessura variável,
   segunda passada, símbolos), `anotacoes.py` (formato, gravação, desfazer), `pintura.py` (QPainter;
-  texto com letras levemente tortas), `vista.py` (zoom, ferramentas), `aba.py` (barra e importação).
+  texto com letras levemente tortas), `vista.py` (zoom, ferramentas), `aba.py` (barra e importação;
+  com `ao_voltar`, o botão "← Voltar à sala"). A janela da sala o abre por cima da cena
+  (`JanelaSala.abrir_mapa`); Esc sem nada selecionado volta, e Ctrl+K volta e abre a busca.
 - Imagem em blocos e marcações em `%APPDATA%\CodiceDaCampanha\mapa\` (`mapa.json`, `blocos/`,
   `anotacoes.json` + `anotacoes.anterior.json`) — fora de `codice_dados.json`, do histórico de
   versões e do .exe. Coordenadas, espessuras e tamanhos das marcações em px do mapa (nível 0).
@@ -167,8 +190,9 @@ Regras:
   dados de exemplo criados para o teste. O `tests/conftest.py` faz isso automaticamente
   (fixture autouse); scripts de teste da interface devem definir `APPDATA` ANTES de importar
   `codice`.
-- `tests/test_ui.py` exercita os fluxos da interface sem abrir janela (`QT_QPA_PLATFORM=offscreen`).
-  Widgets removidos com `deleteLater` só somem depois de processar os eventos pendentes.
+- `tests/test_ponte.py` e `tests/test_acoes.py` exercitam o que a sala grava, sem abrir a página;
+  `tests/test_sala.py` abre a sala de verdade num subprocesso. Widgets removidos com
+  `deleteLater` só somem depois de processar os eventos pendentes.
 - Para conferir o visual, capture as telas com `QWidget.grab()` num script que define `APPDATA`
   numa pasta temporária, cria dados de exemplo e abre cada janela.
 - Ao fim de cada etapa: rodar `pytest`, conferir as telas mexidas e fazer commit.
@@ -176,6 +200,6 @@ Regras:
   `assets/texturas/`; para mudar uma textura, mude o script e rode de novo.
 
 ## Convenções
-- Textos da interface em português do Brasil. Títulos temáticos ("Tomo", "Teia do Destino",
-  "Nova Inscrição"…); botões e mensagens continuam diretos.
+- Textos da interface em português do Brasil. Títulos temáticos ("O Baú", "O Acervo", "Teia do
+  Destino", "Arrancar o capítulo"…); botões e mensagens continuam diretos.
 - Decisões criativas ou funcionais não especificadas: perguntar ao usuário antes.

@@ -1,8 +1,7 @@
-"""Inicialização do app Qt: estilo, fontes, QSS e janela principal."""
+"""Inicialização do app Qt: estilo, fontes, QSS e a janela (a moldura da sala)."""
 
 import sys
 
-from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtWidgets import QApplication, QStyleFactory
 
 from . import tema
@@ -11,10 +10,7 @@ from .modelo import APP_TITLE_DEFAULT
 
 def criar_aplicacao(argv=None):
     if QApplication.instance() is None:
-        # o formato OpenGL (3.3 core) precisa ser definido antes de criar o QApplication
-        from .teia.gl import formato_superficie
-        QSurfaceFormat.setDefaultFormat(formato_superficie())
-        # o Scriptorium (QtWebEngine): o esquema codice:// também vem antes do QApplication
+        # a sala (QtWebEngine): o esquema codice:// vem antes do QApplication
         from .sala.motor import preparar_antes_do_qapp
         preparar_antes_do_qapp()
     app = QApplication.instance() or QApplication(argv if argv is not None else sys.argv)
@@ -31,8 +27,8 @@ def executar():
     import time
     inicio = time.perf_counter()
     app = criar_aplicacao()
-    from .ui.janela import JanelaPrincipal
-    janela = JanelaPrincipal()
+    from .sala.janela import JanelaSala
+    janela = JanelaSala()
     janela.show()
     pasta_autoteste = os.environ.get("CODICE_AUTOTESTE")
     if pasta_autoteste:

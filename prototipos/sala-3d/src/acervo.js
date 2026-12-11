@@ -71,6 +71,12 @@ export function volumesDaEra(era, { capitulosPorVolume = CAPITULOS_POR_VOLUME, o
   for (const t of ordem.map((k) => TEMA[k]).filter(Boolean)) {
     // ordem de criação; o índice original desempata (sort é estável)
     const entradas = porTema.get(t.chave).slice().sort((a, b) => (quando(a) < quando(b) ? -1 : quando(a) > quando(b) ? 1 : 0));
+    // na era atual (era.atual), cada tema tem ao menos um livro, mesmo em branco: é onde se
+    // escreve o primeiro capítulo dele (um códice novo começa com uma estante de livros em branco)
+    if (!entradas.length && era.atual) {
+      volumes.push({ id: `${era.numero}-${t.chave}-1`, era: era.numero, nomeEra: era.nome, tema: t.chave, rotuloTema: t.rotulo, numero: 1, titulo: `${t.rotulo}, volume ${romano(1)}`, capitulos: [], cheio: false });
+      continue;
+    }
     for (let i = 0; i < entradas.length; i += capitulosPorVolume) {
       const capitulos = entradas.slice(i, i + capitulosPorVolume);
       const numero = i / capitulosPorVolume + 1;

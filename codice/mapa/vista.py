@@ -110,6 +110,8 @@ class VistaMapa(QWidget):
     selecao_mudou = Signal(object)   # a marcação selecionada (ou None)
     historico_mudou = Signal()
     pediu_ferramenta = Signal(str)   # atalho de teclado (V, R, L, S, T, M, B)
+    pediu_sair = Signal()            # Esc sem nada a cancelar: volta à sala
+    pediu_busca = Signal()           # Ctrl+K: a busca da sala
 
     TECLAS = {Qt.Key.Key_V: "selecionar", Qt.Key.Key_R: "risco", Qt.Key.Key_L: "linha", Qt.Key.Key_S: "seta",
               Qt.Key.Key_T: "texto", Qt.Key.Key_M: "simbolo", Qt.Key.Key_B: "borracha"}
@@ -693,9 +695,13 @@ class VistaMapa(QWidget):
         elif k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.selecionada:
             self.remover(self.selecionada)
         elif k == Qt.Key.Key_Escape:
+            if self._rascunho is None and self._arrasto is None and not self.selecionada:
+                self.pediu_sair.emit()
             self._rascunho = None
             self._arrasto = None
             self._selecionar(None)
+        elif ctrl and k == Qt.Key.Key_K:
+            self.pediu_busca.emit()
         elif k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
             self.zoom(1.25)
         elif k == Qt.Key.Key_Minus:

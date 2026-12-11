@@ -72,8 +72,10 @@ def _acao(texto, ao_clicar=None, dica=""):
 
 
 class AbaMapa(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, ao_voltar=None):
+        """ao_voltar: com ele, a barra ganha "Voltar à sala" (o mapa aberto sobre a mesa da sala)."""
         super().__init__(parent)
+        self._ao_voltar = ao_voltar
         self.info = None
         self._carregado = False
         self._importando = None
@@ -83,6 +85,8 @@ class AbaMapa(QWidget):
 
         self.vista = VistaMapa()
         self.barra = self._montar_barra()
+        if ao_voltar is not None:
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)   # o Esc sem mapa (keyPressEvent)
         lay.addWidget(self.barra)
         linha = QFrame()
         linha.setFixedHeight(1)
@@ -115,6 +119,14 @@ class AbaMapa(QWidget):
         barra.setObjectName("barraMapa")
         fluxo = LayoutFluxo(barra, espaco_h=8, espaco_v=4)
         fluxo.setContentsMargins(12, 6, 12, 6)
+
+        self._botao_voltar = None
+        if self._ao_voltar is not None:
+            voltar = _acao("← Voltar à sala", lambda: self._ao_voltar(), "Voltar à biblioteca (Esc)")
+            voltar.setObjectName("voltarMapa")
+            fluxo.addWidget(voltar)
+            fluxo.addWidget(_separador())
+            self._botao_voltar = voltar
 
         self.botoes_ferramenta = {}
         grupo_f = QButtonGroup(self)
@@ -275,7 +287,17 @@ class AbaMapa(QWidget):
     def _mostrar_estado(self):
         tem = bool(self.info)
         self.pilha.setCurrentWidget(self.vista if tem else self.vazio)
-        self.barra.setEnabled(tem)
+        # sem mapa, as ferramentas ficam desligadas; o "Voltar à sala" não
+        for w in self.barra.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if w is not self._botao_voltar:
+                w.setEnabled(tem)
+
+    def keyPressEvent(self, ev):
+        # sem mapa (o convite para importar), o Esc também volta à sala
+        if ev.key() == Qt.Key.Key_Escape and self._ao_voltar is not None:
+            self._ao_voltar()
+            return
+        super().keyPressEvent(ev)
 
     def salvar_agora(self):
         self._timer_salvar.stop()

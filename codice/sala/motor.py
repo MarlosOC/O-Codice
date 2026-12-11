@@ -1,6 +1,6 @@
-"""O motor do Scriptorium: o QtWebEngine com o esquema codice://, o bloqueio de rede e o
-perfil persistente (o armazenamento da própria página: arrumação da estante, era vista,
-qualidade).
+"""O motor da sala: o QtWebEngine com o esquema codice://, o bloqueio de rede e o perfil
+persistente (o armazenamento da própria página: arrumação da estante, era vista, qualidade).
+O esquema também serve a capa e as páginas dos PDFs do Acervo (desenhadas na hora).
 
 Ordem obrigatória: `preparar_antes_do_qapp()` roda ANTES de criar o QApplication (o esquema
 precisa ser registrado e o QtWebEngine importado antes dele).
@@ -14,6 +14,13 @@ from . import web
 
 _preparado = False
 _erro_motor = ""
+_acervo = None     # função que devolve o acervo.Paginas da sala aberta (ou None)
+
+
+def definir_acervo(fonte):
+    """Quem desenha as páginas dos PDFs para codice://sala/_acervo/... (sala/cena.py)."""
+    global _acervo
+    _acervo = fonte
 
 
 def motor_disponivel():
@@ -29,7 +36,7 @@ def desligado_por_variavel():
 
 def preparar_antes_do_qapp():
     """Registra o esquema codice:// e carrega o QtWebEngine. Precisa rodar antes do QApplication.
-    Sem o QtWebEngine (ou com CODICE_SEM_SALA=1), a aba do Scriptorium mostra um aviso."""
+    Sem o QtWebEngine (ou com CODICE_SEM_SALA=1), a janela mostra um aviso no lugar da sala."""
     global _preparado, _erro_motor
     if _preparado:
         return
@@ -52,10 +59,10 @@ def preparar_antes_do_qapp():
                      | QWebEngineUrlScheme.Flag.CorsEnabled
                      | QWebEngineUrlScheme.Flag.FetchApiAllowed)
     QWebEngineUrlScheme.registerScheme(esquema)
-    # A Teia (QOpenGLWidget) e o QtWebEngine na mesma janela: contextos compartilhados, e o Qt
-    # Quick (que o QWebEngineView usa por dentro) também em OpenGL. Sem isso, o QOpenGLWidget
-    # passa a janela para OpenGL, o Qt Quick fica no Direct3D, e a página nunca recebe o
-    # tamanho da vista (innerWidth 0: tela preta).
+    # Contextos compartilhados e o Qt Quick (que o QWebEngineView usa por dentro) em OpenGL.
+    # Veio do tempo em que a Teia antiga (QOpenGLWidget) dividia a janela com a sala (sem isso,
+    # a página ficava com innerWidth 0); continua por ser a configuração medida e testada, e
+    # porque a interface antiga (legacy/interface_qt) ainda abre a Teia com o mesmo app.
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)
@@ -76,6 +83,10 @@ def _criar_classes():
 
         def requestStarted(self, job):
             url = job.requestUrl().toString()
+            rota = web.rota_do_acervo(url)
+            if rota is not None:
+                self._acervo(job, rota)
+                return
             alvo = web.arquivo_do_endereco(self.raiz, url)
             if alvo is None:
                 job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
@@ -86,10 +97,29 @@ def _criar_classes():
             except OSError:
                 job.fail(QWebEngineUrlRequestJob.Error.RequestFailed)
                 return
+            self._responder(job, web.tipo_de(alvo), conteudo)
+
+        def _responder(self, job, tipo, conteudo):
             buf = QBuffer(job)   # vive enquanto a resposta for lida
             buf.setData(QByteArray(conteudo))
             buf.open(QIODevice.OpenModeFlag.ReadOnly)
-            job.reply(web.tipo_de(alvo).encode(), buf)
+            job.reply(tipo.encode(), buf)
+
+        def _acervo(self, job, rota):
+            paginas = _acervo() if _acervo else None
+            conteudo = None
+            if paginas is not None:
+                try:
+                    if rota[0] == "capa":
+                        conteudo = paginas.capa(rota[1])
+                    else:
+                        conteudo = paginas.pagina(rota[1], rota[2], rota[3])
+                except Exception as e:  # noqa: BLE001  (PDF ilegível: a página mostra o erro)
+                    print("Sala: não consegui desenhar", rota, e)
+            if conteudo is None:
+                job.fail(QWebEngineUrlRequestJob.Error.UrlNotFound)
+            else:
+                self._responder(job, "image/png", conteudo)
 
     class SemRede(QWebEngineUrlRequestInterceptor):
         """Recusa todo endereço que não seja da própria sala (REGRA DE REDE)."""

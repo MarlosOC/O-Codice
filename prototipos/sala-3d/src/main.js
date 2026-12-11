@@ -22,7 +22,12 @@ import { lerEscritaSalva } from './escrever.js';
 import { criarTravessia } from './travessia.js';
 import { carregarDadosDoUsuario, erasDosDados } from './dados-usuario.js';
 import { criarLacosPendentes, CHAVE_LACOS } from './lacos-pendentes.js';
-import { noApp, somenteLeitura, conectarPonte, enviar, infoWebgl2, repassarErros, medirQuadros, lerDadosDoApp, aoMudarDados } from './app.js';
+import { noApp, conectarPonte, enviar, infoWebgl2, repassarErros, medirQuadros, lerDadosDoApp, aoMudarDados, chamar, ouvir, AVISO_SO_NO_APP } from './app.js';
+import { criarPausa } from './pausa.js';
+import { criarBau } from './bau.js';
+import { criarAcervo, termoDoDestaque } from './acervo-pdf.js';
+import { criarFolhaDoCapitulo } from './folha-capitulo.js';
+import { camadaAberta } from './folio.js';
 
 const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
@@ -38,6 +43,9 @@ if (!webgl) {
 }
 // nível de qualidade (alta, média, baixa): as duas salas; o seletor fica na barra de baixo
 const qualidade = criarQualidade({ params });
+// desenho por software (sem placa de vídeo acelerada): a qualidade baixa, com um aviso
+const porSoftware = /swiftshader|llvmpipe|softpipe|basic render/i.test(webgl.gpu);
+if (porSoftware && !params.has('qualidade')) qualidade.definir('baixa');
 
 // ---------------------------------------------------------------- renderizador
 // antialias desligado aqui: a cena passa pelo pós-processamento, que tem o próprio MSAA
@@ -92,12 +100,21 @@ const eras = params.has('estresse')
 // no ?estresse, o que se escreve não é guardado (os dados são inventados); com os dados do
 // usuário também não (são uma cópia, só para olhar)
 const guardarEscrita = !params.has('estresse') && !dadosUsuario;
+// só leitura: a cópia dos dados do app aberta no protótipo solto (no app, tudo se grava)
+const somenteLeitura = !noApp && !!dadosUsuario;
 // laços sugeridos ainda pendentes (a porta crepita; o Observatório pede a decisão)
 const lacos = criarLacosPendentes({
   eras: params.has('estresse') ? [] : eras,
   chave: dadosUsuario ? `${CHAVE_LACOS}:usuario` : CHAVE_LACOS,
-  guardar: !somenteLeitura,
+  guardar: !somenteLeitura && !noApp, // no app, a decisão vai para os dados (aoDecidir)
+  aoDecidir: noApp ? decidirNoApp : null,
 });
+// no app, a decisão vira um laço gravado (ou uma recusa) em codice_dados.json
+function decidirNoApp(s, aprovar) {
+  chamar('decidirLaco', { chave: s.chave, aprovar: aprovar || null }).then((r) => {
+    if (!r?.ok) interacoes?.aviso(r?.erro || 'Não foi possível gravar a decisão');
+  });
+}
 // ?temas=alternado (ou vale, arco, tamanho) troca a ordem dos grupos de tema
 const ordemTemas = ORDENS_TEMAS[params.get('temas')] || CONFIG.estante.ordemTemas;
 const arrumacao = arrumar(eras, estante.metades, ordemEras, { ordemTemas });
@@ -125,11 +142,62 @@ const interacoes = criarInteracoes({
   renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, somenteLeitura, lacos, qualidade,
   tempo: () => tempo,
   entrarNaTeia: () => travessia.entrar(),
+  abrirObjeto: (chave) => abrirObjeto(chave),
+  abrirPausa: () => pausa.abrir(),
+  abrirFolha: (caps) => folha.abrir(caps),
+  // no app, o que se escreve nos livros vai para os dados; fora dele, para o navegador
+  gravarCapitulos: noApp ? (itens) => chamar('salvarCapitulos', { itens }) : null,
+  buscarTrechos: noApp ? (q) => chamar('buscarNosLivros', q).then((r) => (Array.isArray(r) ? r : [])) : null,
+  abrirTrecho: (t, q) => acervo.ler(t.livro, t.pagina, { destaque: termoDoDestaque(t, q), ate: t.ate }),
+});
+
+// ---------------------------------------------------------------- o que fica fora da cena
+// (camadas de pergaminho por cima: menu de pausa, baú, Acervo, a folha do capítulo)
+const aviso = (t) => interacoes.aviso(t);
+if (porSoftware) setTimeout(() => aviso('Sem aceleração de vídeo: a sala usa a qualidade baixa'), 2500);
+const pausa = criarPausa({
+  qualidade,
+  aviso,
+  aoAbrir: () => interacoes.pausar(true),
+  aoFechar: () => interacoes.pausar(false),
+});
+const bau = criarBau({ aviso, aoFechar: () => interacoes.voltarDoObjeto() });
+const acervo = criarAcervo({ aviso, aoFechar: () => interacoes.voltarDoObjeto() });
+const todasAsEntradas = () => eras.flatMap((e) => e.entradas || []);
+const folha = criarFolhaDoCapitulo({
+  todasAsEntradas,
+  gravar: (id, campos) => chamar('salvarFolha', { id, campos }),
+  arrancar: (id) => chamar('excluirEntrada', id),
+  abrirFonte: (f, e) => acervo.ler(f.livro_id, f.pagina, { destaque: typeof e === 'string' ? e : e?.name }),
+  aviso,
+});
+// a câmera vai até o objeto; o que ele guarda abre quando ela chega
+let esperaObjeto = null;
+function abrirObjeto(chave) {
+  clearTimeout(esperaObjeto);
+  interacoes.irAoObjeto(chave);
+  esperaObjeto = setTimeout(() => {
+    if (interacoes.naObjeto !== chave) return;
+    if (chave === 'bau') bau.abrir();
+    else if (chave === 'acervo') acervo.abrir();
+    else if (chave === 'mapa') {
+      if (!noApp) return aviso(AVISO_SO_NO_APP);
+      chamar('abrirMapa');
+    }
+  }, 950);
+}
+// o mapa (Qt, por cima da sala) fechou: a câmera volta; Ctrl+K no mapa abre a busca da sala
+ouvir('mapaFechou', () => interacoes.voltarDoObjeto());
+ouvir('abrirBusca', () => {
+  if (!camadaAberta() && travessia.estado === 'biblioteca') interacoes.busca.abrir();
 });
 
 // ---------------------------------------------------------------- Observatório (a Teia)
 // a sala atrás da passagem ciano; ?observatorio abre direto nela
-const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura });
+const travessia = criarTravessia({
+  renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura,
+  abrirFonte: noApp ? (f, nome) => acervo.ler(f.livro_id, f.pagina, { destaque: nome }) : null,
+});
 
 // a porta crepita enquanto houver laços pendentes; as contas são feitas era por era, quando
 // o navegador estiver ocioso (a maior era leva ~0,1 s)
@@ -158,6 +226,7 @@ function sincronizar(d) {
   const t0 = performance.now();
   eras.splice(0, eras.length, ...erasDosDados(d));
   interacoes.atualizarDados(); // com um livro aberto, espera ele fechar
+  if (interacoes.leitura.ativa) interacoes.leitura.recarregar(); // o texto novo no livro aberto
   travessia.atualizarDados();
   lacos.invalidar(); // as sugestões são refeitas era a era (contarPendentes)
   window.__sala.sincronizacoes++;
@@ -315,6 +384,8 @@ window.__sala = {
   eras,
   somenteLeitura,
   sincronizar, // testes: aplica dados no formato do app (como os que chegam pela ponte)
+  chamar, // testes: um slot da ponte, como os módulos da sala o chamam
+  camadas: { pausa, bau, acervo, folha },
   sincronizacoes: 0,
   ultimaSincronizacaoMs: null,
 };

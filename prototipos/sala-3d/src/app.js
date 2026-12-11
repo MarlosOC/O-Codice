@@ -1,13 +1,13 @@
-// A sala dentro do app (aba Scriptorium do Códice). O app abre codice://sala/index.html?app
-// num QtWebEngine e injeta o qwebchannel.js; a ponte ("ponte", codice/sala/ponte.py) recebe
-// tudo como texto JSON. No navegador comum (o protótipo solto), nada disto faz efeito.
-// No app, a sala mostra os dados do códice e, por enquanto, só lê (somenteLeitura): escrever
-// nos livros e decidir laços chegam na fase 3 do plano (docs/plano-sala-no-app.md).
+// A sala é a interface do Códice. O app abre codice://sala/index.html?app num QtWebEngine e
+// injeta o qwebchannel.js; a ponte ("ponte", codice/sala/ponte.py) recebe e devolve tudo como
+// texto JSON. No navegador comum (o protótipo solto), nada disto faz efeito: o que depende do
+// app (Acervo, baú, mapa, importar) avisa que só funciona nele.
 
 export const noApp = new URLSearchParams(globalThis.location?.search ?? '').has('app');
-export const somenteLeitura = noApp;
-export const AVISO_SO_LEITURA = 'Só leitura, por enquanto: escrever nos livros chega na próxima etapa';
-export const AVISO_LACOS_NO_APP = 'Há laços sugeridos esperando. Por enquanto, decida em “Laços sugeridos”, na barra do app';
+// a sala só lê quando não há onde gravar (?dados=usuario no protótipo solto); no app, grava
+export const somenteLeitura = false;
+export const AVISO_SO_LEITURA = 'Só leitura: estes dados são uma cópia, só para olhar';
+export const AVISO_SO_NO_APP = 'Isto só funciona dentro do app do Códice';
 
 let ponte = null;
 
@@ -46,7 +46,38 @@ function lerJson(texto) {
   }
 }
 
-/** Chama um slot da ponte (se houver) com o valor em JSON. */
+/** Chama um slot da ponte e devolve a resposta (o JSON lido). valor: undefined = slot sem
+ *  argumento; texto vai como está; o resto, em JSON. Fora do app (ou sem o slot):
+ *  { ok: false, erro, foraDoApp: true }. */
+export function chamar(metodo, valor) {
+  const fn = ponte?.[metodo];
+  if (typeof fn !== 'function') return Promise.resolve({ ok: false, erro: AVISO_SO_NO_APP, foraDoApp: true });
+  return new Promise((ok) => {
+    const cb = (texto) => {
+      try {
+        ok(JSON.parse(texto));
+      } catch {
+        ok(texto);
+      }
+    };
+    if (valor === undefined) fn(cb);
+    else fn(typeof valor === 'string' ? valor : JSON.stringify(valor ?? null), cb);
+  });
+}
+
+/** fn(valor) a cada vez que o app emite o sinal (texto JSON lido; sinais sem valor: fn()). */
+export function ouvir(sinal, fn) {
+  ponte?.[sinal]?.connect((texto) => {
+    if (texto === undefined) return fn();
+    try {
+      fn(JSON.parse(texto));
+    } catch {
+      fn(texto);
+    }
+  });
+}
+
+/** Chama um slot da ponte (se houver) com o valor em JSON, sem esperar resposta. */
 export function enviar(metodo, valor) {
   const fn = ponte?.[metodo];
   if (typeof fn !== 'function') return;

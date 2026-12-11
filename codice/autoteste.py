@@ -1,14 +1,16 @@
 """Autoteste do app empacotado: com a variável CODICE_AUTOTESTE=<pasta>, o app abre, confere
-fontes, texturas, ícones, o Scriptorium (a sala 3D: se abriu, com que placa, em quanto tempo e
-com quanta memória) e a Teia, grava um relatório (autoteste.json) e capturas na pasta e
-fecha sozinho. Serve para conferir o .exe sem clicar em nada. Não salva nada nos dados.
+fontes, texturas, ícones e a sala 3D (se abriu, com que placa, em quanto tempo e com quanta
+memória; os dados que chegaram; as folhas de pausa, baú e Acervo), grava um relatório
+(autoteste.json) e capturas na pasta e fecha sozinho. Serve para conferir o .exe sem clicar em
+nada. Não salva nada nos dados.
 
 Opcionais (use SEMPRE com APPDATA temporário):
 - CODICE_AUTOTESTE_PDFS=<pasta com PDFs de exemplo>: adiciona e indexa os PDFs, busca no
-  índice e abre o leitor (prova que o PyMuPDF e o OCR funcionam dentro do .exe);
-- CODICE_AUTOTESTE_ORACULO=1: se o Ollama responder, gera embeddings e faz uma pergunta curta;
-- CODICE_AUTOTESTE_MAPA=<imagem>: prepara o mapa em blocos, desenha uma marcação e captura a aba
-  (prova que o plugin JPEG está no .exe).
+  índice e abre o leitor da sala (prova que o PyMuPDF e o OCR funcionam dentro do .exe);
+- CODICE_AUTOTESTE_ORACULO=1: se o Ollama responder, gera embeddings e faz uma pergunta curta
+  (o Oráculo está fora da interface, mas o código continua no app);
+- CODICE_AUTOTESTE_MAPA=<imagem>: prepara o mapa em blocos, desenha uma marcação e captura o
+  mapa aberto sobre a sala (prova que o plugin JPEG está no .exe).
 """
 
 import json
@@ -20,7 +22,8 @@ from PySide6.QtCore import QTimer
 from . import dados, tema
 
 
-def _biblioteca(rel, pasta, pasta_pdfs, janela):
+def _biblioteca(rel, pasta_pdfs):
+    """Adiciona e indexa os PDFs de exemplo; devolve o id do primeiro livro (ou None)."""
     from .biblioteca import armazem, indexador, indice, ocr
     estado = ocr.estado_ocr()
     rel["ocr"] = {"disponivel": estado["disponivel"], "idiomas": estado["idiomas"], "mensagem": estado["mensagem"]}
@@ -37,16 +40,9 @@ def _biblioteca(rel, pasta, pasta_pdfs, janela):
     rel["biblioteca"] = {"livros": livros,
                          "busca_harpistas": len(indice.buscar(con, "harpistas")),
                          "busca_dragao_ocr": len(indice.buscar(con, "dragao vermelho"))}
+    primeiro = indice.livros(con)[0]["id"] if livros else None
     con.close()
-    if livros:
-        con = indice.conectar()
-        lid = indice.livros(con)[0]["id"]
-        con.close()
-        leitor = janela.abrir_leitor(lid, 1)
-        rel["biblioteca"]["leitor_abriu"] = leitor is not None and not leitor.imagem.pixmap().isNull()
-        if leitor:
-            leitor.grab().save(os.path.join(pasta, "leitor.png"))
-            leitor.close()
+    return primeiro
 
 
 def _oraculo(rel):
@@ -76,7 +72,8 @@ def _mapa(rel, pasta, imagem, janela):
     rel["mapa"] = {"tamanho": [info["largura"], info["altura"]], "niveis": len(info["niveis"]),
                    "blocos": blocos.total_blocos(info["largura"], info["altura"]),
                    "segundos": round(time.perf_counter() - t, 1)}
-    janela.abas.setCurrentWidget(janela.mapa)
+    janela.abrir_mapa()
+    janela.mapa.carregar()
     vista = janela.mapa.vista
     vista.ajustar()
     cx, cy = info["largura"] / 2, info["altura"] / 2
@@ -92,12 +89,12 @@ def _mapa(rel, pasta, imagem, janela):
         QCoreApplication.processEvents()
         vista.esperar_blocos()
     rel["mapa"]["blocos_na_memoria"] = len(vista._cache)
-    janela.mapa.grab().save(os.path.join(pasta, "mapa.png"))
+    janela.grab().save(os.path.join(pasta, "mapa.png"))
 
 
 def memoria_mb():
-    """Memória (conjunto de trabalho, MB) do processo do app e dos processos do Chromium do
-    Scriptorium (QtWebEngineProcess). Só no Windows; fora dele, vazio."""
+    """Memória (conjunto de trabalho, MB) do processo do app e dos processos do Chromium da
+    sala (QtWebEngineProcess). Só no Windows; fora dele, vazio."""
     import subprocess
 
     def somar(filtro):
@@ -121,6 +118,23 @@ def agendar(app, janela, pasta, inicio):
     # abertura do .exe (que inclui a extração do arquivo único, antes de o Python começar)
     rel = {"aberto_em_s": round(time.perf_counter() - inicio, 2), "aberto_em_epoch": time.time(),
            "dados": dados.data_dir()}
+    cena = janela.cena
+
+    def js(codigo, depois):
+        """Roda JavaScript na sala e passa o resultado (JSON lido) adiante."""
+        if cena.pagina is None:
+            depois(None)
+            return
+
+        def ler(texto):
+            try:
+                depois(json.loads(texto) if isinstance(texto, str) else texto)
+            except ValueError:
+                depois(texto)
+        cena.pagina.runJavaScript(codigo, 0, ler)
+
+    def capturar(nome):
+        janela.grab().save(os.path.join(pasta, nome))
 
     def checar_recursos():
         rel["fontes"] = {"titulo": tema.FONTE_TITULO, "texto": tema.FONTE_TEXTO,
@@ -130,78 +144,101 @@ def agendar(app, janela, pasta, inicio):
         rel["icones"] = {c: not tema.svg_pixmap("cat_" + c, "#000000", 18).isNull()
                          for c in ("personagem", "jogador", "local", "evento", "faccao", "item", "lore")}
         rel["executavel"] = bool(getattr(__import__("sys"), "frozen", False))
-        rel["abas"] = [janela.abas.tabText(i) for i in range(janela.abas.count())]
-        esperar_scriptorium(0)
+        rel["janela"] = {"titulo": janela.windowTitle(), "menus": len(janela.menuBar().actions())}
+        esperar_sala(0)
 
-    def esperar_scriptorium(tentativas):
-        s = janela.scriptorium
-        pronta = s.ponte is not None and bool(s.ponte.info)
-        if pronta or s.motivo or tentativas >= 120:      # até 30 s
-            rel["scriptorium"] = {"pronta": pronta, "motivo": s.motivo or ("" if pronta else "tempo esgotado"),
-                                  "info": s.ponte.info if s.ponte else {},
-                                  "pronta_em_s": rel.get("_scriptorium_s"),
-                                  "erros_js": list(s.ponte.erros) if s.ponte else [],
-                                  "memoria_mb": memoria_mb()}
-            janela.grab().save(os.path.join(pasta, "scriptorium.png"))
-            if pronta and s.pagina is not None:
+    def esperar_sala(tentativas):
+        pronta = cena.ponte is not None and bool(cena.ponte.info)
+        if pronta or cena.motivo or tentativas >= 120:      # até 30 s
+            rel["sala"] = {"pronta": pronta, "motivo": cena.motivo or ("" if pronta else "tempo esgotado"),
+                           "info": cena.ponte.info if cena.ponte else {},
+                           "pronta_em_s": rel.get("_sala_s"),
+                           "memoria_mb": memoria_mb()}
+            capturar("sala.png")
+            if pronta:
                 # os dados do códice chegaram pela ponte: as eras e os livros da estante
-                s.pagina.runJavaScript(
-                    "JSON.stringify({ eras: window.__sala.eras.map((e) => [e.numero, e.entradas.length]),"
-                    " livros: window.__sala.livros.total, somenteLeitura: window.__sala.somenteLeitura })",
-                    0, dados_da_sala)
+                js("JSON.stringify({ eras: window.__sala.eras.map((e) => [e.numero, e.entradas.length]),"
+                   " livros: window.__sala.livros.total, somenteLeitura: window.__sala.somenteLeitura })",
+                   dados_da_sala)
             else:
-                dados_da_sala(None)
+                terminar()
         else:
-            QTimer.singleShot(250, lambda: esperar_scriptorium(tentativas + 1))
+            QTimer.singleShot(250, lambda: esperar_sala(tentativas + 1))
 
-    def dados_da_sala(texto):
-        try:
-            rel["scriptorium"]["dados"] = json.loads(texto) if texto else None
-            rel["scriptorium"]["entradas_no_app"] = len(janela.codice.entradas)
-        except (TypeError, ValueError) as e:
-            rel["scriptorium"]["dados"] = f"inválido: {e}"
-        janela.abas.setCurrentWidget(janela.tomo)
-        QTimer.singleShot(300, checar_tomo)
+    def dados_da_sala(valor):
+        rel["sala"]["dados"] = valor
+        rel["sala"]["entradas_no_app"] = len(janela.codice.entradas)
+        camadas(["pausa", "bau", "acervo"])
 
-    def checar_tomo():
-        janela.grab().save(os.path.join(pasta, "tomo.png"))
-        janela.abas.setCurrentWidget(janela.teia)
-        QTimer.singleShot(2700, checar_teia)
+    def camadas(fila):
+        """Abre cada folha por cima da sala, captura e fecha (pausa, baú, Acervo)."""
+        if not fila:
+            extras()
+            return
+        nome = fila[0]
+        js(f"window.__sala.camadas.{nome}.abrir(); true",
+           lambda _: QTimer.singleShot(900, lambda: fechar_camada(nome, fila)))
 
-    def checar_teia():
-        teia = janela.teia
-        rel["teia"] = {"opengl": teia.usando_opengl, "motivo_2d": teia.motivo_2d,
-                       "nos": len(teia.grafo.ids)}
-        vista = teia.vista
-        if teia.usando_opengl:
-            rel["teia"]["contexto_ok"] = vista.ctx is not None
-            rel["teia"]["ms_por_quadro"] = round(sum(vista.tempos_ms) / max(len(vista.tempos_ms), 1), 2)
-            rel["teia"]["quadros"] = len(vista.tempos_ms)
-            vista.grabFramebuffer().save(os.path.join(pasta, "teia.png"))
-        else:
-            vista.grab().save(os.path.join(pasta, "teia.png"))
-        janela.teia.ativar(False)
+    def fechar_camada(nome, fila):
+        capturar(f"{nome}.png")
+
+        def contar(n):
+            rel.setdefault("camadas", {})[nome] = n == 1
+            js(f"window.__sala.camadas.{nome}.fechar(); true", lambda _: camadas(fila[1:]))
+        js("JSON.stringify(document.querySelectorAll('.folio-fundo.aberto').length)", contar)
+
+    def extras():
+        livro = None
         try:
             if os.environ.get("CODICE_AUTOTESTE_PDFS"):
-                _biblioteca(rel, pasta, os.environ["CODICE_AUTOTESTE_PDFS"], janela)
+                livro = _biblioteca(rel, os.environ["CODICE_AUTOTESTE_PDFS"])
             if os.environ.get("CODICE_AUTOTESTE_ORACULO"):
                 _oraculo(rel)
+        except Exception as e:  # noqa: BLE001  (o relatório registra a falha em vez de o .exe travar)
+            falhou(e)
+        if livro:
+            js(f"window.__sala.camadas.acervo.ler({json.dumps(livro)}, 1); true", lambda _: esperar_leitor(0))
+        else:
+            mapa()
+
+    def esperar_leitor(tentativas):
+        def ver(largura):
+            if (largura or 0) > 0 or tentativas >= 40:
+                leitor_pronto(largura)
+            else:
+                QTimer.singleShot(250, lambda: esperar_leitor(tentativas + 1))
+        js("JSON.stringify((document.querySelector('.leitor-pagina') || {}).naturalWidth || 0)", ver)
+
+    def leitor_pronto(largura):
+        rel["biblioteca"]["leitor_abriu"] = (largura or 0) > 0
+        capturar("leitor.png")
+        js("window.__sala.camadas.acervo.leitor.fechar(); true", lambda _: mapa())
+
+    def mapa():
+        try:
             if os.environ.get("CODICE_AUTOTESTE_MAPA"):
                 _mapa(rel, pasta, os.environ["CODICE_AUTOTESTE_MAPA"], janela)
-        except Exception as e:  # o relatório registra a falha em vez de o .exe travar
-            import traceback
-            rel["erro"] = f"{type(e).__name__}: {e}"
-            rel["traceback"] = traceback.format_exc()[-2000:]
-        rel.pop("_scriptorium_s", None)
+                janela.fechar_mapa()
+        except Exception as e:  # noqa: BLE001
+            falhou(e)
+        terminar()
+
+    def falhou(e):
+        import traceback
+        rel["erro"] = f"{type(e).__name__}: {e}"
+        rel["traceback"] = traceback.format_exc()[-2000:]
+
+    def terminar():
+        if cena.ponte is not None:
+            rel.setdefault("sala", {})["erros_js"] = list(cena.ponte.erros)
+        rel.pop("_sala_s", None)
         rel["memoria_mb"] = memoria_mb()
-        janela.scriptorium.encerrar()
+        cena.encerrar()
         with open(os.path.join(pasta, "autoteste.json"), "w", encoding="utf-8") as f:
             json.dump(rel, f, ensure_ascii=False, indent=2)
         janela.fila.encerrar(0)
-        janela.semantico.encerrar(0)
         app.exit(0)   # sai sem passar pelo closeEvent: o autoteste não salva nada
 
-    if janela.scriptorium.ponte is not None:
-        janela.scriptorium.ponte.pronta.connect(
-            lambda _: rel.setdefault("_scriptorium_s", round(time.perf_counter() - inicio, 2)))
+    if cena.ponte is not None:
+        cena.ponte.pronta.connect(lambda _: rel.setdefault("_sala_s", round(time.perf_counter() - inicio, 2)))
     QTimer.singleShot(800, checar_recursos)

@@ -23,7 +23,7 @@ import { criarRotulos } from './interface.js';
 import { criarTeiaDoObservatorio } from './obs-teia.js';
 import { criarPoeiraObservatorio } from './obs-poeira.js';
 import { pixelRatio, ajustarSombra, atualizarSombras } from './qualidade.js';
-import { criarSeletorQualidade } from './interface.js';
+import { camadaAberta } from './folio.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -46,7 +46,8 @@ function caminho(pontos, olhar) {
   return { curva, olhar };
 }
 
-export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura = false }) {
+// abrirFonte(fonte, nome): abre o livro do Acervo na página de um laço vindo dos livros
+export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade, somenteLeitura = false, abrirFonte = null }) {
   const O = CONFIG.observatorio;
   const TV = O.travessia;
   const exposicaoBiblioteca = CONFIG.render.exposicao;
@@ -69,9 +70,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     if (i) dica.append(el('span', 'dica-sep', '·'));
     dica.append(el('kbd', '', k), el('span', '', ` ${t}`));
   });
-  // o nível de qualidade (o mesmo da biblioteca)
-  const seletor = criarSeletorQualidade(qualidade);
-  barra.append(voltar, seletor, dica);
+  // (o nível de qualidade fica em Configurações, no menu de pausa)
+  barra.append(voltar, dica);
   for (const ev of ['pointerdown', 'mousedown', 'wheel']) barra.addEventListener(ev, (e) => e.stopPropagation());
   document.body.appendChild(barra);
   const rotulos = criarRotulos();
@@ -112,7 +112,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
       // a constelação e a poeira (depois do reflexo do latão, que não as mostra); com ?t
       // (tempo congelado, capturas) a constelação já aparece assentada
       const teia = criarTeiaDoObservatorio({
-        cena, cam: camObs, eras, lacos, params, barra, somenteLeitura,
+        cena, cam: camObs, eras, lacos, params, barra, somenteLeitura, abrirFonte,
         abrirNoLivro: (id) => sair({ depois: () => interacoes.abrirNoLivro(id) }),
         temLivro: (id) => !!interacoes.volumeDoCapitulo(id),
       });
@@ -304,7 +304,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     { passive: false }
   );
   window.addEventListener('keydown', (e) => {
-    if (estado !== 'observatorio') return;
+    if (estado !== 'observatorio' || camadaAberta()) return;
     if (obs.teia.teclas(e)) return;
     if (e.key === 'Escape') sair();
   });

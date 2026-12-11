@@ -9,6 +9,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 dist_novo/
+build_novo/
 
 # dados pessoais e segredos: nunca no repositório (o repositório é público)
 .env

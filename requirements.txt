@@ -1,5 +1,4 @@
 PySide6-Essentials>=6.11
-PySide6-Addons>=6.11   # QtWebEngine: o Scriptorium (a sala 3D)
-moderngl>=5.12
-numpy>=2.0
+PySide6-Addons>=6.11   # QtWebEngine: a sala 3D (a interface do app)
+numpy>=2.0             # embeddings do Oráculo
 PyMuPDF>=1.28

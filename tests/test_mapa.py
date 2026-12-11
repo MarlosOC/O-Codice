@@ -328,15 +328,31 @@ def test_zoom_tem_limites(aba):
     assert v.escala == pytest.approx(v.escala_minima())
 
 
-def test_janela_tem_a_aba_mapa(qapp, monkeypatch):
-    from PySide6.QtWidgets import QMessageBox
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
-    from codice.ui.janela import JanelaPrincipal
-    j = JanelaPrincipal()
-    nomes = [j.abas.tabText(i) for i in range(j.abas.count())]
-    assert nomes[-1] == "Mapa" and "Oráculo" in nomes and "Biblioteca" in nomes
-    j.abas.setCurrentWidget(j.mapa)
-    assert j.mapa.pilha.currentWidget() is j.mapa.vazio    # sem mapa ainda: o convite para escolher
-    j.teia.ativar(False)
-    j.close()
-    j.deleteLater()
+def test_o_mapa_abre_por_cima_da_sala_e_volta(qapp):
+    """A janela é só a sala; o mapa da mesa abre por cima dela e o Esc (ou "Voltar") fecha."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QAbstractButton, QTabWidget
+    from codice.sala.janela import JanelaSala
+    j = JanelaSala()
+    try:
+        assert not j.findChildren(QTabWidget)            # nada de abas
+        assert j.menuBar().actions() == []                # nem menus do Windows
+        assert not j.mapa_aberto
+        j.abrir_mapa()
+        assert j.mapa_aberto and j.mapa.pilha.currentWidget() is j.mapa.vazio   # sem mapa: o convite
+        assert j.mapa.findChild(QAbstractButton, "voltarMapa") is not None
+        j.mapa.vista.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+        assert not j.mapa_aberto
+        j.abrir_mapa()
+        botao = j.mapa.findChild(QAbstractButton, "voltarMapa")
+        assert botao.isEnabled()                          # sem mapa, as ferramentas param; o voltar não
+        botao.click()
+        assert not j.mapa_aberto
+        j.abrir_mapa()                                    # sem mapa, o Esc no convite também volta
+        j.mapa.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+        assert not j.mapa_aberto
+    finally:
+        j.close()
+        j.deleteLater()

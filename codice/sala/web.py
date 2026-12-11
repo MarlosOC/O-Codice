@@ -70,6 +70,43 @@ def arquivo_do_endereco(raiz, url):
     return alvo
 
 
+# Endereços que não são arquivos do build: o app os gera na hora (capa e páginas dos PDFs do
+# Acervo, desenhadas pelo PyMuPDF). codice://sala/_acervo/capa/<id>.png e
+# codice://sala/_acervo/pagina/<id>/<n>.png?escala=1.5
+PREFIXO_ACERVO = "/_acervo/"
+ESCALA_MIN, ESCALA_MAX = 0.25, 4.0
+
+
+def rota_do_acervo(url):
+    """("capa", id), ("pagina", id, n, escala) ou None (não é do Acervo, ou é inválido). O id é
+    o hash do livro (letras e números)."""
+    partes = urlsplit(url)
+    if partes.scheme != ESQUEMA or partes.netloc != HOST:
+        return None
+    caminho = unquote(partes.path or "")
+    if not caminho.startswith(PREFIXO_ACERVO):
+        return None
+    pedacos = caminho[len(PREFIXO_ACERVO):].split("/")
+    valido = lambda t: t.isascii() and t.isalnum() and len(t) <= 128   # noqa: E731
+    if len(pedacos) == 2 and pedacos[0] == "capa" and pedacos[1].endswith(".png") and valido(pedacos[1][:-4]):
+        return ("capa", pedacos[1][:-4])
+    if len(pedacos) == 3 and pedacos[0] == "pagina" and valido(pedacos[1]) and pedacos[2].endswith(".png"):
+        n = pedacos[2][:-4]
+        if not n.isdigit() or int(n) < 1:
+            return None
+        escala = 1.0
+        for par in (partes.query or "").split("&"):
+            if par.startswith("escala="):
+                try:
+                    escala = float(par[7:])
+                except ValueError:
+                    return None
+        if not (escala == escala) or escala in (float("inf"), float("-inf")):
+            return None
+        return ("pagina", pedacos[1], int(n), max(ESCALA_MIN, min(ESCALA_MAX, escala)))
+    return None
+
+
 def endereco_inicial(extra=None):
     """A página da sala; CODICE_SALA_QUERY (para medir e testar) acrescenta parâmetros, como
     "observatorio&estrelas=500&gpu"."""

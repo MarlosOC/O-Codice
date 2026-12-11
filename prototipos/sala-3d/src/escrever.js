@@ -79,7 +79,9 @@ const novoId = () => `c${Date.now().toString(36)}${Math.random().toString(36).sl
 // livro: adaptador da leitura (leitura.js): volume, impressor, aberto, paginacao, camera,
 // repaginar(pag), irParaPagina(p), mudou() (barra e título)
 // somenteLeitura: nada se escreve; um clique na página só mostra o aviso (avisar)
-export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avisar = null }) {
+// aoGravar(itens): grava os capítulos confirmados em outro lugar (o app, pela ponte) em vez do
+// navegador; itens = [{ era, entrada }]; devolve uma Promise com { ok, erro }
+export function criarEscrita({ eras, guardar = true, aoGravar = null, somenteLeitura = false, avisar = null }) {
   // ---------------------------------------------------------------- campo invisível
   const campo = el('textarea', 'escrita-campo');
   campo.spellcheck = false;
@@ -322,7 +324,8 @@ export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avi
     if (!livro) return 0;
     const agora = new Date().toISOString();
     const era = eraDoLivro();
-    let salvo = lerEscritaSalva();
+    let salvo = aoGravar ? null : lerEscritaSalva();
+    const itens = [];
     let n = 0;
     for (const [id, c] of correcoes) {
       const i = era.entradas.findIndex((e) => e.id === id);
@@ -330,7 +333,8 @@ export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avi
       const novaE = corrigir(era.entradas[i], c.texto, agora);
       if (novaE === era.entradas[i]) continue;
       era.entradas[i] = novaE;
-      salvo = registrar(salvo, era.numero, novaE);
+      itens.push({ era: era.numero, entrada: novaE });
+      if (!aoGravar) salvo = registrar(salvo, era.numero, novaE);
       n++;
     }
     if (nova && normalizarEdicao(nova.texto) && podeEscrever()) {
@@ -339,13 +343,20 @@ export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avi
       const e = novaEntrada({ id: novoId(), categoria: tema, nome: nova.nome, texto: nova.texto, assunto: nova.assunto, agora: momentoDepois(doTema, agora) });
       if (e.log[0]) e.log[0].session = dataSessao(agora); // a sessão é a de hoje
       era.entradas.push(e);
-      salvo = registrar(salvo, era.numero, e);
+      itens.push({ era: era.numero, entrada: e });
+      if (!aoGravar) salvo = registrar(salvo, era.numero, e);
       n++;
     }
-    try {
-      if (guardar && n) localStorage.setItem(CHAVE_ESCRITA, JSON.stringify(salvo));
-    } catch (err) {
-      console.warn('Não foi possível guardar no navegador; vale só nesta sessão.', err);
+    if (aoGravar && n) {
+      aoGravar(itens).then((r) => {
+        if (!r?.ok) avisar?.(r?.erro || 'Não consegui gravar o capítulo');
+      });
+    } else {
+      try {
+        if (guardar && n) localStorage.setItem(CHAVE_ESCRITA, JSON.stringify(salvo));
+      } catch (err) {
+        console.warn('Não foi possível guardar no navegador; vale só nesta sessão.', err);
+      }
     }
     correcoes.clear();
     nova = null;
@@ -475,6 +486,15 @@ export function criarEscrita({ eras, guardar = true, somenteLeitura = false, avi
     parar,
     temPendencias,
     confirmar,
+    // os dados mudaram (o volume e as páginas acompanham; correções de capítulos que saíram somem)
+    recarregar() {
+      if (!livro) return;
+      const atual = volumesDaEra(eraDoLivro() || { numero: livro.volume.era, entradas: [] }).find((v) => v.id === livro.volume.id);
+      if (atual) Object.assign(livro.volume, atual);
+      for (const id of [...correcoes.keys()]) if (!entradaDe(id)) correcoes.delete(id);
+      if (ed?.tipo === 'correcao' && !correcoes.has(ed.id)) parar();
+      repaginar();
+    },
     descartar,
     perguntarDescartar,
     get descricao() {

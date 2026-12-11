@@ -107,8 +107,9 @@ export function criarPainel() {
 
 // ---------------------------------------------------------------- busca (Ctrl+K)
 // itens: [{ textos: [nome, apelidos...], titulo, detalhe, ... }]
-// opcoes: { aoMudar(itens achados), aoFechar(), placeholder }
-export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null, placeholder = 'Buscar no Códice…' } = {}) {
+// opcoes: { aoMudar(itens achados), aoFechar(), placeholder, trechos(consulta) -> Promise<[...]>
+// (os trechos dos PDFs do Acervo, mostrados abaixo das inscrições), aoEscolherTrecho(trecho) }
+export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null, placeholder = 'Buscar no Códice…', trechos = null, aoEscolherTrecho = null } = {}) {
   let indice = criarIndice(itens);
   const fundo = el('div', 'busca-fundo');
   const caixa = el('div', 'busca');
@@ -128,31 +129,59 @@ export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null,
   document.body.appendChild(fundo);
 
   let resultados = [];
+  let achadosLivros = []; // trechos dos PDFs (depois das inscrições, na mesma navegação)
   let sel = 0;
+  let pedido = 0;
+  let espera = null;
+  const total = () => resultados.length + achadosLivros.length;
 
   function desenhar() {
     lista.replaceChildren();
-    resultados.forEach((r, i) => {
-      const li = el('li', i === sel ? 'sel' : '');
+    const linhas = [];
+    resultados.forEach((r) => {
+      const li = el('li');
       li.append(el('span', 'busca-nome', r.item.titulo), el('span', 'busca-detalhe', r.item.detalhe));
+      linhas.push(li);
+    });
+    if (achadosLivros.length) lista.appendChild(el('li', 'busca-secao', 'Nos livros do Acervo'));
+    achadosLivros.forEach((t) => {
+      const li = el('li', 'busca-trecho');
+      const paginas = t.pagina === t.ate ? `p. ${t.pagina}` : `p. ${t.pagina}–${t.ate}`;
+      const cab = el('span', 'busca-nome');
+      cab.append(el('span', 'busca-sigla', t.sigla), document.createTextNode(` ${paginas}`), el('span', 'busca-detalhe', t.secao || t.titulo));
+      const texto = el('span', 'busca-texto');
+      for (const [k, parte] of String(t.destaque || '').split(/\[([^\]]+)\]/).entries()) texto.append(k % 2 ? el('b', '', parte) : document.createTextNode(parte));
+      li.append(cab, texto);
+      linhas.push(li);
+    });
+    linhas.forEach((li, i) => {
+      if (i === sel) li.classList.add('sel');
       li.addEventListener('pointerenter', () => {
         sel = i;
         marcar();
       });
       li.addEventListener('click', () => escolher(i));
+      if (i === resultados.length && achadosLivros.length) lista.appendChild(lista.querySelector('.busca-secao'));
       lista.appendChild(li);
     });
-    vazio.textContent = campo.value.trim() && !resultados.length ? 'Nenhuma inscrição encontrada.' : '';
+    vazio.textContent = campo.value.trim() && !total() ? 'Nada encontrado.' : '';
   }
   function marcar() {
-    [...lista.children].forEach((li, i) => li.classList.toggle('sel', i === sel));
-    lista.children[sel]?.scrollIntoView({ block: 'nearest' });
+    const linhas = [...lista.children].filter((li) => !li.classList.contains('busca-secao'));
+    linhas.forEach((li, i) => li.classList.toggle('sel', i === sel));
+    linhas[sel]?.scrollIntoView({ block: 'nearest' });
   }
   function escolher(i) {
-    const r = resultados[i];
-    if (!r) return;
+    if (i < resultados.length) {
+      const r = resultados[i];
+      api.fechar();
+      aoEscolher(r.item);
+      return;
+    }
+    const t = achadosLivros[i - resultados.length];
+    if (!t) return;
     api.fechar();
-    aoEscolher(r.item);
+    aoEscolherTrecho?.(t, campo.value.trim());
   }
 
   campo.addEventListener('input', () => {
@@ -160,10 +189,26 @@ export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null,
     sel = 0;
     desenhar();
     aoMudar?.(resultados.map((r) => r.item));
+    // os trechos dos livros chegam depois (o índice fica no app); só a última consulta vale
+    if (!trechos) return;
+    clearTimeout(espera);
+    const consulta = campo.value.trim();
+    const meu = ++pedido;
+    if (consulta.length < 3) {
+      achadosLivros = [];
+      desenhar();
+      return;
+    }
+    espera = setTimeout(async () => {
+      const r = await trechos(consulta);
+      if (meu !== pedido) return;
+      achadosLivros = Array.isArray(r) ? r.slice(0, 6) : [];
+      desenhar();
+    }, 220);
   });
   campo.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') {
-      sel = Math.min(resultados.length - 1, sel + 1);
+      sel = Math.min(total() - 1, sel + 1);
       marcar();
       e.preventDefault();
     } else if (e.key === 'ArrowUp') {
@@ -193,6 +238,8 @@ export function criarBusca(itens, aoEscolher, { aoMudar = null, aoFechar = null,
       fundo.classList.add('aberta');
       campo.value = '';
       resultados = [];
+      achadosLivros = [];
+      pedido++;
       desenhar();
       campo.focus();
     },
@@ -221,7 +268,8 @@ export function criarDica() {
     ['Ctrl+K', 'buscar'],
     ['Espaço', 'destacar'],
     ['Roda', 'aproximar'],
-    ['Esc', 'voltar'],
+    ['Esc', 'voltar · pausa'],
+    ['F11', 'tela cheia'],
   ];
   itens.forEach(([k, t], i) => {
     if (i) d.append(el('span', 'dica-sep', '·'));

@@ -7,10 +7,12 @@ import os
 RAIZ = os.path.abspath(os.path.join(SPECPATH, ".."))
 
 # Módulos Python que o app não usa (o PyInstaller às vezes os puxa por tabela).
-# O Scriptorium (QtWebEngine) precisa do QtNetwork, do QtQml, do QtQuick e do QtQuickWidgets:
-# eles ficam. A rede de verdade continua trancada (codice/sala/web.py, TRANCAS_DE_REDE).
+# A sala (QtWebEngine) precisa do QtNetwork, do QtQml, do QtQuick e do QtQuickWidgets: eles
+# ficam. A rede de verdade continua trancada (codice/sala/web.py, TRANCAS_DE_REDE).
+# A Teia antiga (moderngl, QOpenGLWidget) ficou em legacy/: nada de OpenGL do Python no .exe.
 EXCLUIR_MODULOS = [
     "tkinter", "unittest", "pydoc", "doctest", "pytest", "PIL",
+    "moderngl", "glcontext", "PySide6.QtOpenGLWidgets",
     "ssl", "_ssl", "_hashlib",   # sem internet nem criptografia: poupa a libcrypto/libssl (~6 MB)
     "PySide6.QtWebEngineQuick",  # a sala usa o QWebEngineView (widgets), não o de QML
     "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtXml", "PySide6.QtDBus", "PySide6.QtConcurrent",
@@ -18,10 +20,9 @@ EXCLUIR_MODULOS = [
     "PySide6.QtDesigner", "PySide6.QtUiTools", "PySide6.QtSvgWidgets",
 ]
 
-# Arquivos do Qt que não fazem falta. O app usa QtCore, QtGui, QtWidgets, QtSvg, QtOpenGL,
-# QtOpenGLWidgets e, no Scriptorium, o QtWebEngine (com QtNetwork, QtQml, QtQuick e
-# QtWebChannel). opengl32sw.dll é um OpenGL por software (~20 MB): sem driver de vídeo com
-# OpenGL 3.3, o app já cai na Teia 2D, então ele não é necessário.
+# Arquivos do Qt que não fazem falta. O app usa QtCore, QtGui, QtWidgets, QtSvg e, na sala, o
+# QtWebEngine (com QtNetwork, QtQml, QtQuick e QtWebChannel). opengl32sw.dll é um OpenGL por
+# software (~20 MB): o Chromium desenha pelo ANGLE (Direct3D) e tem o próprio SwiftShader.
 EXCLUIR_ARQUIVOS = (
     "opengl32sw.dll", "qt6pdf", "qt6virtualkeyboard",
     "qt6sql", "qt6test", "qt6xml", "qt6dbus", "qt6concurrent",
@@ -71,9 +72,8 @@ a = Analysis(
     pathex=[RAIZ],
     binaries=[],
     datas=[(os.path.join(RAIZ, "assets"), "assets")],
-    hiddenimports=["glcontext.wgl", "glcontext.empty",    # o moderngl carrega o backend dinamicamente
-                   "PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineCore", "PySide6.QtWebChannel",
-                   "PySide6.QtQuick"],                    # o Scriptorium os importa dentro de funções
+    hiddenimports=["PySide6.QtWebEngineWidgets", "PySide6.QtWebEngineCore", "PySide6.QtWebChannel",
+                   "PySide6.QtQuick"],                    # a sala os importa dentro de funções
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

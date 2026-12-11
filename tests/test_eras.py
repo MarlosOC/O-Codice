@@ -124,28 +124,19 @@ def test_historico_que_nao_e_lista():
     assert eras.historico_de(entrada("x", historico=[{"em": "1"}])) == [{"em": "1"}]
 
 
-def test_editar_no_tomo_preserva_os_campos_novos(appdata_temporario):
-    """O editor do Tomo muda a entrada no lugar: era, assunto e histórico continuam lá."""
-    import os
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from codice.app import criar_aplicacao
-    criar_aplicacao([])
+def test_editar_pela_sala_preserva_os_campos_novos(appdata_temporario):
+    """Corrigir o capítulo nos livros e mudar a folha mantêm era, assunto e histórico."""
+    from codice import acoes
     data = copy.deepcopy(JSON_ANTIGO)
     data["entries"][0].update(era=2, assunto="a2", historico=[{"em": "x", "antes": "a", "depois": "b"}])
     escrever_dados(data)
-    from codice.ui.editor import Editor
-    from codice.ui.janela import JanelaPrincipal
-    j = JanelaPrincipal()
-    try:
-        ed = Editor(j, j.codice.entrada("a1"))
-        ed.resumo.setPlainText("Cavaleiro exilado, agora de volta.")
-        ed._salvar()
-        e = next(x for x in ler_dados()["entries"] if x["id"] == "a1")
-        assert e["summary"] == "Cavaleiro exilado, agora de volta."
-        assert (e["era"], e["assunto"], e["historico"]) == (2, "a2", [{"em": "x", "antes": "a", "depois": "b"}])
-    finally:
-        j.teia.ativar(False)
-        j.deleteLater()
+    data = dados.load_data()
+    e = next(x for x in data["entries"] if x["id"] == "a1")
+    acoes.atualizar_folha(data, "a1", {"name": e["name"], "tags": ["exílio"]})
+    dados.save_data(data)
+    e = next(x for x in ler_dados()["entries"] if x["id"] == "a1")
+    assert e["tags"] == ["exílio"]
+    assert (e["era"], e["assunto"], e["historico"]) == (2, "a2", [{"em": "x", "antes": "a", "depois": "b"}])
 
 
 def test_json_do_exemplo_da_sala_pela_ida_e_volta(appdata_temporario):
