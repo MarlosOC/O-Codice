@@ -4,7 +4,11 @@
 //   (GLSL_LUAR: sobe até a cúpula e vê se passa pela abertura), com espalhamento mais forte
 //   olhando contra a luz;
 // - névoa baixa: densidade que cai com a altura e se move devagar, acesa pela luz fria da
-//   sala, pelo luar (onde o feixe bate) e pelas tochas (halos quentes).
+//   sala, pelo luar (onde o feixe bate) e pelas tochas (halos quentes);
+// - névoa leve da sala inteira: o brilho do ar em volta de fontes de luz (a constelação, as
+//   tochas, a estrela escolhida), sem marcha de raios: para uma fonte pontual num meio
+//   uniforme, a luz espalhada ao longo do raio tem forma fechada (um arco-tangente).
+// A resolução (meia ou um quarto) e a fração das amostras vêm do nível de qualidade.
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { CONFIG } from './config.js';
@@ -12,6 +16,7 @@ import { materialJuncao } from './volume.js';
 import { GLSL_LUAR, uniformesLuar, caixaDoFeixeLuar, raioDoVertice } from './obs-forma.js';
 
 const MAX_TOCHAS = 8;
+const MAX_BRILHOS = 10; // fontes da névoa leve: a constelação, a estrela escolhida, as tochas
 
 export class PassoVolumeObservatorio extends Pass {
   constructor(camera, posicoesTochas = []) {
@@ -22,9 +27,22 @@ export class PassoVolumeObservatorio extends Pass {
     const ul = uniformesLuar(O);
     const vec = (a) => new THREE.Vector3(...a);
     this.camera = camera;
+    this.escala = 0.5;
+    this.passos = 1;
+    const NL = O.nevoaLeve;
+    // fontes da névoa leve: xyz = posição, w = raio (m) do núcleo; cor já multiplicada pela força
+    const brilhos = Array.from({ length: MAX_BRILHOS }, () => new THREE.Vector4(0, -100, 0, 1));
+    const coresBrilho = Array.from({ length: MAX_BRILHOS }, () => new THREE.Vector3());
+    brilhos[0].set(...O.centro, NL.constelacao.raio);
+    coresBrilho[0].setFromColor(new THREE.Color(NL.constelacao.cor)).multiplyScalar(NL.constelacao.forca);
+    posicoesTochas.slice(0, MAX_BRILHOS - 2).forEach((p, i) => {
+      brilhos[i + 2].set(p.x, p.y, p.z, NL.tochas.raio);
+      coresBrilho[i + 2].setFromColor(new THREE.Color(O.luzes.tochas.cor)).multiplyScalar(NL.tochas.forca);
+    });
+    this.corFoco = new THREE.Vector3().setFromColor(new THREE.Color(NL.foco.cor)).multiplyScalar(NL.foco.forca);
     const tochas = Array.from({ length: MAX_TOCHAS }, (_, i) => (posicoesTochas[i] ? posicoesTochas[i].clone() : new THREE.Vector3(0, -100, 0)));
     this.material = new THREE.ShaderMaterial({
-      defines: { MAX_TOCHAS },
+      defines: { MAX_TOCHAS, MAX_BRILHOS },
       uniforms: {
         tProf: { value: null },
         projInv: { value: new THREE.Matrix4() },
@@ -59,6 +77,9 @@ export class PassoVolumeObservatorio extends Pass {
         nTochas: { value: Math.min(MAX_TOCHAS, posicoesTochas.length) },
         corTocha: { value: new THREE.Color(O.luzes.tochas.cor) },
         forcaTochas: { value: 1 },
+        brilhos: { value: brilhos },
+        coresBrilho: { value: coresBrilho },
+        nevoaLeve: { value: NL.densidade },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -72,6 +93,7 @@ export class PassoVolumeObservatorio extends Pass {
         uniform float nevoaDensidade; uniform float nevoaAltura; uniform float nevoaTopo; uniform vec3 nevoaCor;
         uniform float nevoaRuido; uniform int nevoaPassos;
         uniform vec3 tochas[MAX_TOCHAS]; uniform int nTochas; uniform vec3 corTocha; uniform float forcaTochas;
+        uniform vec4 brilhos[MAX_BRILHOS]; uniform vec3 coresBrilho[MAX_BRILHOS]; uniform float nevoaLeve;
         varying vec2 vUv;
         ${GLSL_LUAR}
         float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -153,6 +175,15 @@ export class PassoVolumeObservatorio extends Pass {
             }
             luz += soma * dt;
           }
+          // névoa leve: integral de cor / (h² + (t − tc)²) de 0 a tFim, para cada fonte
+          vec3 leve = vec3(0.0);
+          for (int i = 0; i < MAX_BRILHOS; i++) {
+            vec3 q = brilhos[i].xyz - camPos;
+            float tc = dot(q, rd);
+            float h = sqrt(max(dot(q, q) - tc * tc, 0.0) + brilhos[i].w * brilhos[i].w);
+            leve += coresBrilho[i] * (atan((tFim - tc) / h) + atan(tc / h)) / h;
+          }
+          luz += leve * nevoaLeve;
           gl_FragColor = vec4(luz, length(vista));
         }`,
       depthTest: false,
@@ -170,9 +201,29 @@ export class PassoVolumeObservatorio extends Pass {
   }
 
   setSize(largura, altura) {
-    const l = Math.max(1, Math.round(largura / 2)), a = Math.max(1, Math.round(altura / 2));
+    this.largura = largura;
+    this.altura = altura;
+    const l = Math.max(1, Math.round(largura * this.escala)), a = Math.max(1, Math.round(altura * this.escala));
     this.alvo.setSize(l, a);
     this.juntar.uniforms.texel.value.set(1 / l, 1 / a);
+    this.juntar.uniforms.escala.value = this.escala;
+  }
+
+  /** resolução (fração da tela) e fração das amostras: do nível de qualidade */
+  definirQualidade({ escala, passos }) {
+    const O = CONFIG.observatorio;
+    this.escala = escala;
+    this.passos = passos;
+    this.material.uniforms.feixePassos.value = Math.max(8, Math.round(O.feixe.passos * passos));
+    this.material.uniforms.nevoaPassos.value = Math.max(6, Math.round(O.nevoa.passos * passos));
+    if (this.largura) this.setSize(this.largura, this.altura);
+  }
+
+  /** a estrela escolhida acende o ar em volta dela (forca 0..1) */
+  definirFoco(posicao, forca) {
+    const b = this.material.uniforms.brilhos.value[1];
+    if (posicao && forca > 0) b.set(posicao.x, posicao.y, posicao.z, CONFIG.observatorio.nevoaLeve.foco.raio);
+    this.material.uniforms.coresBrilho.value[1].copy(this.corFoco).multiplyScalar(posicao ? forca : 0);
   }
 
   render(renderer, writeBuffer, readBuffer) {

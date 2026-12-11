@@ -22,6 +22,8 @@ import { materiaisObservatorio, texturasDoObservatorioProntas } from './obs-mate
 import { criarRotulos } from './interface.js';
 import { criarTeiaDoObservatorio } from './obs-teia.js';
 import { criarPoeiraObservatorio } from './obs-poeira.js';
+import { pixelRatio, ajustarSombra, atualizarSombras } from './qualidade.js';
+import { criarSeletorQualidade } from './interface.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -44,7 +46,7 @@ function caminho(pontos, olhar) {
   return { curva, olhar };
 }
 
-export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos }) {
+export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade }) {
   const O = CONFIG.observatorio;
   const TV = O.travessia;
   const exposicaoBiblioteca = CONFIG.render.exposicao;
@@ -67,7 +69,9 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     if (i) dica.append(el('span', 'dica-sep', '·'));
     dica.append(el('kbd', '', k), el('span', '', ` ${t}`));
   });
-  barra.append(voltar, dica);
+  // o nível de qualidade (o mesmo da biblioteca)
+  const seletor = criarSeletorQualidade(qualidade);
+  barra.append(voltar, seletor, dica);
   for (const ev of ['pointerdown', 'mousedown', 'wheel']) barra.addEventListener(ev, (e) => e.stopPropagation());
   document.body.appendChild(barra);
   const rotulos = criarRotulos();
@@ -92,7 +96,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
       cena.add(sala.grupo, aneis.grupo, ceu.malha);
       const luzesObs = criarLuzesObservatorio(cena, sala);
       const camObs = criarCameraObservatorio(window.innerWidth / window.innerHeight);
-      const posObs = criarPosObservatorio(renderer, cena, camObs.camera, luzesObs.posicoesTochas);
+      const posObs = criarPosObservatorio(renderer, cena, camObs.camera, luzesObs.posicoesTochas, qualidade);
       await texturasDoObservatorioProntas();
       // reflexos do latão: a própria sala vista do centro (sem os anéis)
       aneis.grupo.visible = false;
@@ -121,6 +125,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
           return teia.constelacao;
         },
       };
+      aplicarQualidade(qualidade.atual);
+      qualidade.aoMudar(aplicarQualidade);
       redimensionar();
       console.info(`Observatório pronto em ${Math.round(performance.now() - t0)} ms`);
       return obs;
@@ -128,10 +134,18 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     return preparando;
   }
 
+  // nível de qualidade: a sombra do luar e a poeira; o pós cuida do resto (obs-pos.js) e o
+  // tamanho dos alvos segue o pixel ratio do nível
+  function aplicarQualidade(q) {
+    ajustarSombra(obs.luzes.luar, O.luzes.luar.sombra, q);
+    obs.poeira.definirFracao(q.poeira);
+    redimensionar();
+  }
+
   function redimensionar() {
     if (!obs) return;
     const l = window.innerWidth, a = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio, CONFIG.render.pixelRatioMax);
+    const pr = pixelRatio(window.devicePixelRatio, qualidade.atual);
     obs.cam.camera.aspect = l / a;
     obs.cam.camera.updateProjectionMatrix();
     obs.pos.redimensionar(l, a, pr);
@@ -326,13 +340,15 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   }
   function renderizarObservatorio(dt, tempo) {
     renderer.toneMappingExposure = O.exposicao;
+    atualizarSombras([obs.luzes.luar], quadrosNoObs, qualidade.atual);
     obs.cam.atualizar(dt);
     obs.teia.atualizar(dt, tempo, obs.cam.camera);
     obs.poeira.atualizar(tempo);
     obs.aneis.atualizar(tempo, obs.cam.camera, obs.teia.foco, dt);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
-    obs.pos.renderizar(tempo);
+    obs.pos.definirFoco(obs.teia.foco, obs.teia.constelacao); // a profundidade de campo segue a estrela escolhida
+    obs.pos.renderizar(tempo, dt);
     quadrosNoObs++;
   }
 
@@ -397,12 +413,14 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   // durante a travessia, a câmera do Observatório é posta pelo caminho (não pela órbita)
   function renderizarObservatorioParado(tempo, dt) {
     renderer.toneMappingExposure = O.exposicao;
+    atualizarSombras([obs.luzes.luar], quadrosNoObs, qualidade.atual);
     obs.teia.atualizar(dt, tempo, obs.cam.camera);
     obs.poeira.atualizar(tempo);
     obs.aneis.atualizar(tempo, obs.cam.camera, obs.teia.foco, dt);
     obs.ceu.atualizar(tempo);
     obs.luzes.atualizar(tempo);
-    obs.pos.renderizar(tempo);
+    obs.pos.definirFoco(obs.teia.foco); // a profundidade de campo segue a estrela escolhida
+    obs.pos.renderizar(tempo, dt);
     quadrosNoObs++;
   }
 

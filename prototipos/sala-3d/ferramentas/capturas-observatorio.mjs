@@ -14,7 +14,15 @@
 //   confirmacao   vídeo: a porta crepitando, a travessia, a carta dos laços pendentes, os fios
 //                 confirmados sendo tecidos e a constelação se rearrumando
 //   fps           quadros por segundo na vista inicial e girando (1920x1080), com 102, 500 e 787
-//                 estrelas e com uma estrela escolhida
+//                 estrelas e com uma estrela escolhida (com o vsync; sem ele, e com o tempo de GPU
+//                 de cada passe: ferramentas/medir-fps-observatorio.mjs)
+//   pos           o pós-processamento (fase 4) em quatro vistas: a da arte, uma estrela escolhida
+//                 (profundidade de campo), olhando para a abertura (raios) e de lado. Roda também
+//                 numa versão antiga (outra pasta com o protótipo) para comparar antes e depois:
+//                 --antes <pasta da versão antiga> monta capturas/<prefixo>-antes-depois.png
+//   qualidade     os três níveis, trocados pelo seletor da barra (ao vivo), e a biblioteca
+//   foco          vídeo: a profundidade de campo entrando ao escolher uma estrela, indo à
+//                 vizinha e saindo com Esc
 // As cenas da constelação usam a 2ª era do exemplo (102 inscrições) e não pedem a decisão sobre
 // os laços pendentes (?pendentes=depois), menos a confirmacao.
 // Com --query "dados=usuario" as capturas usam a cópia dos dados reais: use --saida fora do git.
@@ -35,6 +43,7 @@ const prefixo = opcao('prefixo', 'teia1');
 const saida = resolve(raiz, opcao('saida', 'capturas'));
 const extra = opcao('query', '');
 const cenasPedidas = opcao('cenas', null)?.split(',');
+const pastaAntes = opcao('antes', null);
 mkdirSync(saida, { recursive: true });
 
 // a arte é 2688 x 1512 (16:9); capturas em 1376 x 774
@@ -70,7 +79,7 @@ const foto = (nome) => pagina.screenshot({ path: join(saida, `${prefixo}-${nome}
 const orbita = (o) => pagina.evaluate((o) => window.__sala.observatorio.obs.cam.definirOrbita(o, true), o);
 
 // junta imagens lado a lado (ou em grade) num canvas da própria página
-async function montar(arquivos, destino, colunas = 2, rotulos = []) {
+async function montar(arquivos, destino, colunas = 2, rotulos = [], escala = 1) {
   const dados = arquivos.map((f) => 'data:image/' + (f.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(f).toString('base64'));
   const png = await pagina.evaluate(
     async ({ dados, colunas, rotulos, L, A }) => {
@@ -93,7 +102,7 @@ async function montar(arquivos, destino, colunas = 2, rotulos = []) {
       });
       return c.toDataURL('image/png');
     },
-    { dados, colunas, rotulos, L: LARGURA, A: ALTURA }
+    { dados, colunas, rotulos, L: Math.round(LARGURA * escala), A: Math.round(ALTURA * escala) }
   );
   writeFileSync(destino, Buffer.from(png.split(',')[1], 'base64'));
 }
@@ -123,7 +132,100 @@ async function gravando(acao) {
   return video;
 }
 
+// quatro vistas fixas do pós-processamento (a mesma câmera em qualquer versão)
+async function vistasDoPos(pre) {
+  const solta = (p, a) =>
+    pagina.evaluate(([p, a]) => {
+      const c = window.__sala.observatorio.obs.cam;
+      c.ativar(false);
+      c.camera.position.set(...p);
+      c.camera.lookAt(...a);
+    }, [p, a]);
+  await abrir(`observatorio&t=3&${TEIA}`);
+  await foto(`${pre}-1-inicial`);
+  await solta([-1, 3, 2], [2.5, 17, -4.7]);
+  await pagina.waitForTimeout(500);
+  await foto(`${pre}-3-abertura`);
+  await solta([-5.5, 1.6, 4.5], [1.5, 8, -3]);
+  await pagina.waitForTimeout(500);
+  await foto(`${pre}-4-lado`);
+  await abrir(`observatorio&t=3&${TEIA}`);
+  await pagina.evaluate(() => {
+    const o = window.__sala.observatorio.obs;
+    const c = o.constelacao;
+    const g = new Array(c.n).fill(0);
+    for (const a of c.arestas) { g[c.indiceDe(a.a)]++; g[c.indiceDe(a.b)]++; }
+    o.teia.escolher(g.indexOf(Math.max(...g)));
+  });
+  await pagina.waitForTimeout(3000);
+  await foto(`${pre}-2-escolhida`);
+}
+const VISTAS_POS = ['1-inicial', '2-escolhida', '3-abertura', '4-lado'];
+
 const cenas = {
+  async pos() {
+    await vistasDoPos('pos');
+    await montar(VISTAS_POS.map((n) => join(saida, `${prefixo}-pos-${n}.png`)), join(saida, `${prefixo}-pos.png`), 2,
+      ['a vista da arte', 'uma estrela escolhida: foco', 'a abertura: raios de luz', 'de lado'], 0.5);
+    if (!pastaAntes) return;
+    // a mesma cena na versão antiga (outra pasta, com o próprio node_modules)
+    const r = spawnSync(process.execPath, [join(pastaAntes, 'ferramentas', 'capturas-observatorio.mjs'), '--prefixo', 'antes', '--cenas', 'pos', '--saida', saida], { stdio: 'inherit' });
+    if (r.status !== 0) return console.log('a versão antiga não rodou');
+    const pares = VISTAS_POS.flatMap((n) => [join(saida, `antes-pos-${n}.png`), join(saida, `${prefixo}-pos-${n}.png`)]);
+    await montar(pares, join(saida, `${prefixo}-antes-depois.png`), 2, VISTAS_POS.flatMap((n) => [`antes: ${n.slice(2)}`, `depois: ${n.slice(2)}`]), 0.5);
+    for (const n of VISTAS_POS) unlinkSync(join(saida, `antes-pos-${n}.png`));
+    unlinkSync(join(saida, 'antes-pos.png'));
+  },
+  // os três níveis, trocados pelo seletor da barra, na vista da arte e com uma estrela escolhida
+  async qualidade() {
+    await abrir(`observatorio&t=3&${TEIA}`);
+    await pagina.evaluate(() => localStorage.removeItem('codice-sala3d:qualidade'));
+    const fotos = [];
+    for (const [nivel, nome] of [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']]) {
+      await pagina.click(`.obs-barra .qualidade-nivel[data-nivel="${nivel}"]`);
+      await pagina.waitForTimeout(900);
+      const f = join(saida, `${prefixo}-qualidade-${nivel}.png`);
+      await pagina.screenshot({ path: f });
+      fotos.push([f, nome]);
+    }
+    // de perto, onde o serrilhado e a resolução aparecem
+    for (const [nivel] of [['alta'], ['baixa']]) {
+      await pagina.click(`.obs-barra .qualidade-nivel[data-nivel="${nivel}"]`);
+      await pagina.waitForTimeout(900);
+      const f = join(saida, `${prefixo}-qualidade-${nivel}-perto.png`);
+      await pagina.screenshot({ path: f, clip: { x: 300, y: 150, width: 560, height: 315 } });
+    }
+    await pagina.click('.obs-barra .qualidade-nivel[data-nivel="alta"]');
+    await montar(fotos.map(([f]) => f), join(saida, `${prefixo}-qualidade.png`), 3, fotos.map(([, n]) => `qualidade ${n.toLowerCase()}`), 0.5);
+    // a biblioteca, com o seletor no canto
+    await abrir('');
+    await pagina.click('.qualidade.fixa .qualidade-nivel[data-nivel="media"]');
+    await pagina.waitForTimeout(900);
+    await foto('qualidade-biblioteca');
+    await pagina.evaluate(() => localStorage.removeItem('codice-sala3d:qualidade'));
+  },
+  // vídeo: a profundidade de campo entra, acompanha a ida à vizinha e sai
+  async foco() {
+    const video = await gravando(async () => {
+      await abrir(`observatorio&${TEIA}`, 0);
+      await pagina.waitForFunction(() => window.__sala.observatorio.obs.constelacao.assentada, null, { timeout: 60000, polling: 200 });
+      await pagina.waitForTimeout(1000);
+      await pagina.evaluate(() => {
+        const o = window.__sala.observatorio.obs;
+        const c = o.constelacao;
+        const g = new Array(c.n).fill(0);
+        for (const a of c.arestas) { g[c.indiceDe(a.a)]++; g[c.indiceDe(a.b)]++; }
+        o.teia.escolher(g.indexOf(Math.max(...g)));
+      });
+      await pagina.waitForTimeout(3500);
+      await pagina.mouse.move(LARGURA * 0.5, ALTURA * 0.95);
+      await pagina.locator('.obs-laco-nome').nth(2).click();
+      await pagina.waitForTimeout(3500);
+      await pagina.keyboard.press('Escape');
+      await pagina.waitForTimeout(2500);
+    });
+    converterVideo(video, 'foco');
+  },
   async inicial() {
     await abrir(`observatorio&t=3&${TEIA}`);
     await foto('inicial');

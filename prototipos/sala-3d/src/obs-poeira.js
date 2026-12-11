@@ -102,7 +102,12 @@ export function criarPoeiraObservatorio() {
         gl_FragColor = vec4(cor * a * uBrilho, 1.0);
       }`,
     transparent: true,
-    blending: THREE.AdditiveBlending,
+    // soma a cor sem mexer no alfa (a máscara do bloom seletivo: a poeira não brilha)
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
     depthWrite: false,
   });
   const pontos = new THREE.Points(geo, material);
@@ -117,6 +122,10 @@ export function criarPoeiraObservatorio() {
     },
     redimensionar(alturaPx, fovGraus) {
       uniforms.uEscalaTela.value = alturaPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovGraus) / 2));
+    },
+    /** fração dos grãos desenhados (nível de qualidade); os grãos estão em ordem aleatória */
+    definirFracao(f) {
+      geo.setDrawRange(0, Math.max(1, Math.round(n * Math.min(1, Math.max(0, f)))));
     },
   };
 }

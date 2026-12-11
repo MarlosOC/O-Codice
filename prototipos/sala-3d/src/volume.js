@@ -20,6 +20,7 @@ export class PassoFeixe extends Pass {
     const n = parametrosNevoa();
     const caixaN = caixaDaNevoa(n);
     this.camera = camera;
+    this.escala = 0.5; // resolução da luz (fração da tela): nível de qualidade
     this.material = new THREE.ShaderMaterial({
       uniforms: {
         tProf: { value: null },
@@ -150,9 +151,20 @@ export class PassoFeixe extends Pass {
   }
 
   setSize(largura, altura) {
-    const l = Math.max(1, Math.round(largura / 2)), a = Math.max(1, Math.round(altura / 2));
+    this.largura = largura;
+    this.altura = altura;
+    const l = Math.max(1, Math.round(largura * this.escala)), a = Math.max(1, Math.round(altura * this.escala));
     this.alvo.setSize(l, a);
     this.juntar.uniforms.texel.value.set(1 / l, 1 / a);
+    this.juntar.uniforms.escala.value = this.escala;
+  }
+
+  /** resolução (fração da tela) e fração das amostras: do nível de qualidade */
+  definirQualidade({ escala, passos }) {
+    this.escala = escala;
+    this.material.uniforms.passos.value = Math.max(8, Math.round(CONFIG.luzes.feixe.passos * passos));
+    this.material.uniforms.nevoaPassos.value = Math.max(6, Math.round(CONFIG.luzes.ciano.nevoa.passos * passos));
+    if (this.largura) this.setSize(this.largura, this.altura);
   }
 
   render(renderer, writeBuffer, readBuffer) {
@@ -190,13 +202,14 @@ export function materialJuncao(texturaLuz) {
       tProf: { value: null },
       projInv: { value: new THREE.Matrix4() },
       texel: { value: new THREE.Vector2() },
+      escala: { value: 0.5 }, // resolução da luz em relação à tela
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D tCor; uniform sampler2D tLuz; uniform sampler2D tProf;
-      uniform mat4 projInv; uniform vec2 texel;
+      uniform mat4 projInv; uniform vec2 texel; uniform float escala;
       varying vec2 vUv;
       float distancia(vec2 uv) {
         float d = texture2D(tProf, uv).r;
@@ -228,7 +241,7 @@ export function materialJuncao(texturaLuz) {
         vec3 l = luzAte(dist);
         // na borda de um objeto, a profundidade é de um lado só: mistura com a luz dos
         // vizinhos, senão a névoa clara serrilha a borda que o MSAA deixou lisa
-        vec2 px = texel * 0.5; // um pixel da tela (a luz está em meia resolução)
+        vec2 px = texel * escala; // um pixel da tela (a luz está em meia resolução, ou menos)
         vec4 viz = vec4(distancia(vUv + vec2(px.x, 0.0)), distancia(vUv - vec2(px.x, 0.0)),
                         distancia(vUv + vec2(0.0, px.y)), distancia(vUv - vec2(0.0, px.y)));
         vec4 dif = abs(viz - dist);

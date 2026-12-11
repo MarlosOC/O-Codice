@@ -8,6 +8,8 @@ import { criarLuzes } from './luzes.js';
 import { criarPoeira } from './particulas.js';
 import { criarCamera } from './camera.js';
 import { criarPos } from './pos.js';
+import { cronometroDaPagina } from './cronometro-gpu.js';
+import { criarQualidade, pixelRatio, ajustarSombra, atualizarSombras } from './qualidade.js';
 import { criarDepuracao } from './depuracao.js';
 import { arrumar, ORDENS_ERAS, ORDENS_TEMAS } from './acervo.js';
 import { criarLivros } from './livros.js';
@@ -24,12 +26,14 @@ import dados from '../data/exemplo.json';
 
 const R = CONFIG.render;
 const params = new URLSearchParams(location.search);
+// nível de qualidade (alta, média, baixa): as duas salas; o seletor fica na barra de baixo
+const qualidade = criarQualidade({ params });
 
 // ---------------------------------------------------------------- renderizador
 // antialias desligado aqui: a cena passa pelo pós-processamento, que tem o próprio MSAA
 // (CONFIG.render.msaa); o da tela final não teria efeito e só gastaria memória
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, R.pixelRatioMax));
+renderer.setPixelRatio(pixelRatio(window.devicePixelRatio, qualidade.atual));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = R.exposicao;
@@ -100,19 +104,19 @@ cena.add(poeira.pontos);
 
 const cam = criarCamera(window.innerWidth / window.innerHeight);
 cam.ligarZoom(renderer.domElement, [sala.grupo, estante.grupo, mesa.grupo, livros.grupo]);
-const pos = criarPos(renderer, cena, cam.camera);
+const pos = criarPos(renderer, cena, cam.camera, qualidade);
 const depuracao = criarDepuracao(renderer);
 
 // ---------------------------------------------------------------- interações (Fase 3)
 const interacoes = criarInteracoes({
-  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, lacos,
+  renderer, cam, cena, sala, estante, mesa, livros, luzes, pos, eras, ordemEras, ordemTemas, guardarEscrita, lacos, qualidade,
   tempo: () => tempo,
   entrarNaTeia: () => travessia.entrar(),
 });
 
 // ---------------------------------------------------------------- Observatório (a Teia)
 // a sala atrás da passagem ciano; ?observatorio abre direto nela
-const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos });
+const travessia = criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, params, eras, lacos, qualidade });
 
 // a porta crepita enquanto houver laços pendentes; as contas são feitas era por era, quando
 // o navegador estiver ocioso (a maior era leva ~0,1 s)
@@ -136,7 +140,7 @@ lacos.aoMudar(contarPendentes);
 // ---------------------------------------------------------------- tamanho
 function redimensionar() {
   const l = window.innerWidth, a = window.innerHeight;
-  const pr = Math.min(window.devicePixelRatio, R.pixelRatioMax);
+  const pr = pixelRatio(window.devicePixelRatio, qualidade.atual);
   renderer.setPixelRatio(pr);
   renderer.setSize(l, a);
   pos.redimensionar(l, a, pr);
@@ -146,6 +150,18 @@ function redimensionar() {
 }
 window.addEventListener('resize', redimensionar);
 redimensionar();
+
+// troca de nível: sombras da biblioteca e tamanho de tudo (o pixel ratio muda); o
+// Observatório se ajusta sozinho (travessia.js)
+function aplicarQualidade(q) {
+  ajustarSombra(luzes.luar, R.sombraMapaLuar, q);
+  ajustarSombra(luzes.vela, R.sombraMapaVela, q);
+}
+aplicarQualidade(qualidade.atual);
+qualidade.aoMudar((q) => {
+  aplicarQualidade(q);
+  redimensionar();
+});
 
 // ---------------------------------------------------------------- laço
 const relogio = new THREE.Timer();
@@ -169,6 +185,7 @@ function quadro(agora) {
     return;
   }
   cam.atualizar(tempoFixo !== null ? 1 : dt);
+  atualizarSombras([luzes.luar, luzes.vela], quadros, qualidade.atual);
   interacoes.atualizar(dt, tempo);
   luzes.atualizar(tempo);
   poeira.atualizar(tempo);
@@ -222,6 +239,9 @@ window.__sala = {
   interacoes,
   pos,
   poeira,
+  get gpu() {
+    return cronometroDaPagina(renderer)?.resultado ?? null;
+  },
   // posição na tela (px) de um ponto do mundo, ou de um objeto pelo nome
   naTela(p) {
     const v = new THREE.Vector3(...p).project(cam.camera);
@@ -244,6 +264,7 @@ window.__sala = {
   },
   modelosTrocados, // peças que viraram modelo glTF
   observatorio: travessia,
+  qualidade,
   lacos,
   eras,
 };

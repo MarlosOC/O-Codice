@@ -325,12 +325,14 @@ function criarEntrada(grupo, M, O) {
       cor: { value: new THREE.Color(E.cor) },
       intensidade: { value: E.brilho },
       realce: { value: 0 },
+      mascaraArco: { value: O.pos.mascara.arco },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float tempo; uniform vec3 cor; uniform float intensidade; uniform float realce;
+      uniform float mascaraArco;
       varying vec2 vUv;
       void main() {
         vec2 p = vUv - vec2(0.5, 0.4);
@@ -341,7 +343,9 @@ function criarEntrada(grupo, M, O) {
         float v = nucleo * (0.7 + 0.3 * ondas) + fios * 0.25 * nucleo;
         vec2 b = smoothstep(vec2(0.0), vec2(0.3), vUv) * smoothstep(vec2(0.0), vec2(0.3), 1.0 - vUv);
         v *= b.x * b.y;
-        gl_FragColor = vec4(cor * v * intensidade * (1.0 + realce * 0.8), 1.0);
+        vec3 luz = cor * v * intensidade * (1.0 + realce * 0.8);
+        // no alfa, a máscara do bloom seletivo (1 − alfa): um halo fraco (obs-brilho.js)
+        gl_FragColor = vec4(luz, 1.0 - mascaraArco * clamp(max(max(luz.r, luz.g), luz.b) * 1.5, 0.0, 1.0));
       }`,
     fog: false,
   });

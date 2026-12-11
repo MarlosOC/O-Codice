@@ -2,6 +2,8 @@
 // (Ctrl+K) e uma dica discreta das teclas. Textos sempre por textContent (os nomes vêm
 // dos dados do usuário).
 import { criarIndice, buscar } from './busca.js';
+import { CONFIG } from './config.js';
+import { NIVEIS } from './qualidade.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -227,6 +229,31 @@ export function criarDica() {
   });
   document.body.appendChild(d);
   return d;
+}
+
+// ---------------------------------------------------------------- nível de qualidade
+// Alta · Média · Baixa, discreto: na biblioteca fica no canto de baixo, à esquerda (fixo); no
+// Observatório, dentro da barra de baixo. Vale na hora, nas duas salas (qualidade.js).
+export function criarSeletorQualidade(qualidade, { fixo = false } = {}) {
+  const caixa = el('div', fixo ? 'qualidade fixa' : 'qualidade');
+  caixa.title = 'Qualidade da imagem (baixe para aliviar o computador)';
+  caixa.append(el('span', 'qualidade-rotulo', 'Qualidade'));
+  const botoes = NIVEIS.map((n) => {
+    const b = el('button', 'qualidade-nivel', CONFIG.qualidade.niveis[n].nome);
+    b.dataset.nivel = n;
+    b.addEventListener('click', () => {
+      qualidade.definir(n);
+      b.blur(); // o Espaço e o Esc continuam com a sala
+    });
+    return b;
+  });
+  caixa.append(...botoes);
+  const marcar = () => botoes.forEach((b) => b.classList.toggle('atual', b.dataset.nivel === qualidade.nivel));
+  marcar();
+  qualidade.aoMudar(marcar);
+  for (const ev of ['pointerdown', 'mousedown', 'wheel']) caixa.addEventListener(ev, (e) => e.stopPropagation());
+  if (fixo) document.body.appendChild(caixa);
+  return caixa;
 }
 
 // "Restaurar exemplo": só aparece quando há algo escrito nos livros (guardado no navegador)

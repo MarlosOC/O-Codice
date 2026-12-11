@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { criarBrilho } from './brilho.js';
-import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso, criarRestaurar } from './interface.js';
+import { criarRotulos, criarPainel, criarBusca, criarDica, criarAviso, criarRestaurar, criarSeletorQualidade } from './interface.js';
 import { CHAVE_ESCRITA, lerEscritaSalva, perguntar } from './escrever.js';
 import { arrumar, reordenarTemas, romano, TEMA } from './acervo.js';
 import { velaNaMao } from './apoios.js';
@@ -118,6 +118,7 @@ export function criarInteracoes(ctx) {
   const rotulos = criarRotulos();
   const painel = criarPainel();
   criarDica();
+  if (ctx.qualidade) criarSeletorQualidade(ctx.qualidade, { fixo: true });
   const aviso = criarAviso();
   // livro aberto na mesa: enquanto dura, a sala não responde ao mouse nem às teclas
   const leitura = criarLeitura({

@@ -18,6 +18,24 @@ export const CONFIG = {
     neblina: { cor: 0x07080b, densidade: 0.022 },
   },
 
+  // ---------------------------------------------------------------- qualidade
+  // Três níveis para aliviar o computador durante a sessão, nas duas salas (seletor na barra de
+  // baixo; guardado no navegador; ?qualidade=media escolhe sem guardar). Cada nível sobrepõe
+  // estes valores: pixelRatioMax e msaa (acima), sombras (fração do tamanho dos mapas) e
+  // sombraACada (refaz os mapas a cada N quadros: a sala é parada e os anéis giram devagar), volume
+  // (resolução do feixe e da névoa: 0.5 = meia; passos: fração das amostras), brilho (níveis
+  // do bloom do Observatório), foco (profundidade de campo: passo do espiral, menor = mais
+  // amostras; null = desligada), raios (amostras dos raios da cúpula; 0 = desligados) e poeira
+  // (fração dos grãos do Observatório).
+  qualidade: {
+    padrao: 'alta',
+    niveis: {
+      alta: { nome: 'Alta', pixelRatioMax: 1.5, msaa: 4, sombras: 1, sombraACada: 1, volume: { escala: 0.5, passos: 1 }, brilho: 6, foco: 0.55, raios: 48, poeira: 1 },
+      media: { nome: 'Média', pixelRatioMax: 1.25, msaa: 2, sombras: 0.5, sombraACada: 2, volume: { escala: 0.5, passos: 0.6 }, brilho: 5, foco: 0.9, raios: 28, poeira: 0.6 },
+      baixa: { nome: 'Baixa', pixelRatioMax: 1, msaa: 0, sombras: 0.5, sombraACada: 4, volume: { escala: 0.25, passos: 0.45 }, brilho: 4, foco: null, raios: 0, poeira: 0.35 },
+    },
+  },
+
   // ---------------------------------------------------------------- câmera
   camera: {
     // calibrada pela arte com ferramentas/calibrar-camera.mjs (a arte tem perspectiva
@@ -426,8 +444,35 @@ export const CONFIG = {
     // feixe de luar no ar
     feixe: { cor: 0xa8c2ff, intensidade: 0.05, teto: 0.32, anisotropia: 0.25, passos: 40, ruido: 0.35, borda: 0.025 },
     ceu: { estrelas: 1.0, viaLactea: 0.45 },
+    // névoa leve da sala inteira (no mesmo passe do feixe): o ar brilha em volta da
+    // constelação, das tochas e da estrela escolhida (forca × densidade; raio: o núcleo, m)
+    nevoaLeve: {
+      densidade: 0.006,
+      constelacao: { cor: 0x9cc4ff, forca: 1.0, raio: 2.2 },
+      tochas: { forca: 0.5, raio: 0.3 },
+      foco: { cor: 0x7fe8ff, forca: 0.6, raio: 0.35 },
+    },
     exposicao: 1.55,
-    bloom: { forca: 0.7, raio: 0.55, limiar: 1.0 },
+    // pós-processamento (obs-pos.js); a vinheta e o grão são os da biblioteca (CONFIG.pos)
+    pos: {
+      // bloom seletivo: só o que a cena marca (estrelas, fios, pulsos, céu; chamas e arco
+      // fracos) e o luar do ar (peso "luar"). limiar/joelho: a partir de onde brilha (HDR)
+      // forca: fração da luz acima do limiar que se espalha (somados os níveis)
+      brilho: { forca: 4.0, limiar: 1.0, joelho: 0.3, luar: 0.1, raio: 1.0 },
+      // pesos na máscara (fração do brilho que pode espalhar)
+      mascara: { constelacao: 1, ceu: 1, chamas: 0.3, arco: 0.3 },
+      // profundidade de campo na estrela escolhida: nítida da vizinha mais perto à mais longe
+      // (com esta margem, m); abertura: px de desfoque (meia resolução) por m fora da faixa,
+      // dividido pela distância (o fundo tende a este valor; só o que passa rente à câmera
+      // chega a raioMax, onde o espiral para); transicao: 1/s para entrar e sair
+      foco: { margem: 0.4, abertura: 8, raioMax: 10, transicao: 3 },
+      // raios da abertura: forca, decaimento por amostra, densidade (fração do caminho até o
+      // luar), clarão em volta da direção do luar
+      raios: { cor: 0xa8c2ff, forca: 0.3, decaimento: 0.95, densidade: 0.6, clarao: 1.0 },
+      // correção de cor (depois do ACES): sombras puxadas para o azul-frio abaixo de
+      // limiteSombras; o que é quente (r > b) mais quente; saturação geral
+      cor: { sombras: [0.8, 0.9, 1.14], forcaSombras: 0.55, limiteSombras: 0.2, quente: [1.12, 1.0, 0.84], forcaQuente: 0.4, saturacao: 1.04 },
+    },
     // a constelação: cada entrada é uma estrela, cada laço um fio (src/constelacao.js)
     constelacao: {
       // cada era da biblioteca tem a sua constelação (uma estrela por assunto); ?era=3 abre

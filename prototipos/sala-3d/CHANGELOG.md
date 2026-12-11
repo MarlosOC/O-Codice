@@ -1,5 +1,76 @@
 # Sala 3D — o que mudou
 
+## Teia, fase 4 — pós-processamento e qualidade (branch `teia-observatorio`)
+
+- **Um pós-processamento novo para o Observatório** (`src/obs-pos.js`). Os passes rodam um a
+  um, sem o EffectComposer: assim a profundidade da cena fica legível até o fim, e cada passe
+  pode ser medido. A ordem: cena → ar → foco → brilho → raios → acabamento.
+- **Bloom seletivo** (`src/obs-brilho.js`): só brilham as estrelas, os fios, os pulsos, os raios
+  ciano, as estrelas fortes do céu e o luar. As chamas e o arco ciano têm um halo fraco. A pedra
+  e o latão nunca brilham.
+  - Cada material marca no alfa a fração da sua luz que pode se espalhar (`marcarBrilho`).
+  - O luar entra pelo volume do ar (o feixe e a névoa que ele acende), com peso próprio.
+  - Fonte em meia resolução e seis níveis de redução e ampliação (filtros de 13 amostras e em
+    tenda); a força é normalizada pela soma dos níveis.
+- **Profundidade de campo na estrela escolhida** (`src/obs-foco.js`): bokeh numa espiral de
+  ângulo áureo, em meia resolução.
+  - Ficam nítidas a escolhida e as vizinhas: a faixa vai da vizinha mais perto à mais longe.
+    A sala ao fundo e as estrelas muito à frente se desfazem em discos de luz.
+  - As estrelas e os fios não escrevem profundidade. Um passe barato grava a distância deles
+    (1/d, mistura MAX); sem ele, a própria estrela escolhida saía desfocada.
+  - Entra e sai em ~0,3 s e acompanha o voo da câmera. Sem estrela escolhida, fica desligada,
+    e não custa nada.
+- **Raios de luz saindo da abertura da cúpula** (`src/obs-raios.js`): o céu da abertura, em 1/4
+  da resolução, borrado radialmente a partir do ponto da tela para onde o luar aponta. Os raios
+  somem quando esse ponto fica de lado ou atrás da câmera.
+- **Névoa volumétrica leve na sala inteira**, no mesmo passe do feixe. O ar brilha em volta da
+  constelação, das tochas e da estrela escolhida (um halo ciano). É uma conta fechada para
+  fontes pontuais (um arco-tangente), sem marcha de raios.
+- **Acabamento**: exposição e ACES, depois a correção de cor. As sombras puxam para o azul-frio
+  e o que é quente (as tochas) fica mais quente. A vinheta e o grão são os da biblioteca.
+- **Níveis de qualidade** (`src/qualidade.js`, `CONFIG.qualidade`), valendo para as duas salas:
+  - **Alta**: pixel ratio até 1,5, MSAA 4, todos os efeitos.
+  - **Média**: pixel ratio até 1,25, MSAA 2, sombras com a metade do tamanho e refeitas a cada
+    2 quadros, 60% das amostras do ar, bloom com 5 níveis, foco e raios com menos amostras,
+    60% da poeira.
+  - **Baixa**: pixel ratio 1, sem MSAA, sombras refeitas a cada 4 quadros, o ar em 1/4 da
+    resolução, sem foco e sem raios, 35% da poeira.
+  - O seletor (Qualidade: Alta · Média · Baixa) fica discreto no canto de baixo da biblioteca e
+    na barra do Observatório. Vale na hora, sem recarregar, e fica guardado no navegador
+    (`codice-sala3d:qualidade`); `?qualidade=media` abre num nível sem guardar.
+  - Na biblioteca, o nível muda o pixel ratio, o MSAA, as sombras e as amostras do feixe; a
+    imagem na alta é a mesma de antes.
+- **Medir**:
+  - `?gpu` liga um cronômetro de GPU por passe (`src/cronometro-gpu.js`, com
+    EXT_disjoint_timer_query_webgl2).
+  - `ferramentas/medir-fps-observatorio.mjs` mede sem o vsync, com o tempo de GPU de cada passe.
+- **Desempenho**: tempo de GPU por quadro, mediana, na RTX 3060, a 1920×1080. A meta é 16,7 ms
+  (60 quadros por segundo).
+
+  | cena | antes | alta | média | baixa |
+  |---|---|---|---|---|
+  | 500 estrelas, parado | 5,6 ms | 5,0 ms | 4,9 ms | 3,5 ms |
+  | 500 estrelas, girando | 5,8 ms | 5,0 ms | | |
+  | 500 estrelas, uma escolhida | 6,4 ms | 6,0 ms (foco 0,5) | 5,6 ms | 3,8 ms |
+  | 787 estrelas | 5,6 ms | 5,0 ms | | |
+  | 500 estrelas numa tela de pixel ratio 2 | 19,4 ms | 10,0 ms | 6,5 ms | 3,5 ms |
+
+  - Mesmo com os efeitos novos, a alta ficou mais leve que antes. Um único passe final faz o
+    trabalho do OutputPass e da vinheta, e o bloom novo é mais barato (0,14 ms contra 0,42 ms).
+  - Antes, numa tela de pixel ratio 2 (como um 4K com escala de 200%), o Observatório já passava
+    dos 16,7 ms. Agora a alta desenha a até 1,5 vez a resolução, e fica em 10 ms. Esta tela
+    (1080p a 100%) não muda.
+  - Dentro da cena (3,5 ms), o que pesa é a geometria da sala (~1,4 ms), a sombra do luar
+    (~0,6 ms) e as luzes das tochas (~0,3 ms).
+- **Testes**: 115. Os novos (`tests/qualidade.test.mjs`) cobrem os níveis, a escolha guardada, as
+  sombras a cada N quadros, o círculo de desfoque, a faixa nítida e a posição do luar na tela.
+- **Capturas** (`capturas-observatorio.mjs`) com três cenas novas:
+  - `pos`: as quatro vistas e `teia4-antes-depois.png`, a mesma câmera na fase 3 e agora;
+  - `qualidade`: os três níveis, trocados pelo seletor, e a biblioteca com o seletor;
+  - `foco`: o vídeo `teia4-foco.mp4`/`.gif`.
+- Depuração: `?semleve`, `?semfoco`, `?semraios` e `?semcor`, além de `?semvolume` e
+  `?sembloom`.
+
 ## Teia, fase 3 — a interação (branch `teia-observatorio`)
 
 - **Uma constelação por era, uma estrela por assunto.** Os capítulos de um mesmo assunto

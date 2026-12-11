@@ -10,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { CONFIG } from './config.js';
 import { PassoFeixe } from './volume.js';
 import { PassoDesfoque } from './desfoque.js';
+import { cronometroDaPagina } from './cronometro-gpu.js';
 
 export const VinhetaGrao = {
   uniforms: {
@@ -42,15 +43,17 @@ export const VinhetaGrao = {
     }`,
 };
 
-export function criarPos(renderer, cena, camera) {
+export function criarPos(renderer, cena, camera, qualidade) {
   const P = CONFIG.pos;
+  const msaaDaUrl = new URLSearchParams(location.search).get('msaa');
+  const msaa = (q) => (msaaDaUrl !== null ? parseInt(msaaDaUrl, 10) || 0 : q.msaa);
   // alvos com textura de profundidade: o feixe volumétrico precisa saber onde cada raio
   // da câmera bate
   const tam0 = renderer.getDrawingBufferSize(new THREE.Vector2());
   const alvo = new THREE.WebGLRenderTarget(tam0.x, tam0.y, {
     type: THREE.HalfFloatType,
     // sem isto, a cena sai serrilhada; ?msaa=0 (ou 2, 8) na URL para comparar
-    samples: parseInt(new URLSearchParams(location.search).get('msaa') ?? CONFIG.render.msaa, 10) || 0,
+    samples: msaa(qualidade.atual),
     depthTexture: new THREE.DepthTexture(tam0.x, tam0.y),
   });
   const composer = new EffectComposer(renderer, alvo);
@@ -71,6 +74,20 @@ export function criarPos(renderer, cena, camera) {
   vg.uniforms.suavidade.value = P.vinheta.suavidade;
   vg.uniforms.grao.value = P.grao;
   composer.addPass(vg);
+  // nível de qualidade: MSAA (os dois alvos do composer) e resolução e amostras do feixe
+  function aplicarQualidade(q) {
+    const s = msaa(q);
+    for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+      if (rt.samples !== s) {
+        rt.samples = s;
+        rt.dispose();
+      }
+    }
+    feixe.definirQualidade(q.volume);
+  }
+  aplicarQualidade(qualidade.atual);
+  qualidade.aoMudar(aplicarQualidade);
+  cronometroDaPagina(renderer)?.medirComposer(composer, ['bib: cena', 'bib: círculo', 'bib: feixe', 'bib: desfoque', 'bib: bloom', 'bib: saída', 'bib: vinheta e grão']);
 
   return {
     composer,

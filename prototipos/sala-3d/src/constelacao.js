@@ -14,6 +14,7 @@ import { CONFIG } from './config.js';
 import { categoria, corDoTipo, ehPJ, PJ_ESCALA } from './modelo.js';
 import { criarGrafo, FISICA } from './teia-fisica.js';
 import { fatorDeTamanho, medirNuvem, comprimir, respiracao, duracaoDoPulso } from './constelacao-forma.js';
+import { marcarBrilho } from './obs-brilho.js';
 
 function sementes(s) {
   return () => {
@@ -257,6 +258,8 @@ export function criarConstelacao(teia, { semente = 20261210 } = {}) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  // a constelação brilha (bloom seletivo): marca no alfa a luz que soma
+  marcarBrilho(matE, CONFIG.observatorio.pos.mascara.constelacao, { coberturaPeloBrilho: true });
   const estrelas = new THREE.Mesh(geoE, matE);
   estrelas.name = 'estrelas';
   estrelas.frustumCulled = false;
@@ -326,6 +329,7 @@ export function criarConstelacao(teia, { semente = 20261210 } = {}) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  marcarBrilho(matF, CONFIG.observatorio.pos.mascara.constelacao, { coberturaPeloBrilho: true });
   const fios = new THREE.Mesh(geoF, matF);
   fios.name = 'fios';
   fios.frustumCulled = false;

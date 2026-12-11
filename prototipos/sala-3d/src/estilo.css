@@ -627,6 +627,60 @@ body.lendo .dica {
   border-color: var(--ouro-fosco);
 }
 
+/* ---------------------------------------------------------------- nível de qualidade */
+/* Alta · Média · Baixa: na biblioteca, no canto de baixo à esquerda; no Observatório, na barra */
+.qualidade {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(193, 154, 73, 0.25);
+}
+.qualidade.fixa {
+  position: fixed;
+  left: 14px;
+  bottom: 8px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid rgba(193, 154, 73, 0.2);
+  background: rgba(26, 16, 11, 0.45);
+  opacity: 0.55;
+  transition: opacity 0.25s;
+  z-index: 5;
+}
+.qualidade.fixa:hover {
+  opacity: 1;
+}
+body.lendo .qualidade.fixa,
+body.no-observatorio .qualidade.fixa {
+  display: none;
+}
+.qualidade-rotulo {
+  margin-right: 6px;
+  font: 600 10px/1 'Cinzel', Georgia, serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(236, 220, 184, 0.5);
+}
+.qualidade-nivel {
+  padding: 3px 6px;
+  font: 600 11px/1 'Cinzel', Georgia, serif;
+  color: rgba(236, 220, 184, 0.6);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
+}
+.qualidade-nivel:hover {
+  color: var(--texto-couro);
+  border-color: rgba(193, 154, 73, 0.35);
+}
+.qualidade-nivel.atual {
+  color: var(--texto-couro);
+  border-color: var(--ouro-fosco);
+  background: rgba(193, 154, 73, 0.12);
+}
+
 /* ---------------------------------------------------------------- Observatório (travessia.js) */
 /* véu ciano: a luz da passagem toma a tela enquanto as salas trocam */
 .veu-ciano {

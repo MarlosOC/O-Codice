@@ -23,12 +23,14 @@ npm run dev          # abre em http://localhost:5173
 | `?arrumacao=padrao` | apaga a arrumação feita à mão (grupos de tema arrastados) |
 | `?procedural` | volta às texturas desenhadas em código (para comparar com as CC0) |
 | `?parallax=0` | desliga o relevo da pedra (`?parallax=2` dobra a profundidade) |
-| `?msaa=0` | desliga o antisserrilhado (padrão 4 amostras; também 2 ou 8) |
+| `?msaa=0` | desliga o antisserrilhado (o padrão vem do nível de qualidade: 4, 2 ou 0 amostras; também 8) |
+| `?qualidade=media` | abre num nível de qualidade (`alta`, `media`, `baixa`) sem guardar a escolha |
+| `?gpu` | mede o tempo de GPU de cada passe do pós-processamento (`window.__sala.gpu`) |
 | `?modelo=bau:modelos/bau.glb` | experimenta um modelo glTF no lugar de uma peça (pode repetir) |
 | `?imagem=tapete:caminho.jpg` | experimenta uma imagem no tapete ou no mapa (`mapa:`) |
 | `?observatorio` | abre direto no Observatório das Constelações (a Teia), sem passar pela biblioteca |
 | `?observatorio&referencia` | sobrepõe a arte do observatório (`referencias/teia/teia-conceito.jpeg`) |
-| `?semvolume` / `?sembloom` | no observatório, desliga o passe do ar (feixe de luar e névoa) ou o bloom, para depurar |
+| `?semvolume` / `?semleve` / `?sembloom` / `?semfoco` / `?semraios` / `?semcor` | no observatório, desliga o ar inteiro (feixe e névoas), só a névoa leve, o bloom, a profundidade de campo, os raios da abertura ou a correção de cor, para depurar |
 | `?dados=usuario` | os livros e a constelação usam a cópia dos dados do app em `public/usuario/codice_dados.json` (fora do git), como uma era só; o que se escreve nos livros não é salvo |
 | `?estrelas=500` | a constelação com uma campanha fictícia de 500 entradas (para medir o desempenho) |
 | `?era=3` | a constelação abre nessa era (sem ele: a última vista, ou a última era) |
@@ -55,6 +57,7 @@ npm run dev          # abre em http://localhost:5173
 | no observatório: Abrir no livro | volta à biblioteca e abre o livro no capítulo mais recente do assunto |
 | no observatório: **Ctrl+K** | busca uma estrela; as achadas brilham e mostram o nome, Enter voa até a primeira |
 | no observatório: I, II, III… (barra) | troca a era da constelação |
+| Qualidade: Alta · Média · Baixa (canto de baixo da biblioteca; barra do observatório) | troca o nível de qualidade das duas salas na hora; fica guardado no navegador |
 | no observatório: **Esc** | solta a estrela escolhida; sem escolhida, volta à biblioteca |
 | no observatório: Voltar à biblioteca ou clicar no arco ciano da entrada | volta à biblioteca pelo mesmo caminho |
 | passagem ciano crepitando | há laços sugeridos: ao entrar, uma carta pede Confirmar, Recusar ou Decidir depois, um de cada vez; os confirmados são tecidos na constelação |
@@ -128,11 +131,18 @@ fotos `*-escrita-*.png`, a página corrigida em alta resolução e o vídeo `*-e
 `node ferramentas/medir-fps.mjs [--rotulo antes]` mede o FPS sem o limite do vsync (para comparar
 versões: com o limite, tudo que cabe em 16 ms marca 60).
 
+`node ferramentas/medir-fps-observatorio.mjs [--rotulo antes] [--query qualidade=media] [--cenas 500]
+[--dpr 1,2]` faz o mesmo no Observatório (era II, 500 estrelas paradas, girando e com uma escolhida,
+787 estrelas) e mostra o tempo de GPU de cada passe (`?gpu`), que é o número para comparar: o
+intervalo entre quadros pela CPU oscila.
+
 Observatório: `node ferramentas/capturas-observatorio.mjs [--prefixo teia1] [--cenas ...]`
 (padrão: `capturas/teia1-*`). Cenas: `comparacao` (lado a lado com a arte e a sobreposição),
 `orbita` (quatro ângulos), `detalhes` (nicho, sacada, escada, rosa dos ventos, anéis, tocha,
-abertura), `travessia` (fotos da ida e da volta e o vídeo `*-travessia.mp4`/`.gif`) e `fps`
-(1920×1080, parado e girando).
+abertura), `travessia` (fotos da ida e da volta e o vídeo `*-travessia.mp4`/`.gif`), `fps`
+(1920×1080, parado e girando), `pos` (quatro vistas do pós-processamento; com `--antes <pasta de
+uma versão antiga do protótipo>` monta `*-antes-depois.png`), `qualidade` (os três níveis pelo
+seletor e a biblioteca) e `foco` (vídeo da profundidade de campo).
 Cenas da constelação: `constelacao` (1920×1080: a vista da arte, o centro, de perto, de lado e
 com 500 estrelas), `pulsos` (seis fotos de perto) e `organizando` (o vídeo
 `*-organizando.mp4`/`.gif`: a constelação se arrumando, os pulsos e a respiração). O `fps`
@@ -191,7 +201,15 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
     gravada. `src/runas.js`: o futhark antigo e a transliteração do português (com testes).
   - `src/aneis.js`: os três anéis de latão com as runas vazadas (não bloqueiam cliques).
   - `src/ceu.js` (estrelas e Via Láctea), `src/obs-luzes.js` (luar, tochas, ciano da entrada),
-    `src/obs-volume.js` (feixe de luar e névoa baixa, em meia resolução), `src/obs-pos.js`.
+    `src/obs-volume.js` (feixe de luar, névoa baixa e a névoa leve da sala, em meia resolução).
+  - O pós-processamento (`src/obs-pos.js`, ajustes em `CONFIG.observatorio.pos`): os passes em
+    ordem, sem o EffectComposer; `src/obs-brilho.js` (bloom seletivo: a máscara no alfa,
+    `marcarBrilho`), `src/obs-foco.js` (profundidade de campo na estrela escolhida, com a
+    distância da constelação num passe à parte), `src/obs-raios.js` (raios da abertura) e o
+    acabamento (ACES, correção de cor, vinheta e grão) no próprio `obs-pos.js`.
+- Níveis de qualidade (as duas salas): `CONFIG.qualidade` e `src/qualidade.js` (com testes);
+  o seletor é `criarSeletorQualidade` em `src/interface.js`. `src/cronometro-gpu.js` mede a GPU
+  com `?gpu`.
   - `src/obs-camera.js` (órbita com limites e o voo até uma estrela) e `src/travessia.js` (a
     passagem entre as salas, nos dois sentidos, e os controles do observatório).
   - `src/obs-teia.js`: a interação com a constelação (escolher, painel de pergaminho, nomes,

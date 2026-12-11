@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { ruido1 } from './luzes.js';
 import { direcaoDoLuar, centroDaAbertura } from './obs-forma.js';
+import { marcarBrilho } from './obs-brilho.js';
 
 function texturaChama() {
   const c = document.createElement('canvas');
@@ -101,6 +102,8 @@ export function criarLuzesObservatorio(cena, { tochas, entrada }) {
     halo.position.copy(t.pos).add(new THREE.Vector3(0, 0.1 * e, 0));
     halo.scale.setScalar(0.95 * e);
     for (const s of [nucleo, halo]) {
+      // um halo fraco de bloom (bloom seletivo: obs-brilho.js)
+      marcarBrilho(s.material, O.pos.mascara.chamas);
       s.raycast = () => {};
       cena.add(s);
     }

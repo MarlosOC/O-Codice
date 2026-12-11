@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { parametrosAbertura } from './obs-forma.js';
+import { marcarBrilho } from './obs-brilho.js';
 
 export function criarCeu() {
   const O = CONFIG.observatorio;
@@ -85,6 +86,8 @@ export function criarCeu() {
     depthWrite: false,
     fog: false,
   });
+  // as estrelas fortes do céu brilham (bloom seletivo)
+  marcarBrilho(material, O.pos.mascara.ceu, { coberturaPeloBrilho: true });
   const esfera = new THREE.Mesh(new THREE.SphereGeometry(200, 48, 24), material);
   esfera.name = 'ceu';
   esfera.renderOrder = -1;
