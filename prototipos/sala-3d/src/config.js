@@ -566,4 +566,24 @@ export const CONFIG = {
     // ?observatorio&referencia sobrepõe a arte do Observatório
     referencia: '/referencias/teia/teia-conceito.jpeg',
   },
+
+  // ---------------------------------------------------------------- tela de abertura (abertura/)
+  // a constelação do emblema (abertura/emblema.json) enquanto a sala carrega. Tempos em s,
+  // contados do começo; as cores vêm do tema (ui/tema-arcano.css).
+  abertura: {
+    emblema: { raio: 0.25, centroY: 0.42 }, // raio do anel: fração do menor lado; centro: da altura
+    ceu: { estrelas: 260, entrada: 0.8 }, // o céu sutil do fundo
+    surgir: { inicio: 0.45, fim: 2.1, duracao: 0.4 }, // da primeira à última estrela; cada uma leva `duracao`
+    fio: { duracao: 0.35, largura: 1.1 }, // o fio se estende da estrela que surgiu antes (largura em px)
+    pulsos: { intervalo: [0.06, 0.3], maximo: 6, velocidade: 1.5, cauda: 0.35 }, // velocidade: raios do emblema por s
+    ouro: { inicio: 2.7, duracao: 0.5 }, // os fios acendem em ouro; o clarão
+    titulo: { inicio: 2.95, duracao: 0.7 }, // "O Códice" e "crônicas do reino"
+    completo: 3.6, // daqui em diante a constelação se desfaz, se a sala estiver pronta (senão, respira)
+    respirar: { periodo: 3.2 },
+    desfazer: { duracao: 1.1, particulas: 700, alvos: 260 }, // alvos: pontos da poeira do feixe
+    pular: 0.4, // s do fade quando se pula (clique ou tecla)
+    limite: 25, // s: se a sala não ficar pronta, a abertura sai mesmo assim
+    // prefers-reduced-motion: sem voos nem pulsos, só aparecer e sumir
+    reduzido: { surgir: { inicio: 0.2, fim: 0.2, duracao: 0.8 }, ouro: { inicio: 0.9, duracao: 0.4 }, titulo: { inicio: 1.0 }, completo: 1.8, desfazer: 0.6 },
+  },
 };

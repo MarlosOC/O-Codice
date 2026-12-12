@@ -382,6 +382,18 @@ window.__sala = {
     const v = new THREE.Vector3(...p).project(cam.camera);
     return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight];
   },
+  /** a poeira do feixe de luar, na tela (px): para onde voa a poeira da abertura */
+  pontosDaPoeira(n = 200) {
+    const p = poeira.pontos.geometry.attributes.position;
+    const total = Math.min(CONFIG.poeira.noFeixe, p.count);
+    const v = new THREE.Vector3();
+    const r = [];
+    for (let k = 0; k < total && r.length < n; k += Math.max(1, Math.floor(total / n))) {
+      v.fromBufferAttribute(p, k).applyMatrix4(poeira.pontos.matrixWorld).project(cam.camera);
+      if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) r.push([((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight]);
+    }
+    return r;
+  },
   pontoDe(nome) {
     const objs = {
       mapa: mesa.mapa,

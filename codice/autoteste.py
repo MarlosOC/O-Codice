@@ -168,7 +168,19 @@ def agendar(app, janela, pasta, inicio):
     def dados_da_sala(valor):
         rel["sala"]["dados"] = valor
         rel["sala"]["entradas_no_app"] = len(janela.codice.entradas)
-        camadas(["pausa", "bau", "acervo"])
+        esperar_abertura(0)
+
+    def esperar_abertura(tentativas):
+        """A tela de abertura (a constelação) sai sozinha depois que a sala fica pronta."""
+        def ver(valor):
+            a = valor if isinstance(valor, dict) else None
+            if (a and a.get("terminou")) or a is None or tentativas >= 60:     # até 15 s
+                rel["abertura"] = dict(a or {}, saiu_em_s=round(time.perf_counter() - inicio, 2))
+                capturar("sala_sem_abertura.png")
+                camadas(["pausa", "bau", "acervo"])
+            else:
+                QTimer.singleShot(250, lambda: esperar_abertura(tentativas + 1))
+        js("JSON.stringify(window.__abertura || null)", ver)
 
     def camadas(fila):
         """Abre cada folha por cima da sala, captura e fecha (pausa, baú, Acervo)."""

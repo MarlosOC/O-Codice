@@ -154,6 +154,12 @@ Regras:
 - Nos testes, `CODICE_SEM_SALA=1` (conftest) desliga a sala; `test_sala.py` liga num subprocesso.
   `CODICE_SALA_QUERY` acrescenta parâmetros à página (ex.: `observatorio&gpu`). `tests/test_ponte.py`
   testa os slots sem abrir a página.
+- ABERTURA (`src/abertura/`, carregada antes de `main.js`): a constelação do emblema
+  (`emblema.json`, editável) desenhada num Worker (OffscreenCanvas) enquanto a cena carrega; o
+  desfazer começa quando `window.__sala.pronta` e voa até `__sala.pontosDaPoeira()`. Estado em
+  `window.__abertura`. Desligada com `?semabertura`, `?t=`, `?observatorio` e no Playwright
+  (ali, `?abertura` a liga). Vídeo: `ferramentas/video_abertura.py` (`?abertura=video`, quadro a
+  quadro, `QWidget.grab()`). O autoteste espera ela sair e grava os tempos (`abertura`).
 - Medir: `ferramentas/medir_sala.py` (no app, sem vsync) contra
   `medir-fps-observatorio.mjs --tamanho 1600x900 --dpr 1 --cenas biblioteca,500` (Chrome);
   `ferramentas/medir_abertura.py <exe>` (tempo até a janela, com a extração do arquivo único).

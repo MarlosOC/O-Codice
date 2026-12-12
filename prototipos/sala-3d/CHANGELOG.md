@@ -1,5 +1,39 @@
 # Sala 3D — o que mudou
 
+## Fase 2 — a tela de abertura (branch `interface-salas`)
+
+Enquanto a cena e os dados carregam, o emblema do Códice se desenha como uma constelação.
+
+- **O emblema** (`src/abertura/emblema.json`): o desenho de `referencias/logo/emblema.jpeg`
+  transformado em 41 estrelas (x, y, tamanho, categoria) e 60 ligações, mais os três anéis e os
+  brilhos. É editável à mão; a ordem das estrelas no arquivo é a ordem em que surgem.
+- **A animação** (`src/abertura/`):
+  1. Céu escuro com estrelas muito sutis.
+  2. As estrelas surgem uma a uma nas cores das categorias. Fios finos de luz as ligam, com os
+     pulsos ciano da Teia.
+  3. Os fios acendem em dourado e o emblema brilha. "O Códice" (Cinzel) e "crônicas do reino"
+     (itálico) surgem abaixo.
+  4. As estrelas se desfazem em poeira. As partículas voam até a poeira do feixe de luar da
+     biblioteca (`window.__sala.pontosDaPoeira`), e a sala aparece.
+- **Tempo**:
+  - O emblema fica completo em 3,6 s. O desfazer começa assim que a sala está pronta e dura 1,1 s.
+  - Se a sala demorar, a constelação continua "respirando", com pulsos.
+  - Clique ou tecla pula: o desfazer rápido (0,4 s) começa assim que a sala estiver pronta.
+  - Limite de segurança: 25 s.
+- **Sem travar**: o desenho roda num Worker (OffscreenCanvas). Ele continua liso enquanto a página
+  monta a cena; se o Worker falhar, o mesmo desenho roda na página.
+- **Movimento reduzido** (`prefers-reduced-motion`): o emblema aparece inteiro, sem pulsos nem
+  partículas, e some num esmaecer.
+- **Onde não aparece**: com `?semabertura`, `?t=`, `?observatorio` e nas ferramentas automáticas
+  (Playwright; ali, `?abertura` a liga); `?abertura=video` é o modo quadro a quadro do vídeo.
+- **Ferramentas**:
+  - `ferramentas/video_abertura.py` grava `capturas/abertura.mp4` e `.gif` no app, quadro a
+    quadro, com `QWidget.grab()`.
+  - O autoteste espera a abertura sair e registra os tempos dela em `autoteste.json` (`abertura`).
+- **Custo** (dados de exemplo): a sala fica pronta ~0,3 s mais tarde (4,5 → 4,8 s). A abertura
+  some ~1,2 s depois da sala pronta.
+- Ajustes em `CONFIG.abertura`; a cor do luar é a variável `--arc-luar` do tema.
+
 ## Arcano Luminoso — o kit de interface e o menu de pausa (branch `interface-salas`)
 
 Todos os botões, menus, rótulos, painéis e diálogos por cima das duas salas trocaram o couro e o

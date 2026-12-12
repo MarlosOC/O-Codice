@@ -1536,3 +1536,70 @@ input.acervo-titulo,
   font-size: 10px;
   letter-spacing: 0.08em;
 }
+
+/* ---------------------------------------------------------------- tela de abertura (abertura/)
+   a constelação é um canvas (desenhada num Worker); o título é DOM, com as fontes do tema */
+#abertura {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--arc-fundo-pagina); /* até o primeiro quadro do canvas */
+  cursor: default;
+}
+#abertura[data-fase] {
+  background: transparent;
+}
+#abertura canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.abertura-titulo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--abertura-centro-y) + var(--abertura-raio) * 1.34);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: abertura-titulo var(--abertura-titulo-duracao) ease-out var(--abertura-titulo-atraso) forwards;
+}
+@keyframes abertura-titulo {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.abertura-nome {
+  margin-right: -0.32em;
+  font: 500 clamp(26px, 4.2vmin, 46px)/1.15 var(--arc-fonte-rotulo);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--arc-titulo);
+  text-shadow: 0 0 22px var(--arc-ouro-veu), 0 0 2px var(--arc-ouro-claro);
+}
+.abertura-sub {
+  margin-top: 6px;
+  font: italic clamp(17px, 2.4vmin, 26px)/1.2 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
+}
+#abertura.desfazendo .abertura-titulo {
+  animation: abertura-sumir 0.5s ease-in forwards;
+}
+@keyframes abertura-sumir {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+#abertura.video .abertura-titulo {
+  animation: none;
+  transition: none;
+}

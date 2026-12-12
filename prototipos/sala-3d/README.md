@@ -34,6 +34,9 @@ npm run dev          # abre em http://localhost:5173
 | `?dados=usuario` | os livros e a constelação usam a cópia dos dados do app em `public/usuario/codice_dados.json` (fora do git), como uma era só; o que se escreve nos livros não é salvo |
 | `?estrelas=500` | a constelação com uma campanha fictícia de 500 entradas (para medir o desempenho) |
 | `?era=3` | a constelação abre nessa era (sem ele: a última vista, ou a última era) |
+| `?semabertura` | abre sem a tela de abertura (a constelação do emblema). Ela também fica desligada com `?t=`, `?observatorio` e no Playwright (ali, `?abertura` a liga) |
+| `?abertura=video` | a abertura quadro a quadro, comandada por `window.__abertura.desenharEm(t)` (usado por `ferramentas/video_abertura.py`) |
+| `?aberturaSemWorker` | desenha a abertura na própria página, sem o Worker (para comparar) |
 | `?pendentes=depois` | entra no observatório sem a carta dos laços pendentes (para as capturas) |
 
 ## Controles
@@ -207,6 +210,10 @@ e retroprojeta janela, mesa, cadeira e passagem (foi assim que a composição fo
     `marcarBrilho`), `src/obs-foco.js` (profundidade de campo na estrela escolhida, com a
     distância da constelação num passe à parte), `src/obs-raios.js` (raios da abertura) e o
     acabamento (ACES, correção de cor, vinheta e grão) no próprio `obs-pos.js`.
+- A tela de abertura (`src/abertura/`, ajustes em `CONFIG.abertura`): `emblema.json` (as
+  estrelas e as ligações do emblema), `desenho.js` (a linha do tempo e o desenho em canvas 2D,
+  com testes), `trabalhador.js` (o Worker que desenha num OffscreenCanvas) e `abertura.js` (a
+  camada, o título, o pular e o aviso de "pronta", que leva os pontos da poeira do luar).
 - Níveis de qualidade (as duas salas): `CONFIG.qualidade` e `src/qualidade.js` (com testes);
   o seletor é `criarSeletorQualidade` em `src/interface.js`. `src/cronometro-gpu.js` mede a GPU
   com `?gpu`.

@@ -95,6 +95,7 @@
   --arc-filtro-pausa: blur(6px) brightness(0.55) saturate(0.85);
   /* a luz da passagem toma a tela enquanto as salas trocam (travessia.js) */
   --arc-veu-passagem: radial-gradient(ellipse at 50% 48%, rgba(225, 255, 255, 1) 0%, rgba(140, 240, 255, 0.96) 32%, rgba(40, 190, 225, 0.92) 70%, rgba(10, 90, 120, 0.9) 100%);
+  --arc-luar: #a8c2ff; /* a luz da lua: a poeira do feixe, o céu da abertura */
   --arc-estrela-texto: rgba(226, 238, 255, 0.88);
   --arc-estrela-halo: 0 0 3px #000, 0 0 8px rgba(0, 0, 0, 0.9), 0 0 14px rgba(40, 120, 170, 0.35);
 
