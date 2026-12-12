@@ -585,7 +585,7 @@ const cenas = {
       await p.keyboard.press('Escape'); // sair
       await pausa(900);
       await f('9-pergunta');
-      await p.locator('.escrita-dialogo button', { hasText: 'Descartar' }).click();
+      await p.locator('.arc-dialogo button', { hasText: 'Descartar' }).click();
       await p.waitForFunction(() => !window.__sala.interacoes.leitura.ativa, null, { timeout: 30000 });
       await pausa(1500);
     }
@@ -615,7 +615,7 @@ const cenas = {
     await pagina.locator('.restaurar').click();
     await pagina.waitForTimeout(400);
     await foto('12-pergunta-restaurar');
-    await pagina.locator('.escrita-dialogo button', { hasText: 'Restaurar' }).click();
+    await pagina.locator('.arc-dialogo button', { hasText: 'Restaurar' }).click();
     await pagina.waitForFunction(() => window.__sala?.pronta, null, { timeout: 60000 });
     console.log('escrita: restaurado:', (await pagina.evaluate(() => localStorage.getItem('codice-sala3d:escrita'))) === null);
 

@@ -126,13 +126,25 @@ Regras:
   (lista dos livros, páginas, busca num livro). Do lado da página: `src/app.js` (`?app`,
   `chamar(slot, valor)` e `ouvir(sinal, fn)`).
 - Onde mora cada função: os livros da estante (escrever e corrigir capítulos; botão "Folha":
-  apelidos, tags, laços, sessões, folha de PJ, "Segundo os livros" e "Arrancar o capítulo"), o
+  apelidos, tags, laços, sessões, folha de PJ, "Segundo os livros" e "Excluir capítulo"), o
   livro sobre a mesa (Acervo de PDFs e o leitor), o pergaminho da mesa (o mapa, em Qt, por cima
   da cena; Esc ou "Voltar à sala" volta), o baú (backup, versões, pasta dos dados), a porta ciano
   (Observatório e laços sugeridos), Ctrl+K (busca nas inscrições e nos PDFs) e Esc na vista
   inicial (menu de pausa: Continuar, Importar sessão, Configurações — qualidade, tela cheia, nome
   do códice, eras, OCR —, Ajuda, Sair). Módulos: `folio.js` (folhas por cima da cena, pilha de
   camadas: a de cima recebe o Esc), `pausa.js`, `bau.js`, `acervo-pdf.js`, `folha-capitulo.js`.
+- VISUAL "Arcano Luminoso" (toda a interface em DOM das duas salas): `src/ui/tema-arcano.css` tem
+  TODAS as cores e fontes (variáveis `--arc-*`: vidro escuro com blur, ouro, a runa ciano do hover
+  e do foco, cores das categorias; Cinzel nos rótulos, Cormorant Garamond nos nomes e textos,
+  Inter nos detalhes, em `public/fonts`, OFL, sem internet). `estilo.css` e `ui/componentes.css`
+  só usam as variáveis: nada de cor ou fonte solta. `ui/componentes.js`: filete (o ornamento),
+  ItemDeMenu, Botao (normal, principal, ícone, leve, perigo), DialogoDeConfirmacao (`confirmar`,
+  Promise; `escrever.perguntar` usa), BarraDoLivro; a EtiquetaDeObjeto (rótulos) e a Busca moram
+  em `interface.js`. Sempre `<button>`, foco igual ao hover, aria-label nos botões só de ícone.
+  Rótulos de botões diretos (Confirmar alterações, Aprovar, Recusar, Sair, Excluir capítulo).
+  Menu de pausa: setas e Enter, Esc volta um nível; a sala fica desfocada (`body.em-pausa`) e o
+  quadro cai para 4 por segundo (`main.js`). O `backdrop-filter` funciona no QtWebEngine
+  (`ferramentas/capturas_sala.py` fotografa a busca com e sem ele).
 - `motor.preparar_antes_do_qapp()` roda ANTES do QApplication (esquema, AA_ShareOpenGLContexts e o
   Qt Quick em OpenGL; veio do tempo em que a Teia em QOpenGLWidget dividia a janela — sem isso, a
   página ficava com innerWidth 0 e a tela preta. Mudar exige testar de novo).
@@ -201,5 +213,5 @@ Regras:
 
 ## Convenções
 - Textos da interface em português do Brasil. Títulos temáticos ("O Baú", "O Acervo", "Teia do
-  Destino", "Arrancar o capítulo"…); botões e mensagens continuam diretos.
+  Destino"…); botões e mensagens continuam diretos ("Excluir capítulo", "Aprovar").
 - Decisões criativas ou funcionais não especificadas: perguntar ao usuário antes.

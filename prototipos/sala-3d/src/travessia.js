@@ -24,6 +24,7 @@ import { criarTeiaDoObservatorio } from './obs-teia.js';
 import { criarPoeiraObservatorio } from './obs-poeira.js';
 import { pixelRatio, ajustarSombra, atualizarSombras } from './qualidade.js';
 import { camadaAberta } from './folio.js';
+import { botao } from './ui/componentes.js';
 
 function el(tag, classe, texto) {
   const e = document.createElement(tag);
@@ -61,10 +62,8 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
   // ---------------------------------------------------------------- interface
   const veu = el('div', 'veu-ciano');
   document.body.appendChild(veu);
-  const barra = el('div', 'obs-barra');
-  const voltar = el('button', 'leitura-botao obs-voltar', '‹ Voltar à biblioteca');
-  voltar.title = 'Voltar à biblioteca (Esc)';
-  voltar.addEventListener('click', () => sair());
+  const barra = el('div', 'obs-barra arc-painel');
+  const voltar = botao('Voltar à biblioteca', () => sair(), { icone: 'anterior', dica: 'Voltar à biblioteca (Esc)' });
   const dica = el('div', 'obs-dica');
   [['Clique', 'escolher'], ['Arrastar', 'girar'], ['Roda', 'aproximar'], ['Ctrl+K', 'buscar'], ['Esc', 'voltar']].forEach(([k, t], i) => {
     if (i) dica.append(el('span', 'dica-sep', '·'));
@@ -325,7 +324,7 @@ export function criarTravessia({ renderer, cam, pos, luzes, poeira, interacoes, 
     rotulos.comecar();
     if (sobreSaida) {
       const v = obs.sala.entrada.boca.clone().add(new THREE.Vector3(0, 3.2, 0)).project(camera);
-      if (v.z < 1) rotulos.mostrar('Voltar à biblioteca', (v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight, { principal: true });
+      if (v.z < 1) rotulos.mostrar('Voltar à biblioteca', (v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight, { principal: true, categoria: 'Passagem' });
     }
     obs.teia.rotular(rotulos, camera, sobreEstrela);
     rotulos.terminar();

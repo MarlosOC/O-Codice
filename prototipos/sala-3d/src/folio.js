@@ -1,8 +1,8 @@
-// Folhas de pergaminho por cima da cena (menu de pausa, baú, Acervo, leitor de PDF, folha de um
+// Folhas (painéis de vidro do kit, ui/componentes.js) por cima da cena (menu de pausa, baú, Acervo, leitor de PDF, folha de um
 // capítulo) e as camadas: a que está por cima recebe o Esc (e fecha), e enquanto houver alguma
 // aberta a sala não responde às teclas nem ao mouse. Textos sempre por textContent (os nomes
 // vêm dos dados do usuário).
-import { perguntando } from './escrever.js';
+import { perguntando, botao as botaoDoKit, ornar } from './ui/componentes.js';
 
 /** Um elemento: el('div', 'classe', 'texto') ou el('div', 'classe', no1, no2, ...) (os nós
  *  entram como filhos; texto sempre por textContent). */
@@ -17,12 +17,13 @@ export function el(tag, classe, ...conteudo) {
   return e;
 }
 
-/** Botão no estilo da sala. classe: 'primario' | 'perigo' | 'leve' | ''. */
+/** Botão do kit (ui/componentes.js). classe: 'primario' (o principal, dourado) | 'perigo' |
+ *  'leve' | '' (combináveis). Um símbolo sozinho (◀ ▶ − + ×) ganha aria-label (a dica). */
 export function botao(texto, fn, classe = '', dica = '') {
-  const b = el('button', `folio-botao ${classe}`.trim(), texto);
-  b.type = 'button';
-  if (dica) b.title = dica;
-  if (fn) b.addEventListener('click', fn);
+  const simbolo = [...String(texto)].length <= 2 && !/[\p{L}\p{N}]/u.test(texto);
+  const variante = classe.split(/\s+/).map((c) => (c === 'primario' ? 'principal' : c)).join(' ');
+  const b = botaoDoKit(texto, fn, { variante: `folio-botao ${variante} ${simbolo ? 'simbolo' : ''}`, dica });
+  if (simbolo) b.setAttribute('aria-label', dica || texto);
   return b;
 }
 
@@ -98,18 +99,17 @@ window.addEventListener(
 // aoFechar(): depois de fechar (a câmera volta, por exemplo).
 export function criarFolio({ classe = '', lado = 'centro', largura = 560, titulo = '', subtitulo = '', aoFechar = null, fundoFecha = true, teclas = null } = {}) {
   const fundo = el('div', `folio-fundo lado-${lado} ${classe}`.trim());
-  const folha = el('section', 'folio');
+  const folha = el('section', 'folio arc-painel');
   folha.style.width = `min(${largura}px, 92vw)`;
   const cab = el('header', 'folio-cab');
   const tit = el('h2', 'folio-titulo', titulo);
-  const fechar = el('button', 'folio-fechar', '×');
-  fechar.type = 'button';
-  fechar.title = 'Fechar (Esc)';
+  const fechar = botaoDoKit('', null, { variante: 'folio-fechar pequeno', icone: 'fechar', rotulo: 'Fechar', dica: 'Fechar (Esc)' });
   cab.append(tit, fechar);
   const sub = el('div', 'folio-sub', subtitulo);
   const corpo = el('div', 'folio-corpo');
   const pe = el('footer', 'folio-pe');
   folha.append(cab, sub, corpo, pe);
+  ornar(folha);
   fundo.appendChild(folha);
   document.body.appendChild(fundo);
   // nada daqui chega à sala
@@ -148,6 +148,8 @@ export function criarFolio({ classe = '', lado = 'centro', largura = 560, titulo
     fechar() {
       if (!api.aberto) return;
       fundo.classList.remove('aberto');
+      // o foco não fica num botão escondido (as teclas voltam para a sala)
+      if (fundo.contains(document.activeElement)) document.activeElement.blur();
       desempilhar(camada);
       aoFechar?.();
     },

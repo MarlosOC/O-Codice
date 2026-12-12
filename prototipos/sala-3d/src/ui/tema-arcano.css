@@ -1,0 +1,119 @@
+/* Arcano Luminoso: os tokens da interface por cima das salas (biblioteca e Observatório).
+   TODA cor e TODA fonte da interface em DOM vêm daqui: estilo.css e ui/componentes.css só
+   usam estas variáveis. As fontes ficam em public/fonts (licença OFL, ver os OFL-*.txt):
+   o app funciona sem internet. */
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('/fonts/Cinzel.ttf') format('truetype');
+  font-weight: 400 900;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/CormorantGaramond.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/CormorantGaramond-Italic.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  /* ---- painel de vidro */
+  --arc-vidro: rgba(6, 10, 14, 0.62);
+  --arc-vidro-denso: rgba(6, 10, 14, 0.84); /* campos, listas e o que fica sobre texto */
+  --arc-vidro-botao: rgba(10, 16, 20, 0.72);
+  --arc-desfoque: blur(14px);
+  --arc-contorno: rgba(184, 154, 90, 0.35); /* o contorno interno de 1px */
+  --arc-contorno-fraco: rgba(184, 154, 90, 0.18); /* divisórias dentro do painel */
+  --arc-raio: 2px;
+  --arc-sombra: 0 18px 60px rgba(0, 0, 0, 0.6);
+  --arc-sombra-leve: 0 6px 24px rgba(0, 0, 0, 0.5);
+
+  /* ---- ouro */
+  --arc-ouro: #b89a5a; /* filete */
+  --arc-ouro-claro: #e8c77e; /* destaque */
+  --arc-ouro-veu: rgba(232, 199, 126, 0.14);
+  --arc-principal-topo: #f1d999;
+  --arc-principal-base: #c9a456;
+  --arc-principal-texto: #1a1408;
+  --arc-principal-linha: rgba(26, 20, 8, 0.38); /* o contorno interno do botão principal */
+  --arc-brilho-ouro: 0 0 18px rgba(232, 199, 126, 0.35);
+
+  /* ---- runa ciano (hover e foco; o mesmo tom dos pulsos da Teia) */
+  --arc-ciano: #7fe6ff;
+  --arc-ciano-brilho: #4fd8ff;
+  --arc-ciano-veu: rgba(127, 230, 255, 0.16);
+  --arc-ciano-veu-forte: rgba(79, 216, 255, 0.3);
+  --arc-ciano-fundo: rgba(14, 58, 70, 0.78); /* botão pressionado */
+  --arc-brilho-ciano: 0 0 14px rgba(79, 216, 255, 0.45);
+  --arc-brilho-ciano-forte: 0 0 26px rgba(79, 216, 255, 0.8), 0 0 6px rgba(127, 230, 255, 0.9);
+
+  /* ---- texto */
+  --arc-titulo: #f4ecd6;
+  --arc-texto: #e8dcbf;
+  --arc-secundario: #a9b8bd;
+  --arc-desativado: #5e5a50;
+  --arc-erro: #e39a8a;
+  --arc-sucesso: #9fd3b0;
+  --arc-halo-texto: 0 1px 6px rgba(0, 0, 0, 0.9);
+
+  /* ---- cores das categorias (as mesmas das estrelas: modelo.js, "cor") */
+  --arc-cat-personagem: #c97b84;
+  --arc-cat-jogador: #5ccfe6;
+  --arc-cat-local: #6fa787;
+  --arc-cat-evento: #c7a24c;
+  --arc-cat-faccao: #7c8fc9;
+  --arc-cat-item: #b98652;
+  --arc-cat-lore: #9c7bc9;
+
+  /* ---- fontes */
+  --arc-fonte-rotulo: 'Cinzel', Georgia, serif; /* rótulos em maiúsculas */
+  --arc-fonte-texto: 'Cormorant Garamond', Georgia, serif; /* nomes e textos */
+  --arc-fonte-detalhe: 'Inter', 'Segoe UI', sans-serif; /* detalhes pequenos */
+  --arc-fonte-mono: Consolas, 'Cascadia Mono', monospace; /* o modelo do JSON, a depuração */
+  --arc-espaco-rotulo: 0.24em; /* letter-spacing dos rótulos (0.2–0.3em) */
+
+  /* ---- a sala por trás */
+  --arc-fundo-pagina: #050403;
+  --arc-veu-pausa: radial-gradient(ellipse at 50% 48%, rgba(4, 8, 12, 0.15) 0%, rgba(3, 6, 9, 0.55) 62%, rgba(1, 2, 4, 0.88) 100%);
+  --arc-veu-folha: radial-gradient(ellipse at 50% 50%, rgba(4, 8, 12, 0.18), rgba(2, 4, 6, 0.62));
+  --arc-veu-lateral: rgba(2, 4, 6, 0.55);
+  --arc-veu-leitor: rgba(2, 4, 6, 0.8);
+  --arc-filtro-pausa: blur(6px) brightness(0.55) saturate(0.85);
+  /* a luz da passagem toma a tela enquanto as salas trocam (travessia.js) */
+  --arc-veu-passagem: radial-gradient(ellipse at 50% 48%, rgba(225, 255, 255, 1) 0%, rgba(140, 240, 255, 0.96) 32%, rgba(40, 190, 225, 0.92) 70%, rgba(10, 90, 120, 0.9) 100%);
+  --arc-estrela-texto: rgba(226, 238, 255, 0.88);
+  --arc-estrela-halo: 0 0 3px #000, 0 0 8px rgba(0, 0, 0, 0.9), 0 0 14px rgba(40, 120, 170, 0.35);
+
+  /* ---- leitor de PDF (a página é papel branco) */
+  --arc-pdf-papel: #ffffff;
+  --arc-pdf-marca: rgba(240, 196, 70, 0.38);
+  --arc-pdf-marca-atual: rgba(230, 140, 40, 0.55);
+  --arc-pdf-marca-borda: rgba(160, 80, 20, 0.7);
+
+  /* ---- movimento */
+  --arc-entrada: 220ms; /* painéis: fade + leve subida */
+  --arc-subida: 10px;
+  --arc-rapido: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --arc-entrada: 0ms;
+    --arc-subida: 0px;
+    --arc-rapido: 0ms;
+  }
+}

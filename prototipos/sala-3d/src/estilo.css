@@ -1,36 +1,15 @@
-/* Cores do app (codice/tema.py): couro, pergaminho, ouro, tinta */
-:root {
-  --couro: #2a1913;
-  --couro-claro: #3b2419;
-  --couro-borda: #5a3a26;
-  --ouro: #c19a49;
-  --ouro-fosco: #8f7136;
-  --texto-couro: #ecdcb8;
-  --texto-couro-suave: #b59f7a;
-  --pergaminho: #efe2c4;
-  --pergaminho-cartao: #f7edd6;
-  --pergaminho-borda: #c8b083;
-  --tinta: #3a2817;
-  --tinta-suave: #6e5a40;
-  --tinta-fraca: #9a8664;
-}
-
-@font-face {
-  font-family: 'Cinzel';
-  src: url('/fonts/Cinzel.ttf') format('truetype');
-  font-weight: 400 900;
-}
-@font-face {
-  font-family: 'IM Fell English';
-  src: url('/fonts/IMFellEnglish.ttf') format('truetype');
-}
+/* A interface em DOM por cima das salas, no visual "Arcano Luminoso": painéis de vidro escuro,
+   filetes de ouro e a runa ciano no hover e no foco. Cores e fontes SÓ das variáveis de
+   ui/tema-arcano.css; os componentes reutilizáveis estão em ui/componentes.css. */
+@import './ui/tema-arcano.css';
+@import './ui/componentes.css';
 
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #050403;
+  background: var(--arc-fundo-pagina);
   user-select: none;
 }
 
@@ -51,7 +30,14 @@ textarea {
 #palco canvas {
   display: block;
 }
-body.cursor-mao #palco canvas {
+body.cursor-mao #palco canvas,
+.busca-lista li,
+.escrita-assunto-lista li,
+.obs-laco-nome,
+.obs-pend-fonte,
+.acervo-titulo,
+.acervo-trecho,
+.restaurar {
   cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
   cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
 }
@@ -62,15 +48,23 @@ body.cursor-segurando #palco canvas {
   cursor: grabbing;
 }
 
+/* a sala por trás do menu de pausa: desfocada e escurecida (o quadro está parado) */
+#palco {
+  transition: filter var(--arc-entrada);
+}
+body.em-pausa #palco {
+  filter: var(--arc-filtro-pausa);
+}
+
 #depuracao {
   position: fixed;
   top: 8px;
   left: 8px;
   padding: 4px 8px;
-  font: 12px/1.4 Consolas, monospace;
-  color: var(--texto-couro);
-  background: rgba(20, 12, 8, 0.75);
-  border: 1px solid var(--couro-borda);
+  font: 12px/1.4 var(--arc-fonte-mono);
+  color: var(--arc-texto);
+  background: var(--arc-vidro-denso);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno);
   pointer-events: none;
   z-index: 10;
 }
@@ -86,7 +80,16 @@ body.cursor-segurando #palco canvas {
   z-index: 5;
 }
 
-/* ---------------------------------------------------------------- rótulos */
+kbd {
+  padding: 1px 5px;
+  font: 600 10px/1.4 var(--arc-fonte-detalhe);
+  color: var(--arc-texto);
+  border: 1px solid var(--arc-contorno);
+  border-radius: var(--arc-raio);
+}
+
+/* ---------------------------------------------------------------- EtiquetaDeObjeto (rótulos)
+   o losango ciano pulsa no ponto do objeto; um fio fino leva à placa de vidro */
 .camada-rotulos {
   position: fixed;
   inset: 0;
@@ -97,39 +100,138 @@ body.cursor-segurando #palco canvas {
   position: absolute;
   left: 0;
   top: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 3px 10px 4px;
-  margin-top: -10px;
-  white-space: nowrap;
-  background: rgba(26, 16, 11, 0.72);
-  border: 1px solid rgba(193, 154, 73, 0.45);
-  border-radius: 2px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  width: 0;
+  height: 0;
   opacity: 0;
-  transition: opacity 0.18s;
+  transition: opacity var(--arc-rapido);
 }
 .rotulo.visivel {
   opacity: 1;
 }
-.rotulo-titulo {
-  font: 600 13px/1.3 'Cinzel', Georgia, serif;
-  letter-spacing: 0.06em;
-  color: var(--texto-couro);
+.rotulo-ponto {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--arc-ciano);
+  box-shadow: var(--arc-brilho-ciano);
+  transform: rotate(45deg);
+  animation: rotulo-pulso 1.8s ease-in-out infinite;
 }
-.rotulo.principal .rotulo-titulo {
-  color: #f3dc9e;
+@keyframes rotulo-pulso {
+  50% {
+    transform: rotate(45deg) scale(0.7);
+    box-shadow: var(--arc-brilho-ciano-forte);
+  }
+}
+.rotulo-fio {
+  position: absolute;
+  left: 0;
+  top: -26px;
+  width: 44px;
+  height: 26px;
+  overflow: visible;
+}
+.rotulo-fio polyline {
+  fill: none;
+  stroke: var(--arc-ciano);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+.rotulo.esquerda .rotulo-fio {
+  left: -44px;
+  transform: scaleX(-1);
+}
+.rotulo-placa {
+  position: absolute;
+  left: 44px;
+  top: -26px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 14px 8px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  background: var(--arc-vidro);
+  -webkit-backdrop-filter: var(--arc-desfoque);
+  backdrop-filter: var(--arc-desfoque);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno), var(--arc-sombra-leve);
+  border-top: 1px solid var(--arc-ouro);
+  border-radius: var(--arc-raio);
+}
+.rotulo.esquerda .rotulo-placa {
+  left: auto;
+  right: 44px;
+  align-items: flex-end;
+}
+.rotulo-categoria {
+  font: 600 11px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+  color: var(--arc-ouro-claro);
+}
+.rotulo-titulo {
+  font: italic 18px/1.15 var(--arc-fonte-texto);
+  color: var(--arc-titulo);
 }
 .rotulo-sub {
-  font: italic 12px/1.2 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro-suave);
+  font: 12px/1.2 var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
 }
+.rotulo-categoria:empty,
 .rotulo-sub:empty {
   display: none;
 }
+/* sem destaque (Espaço destaca todos): só a placa, mais discreta */
+.rotulo:not(.principal) .rotulo-ponto {
+  animation: none;
+  opacity: 0.6;
+}
+.rotulo:not(.principal) .rotulo-placa {
+  padding: 5px 11px 6px;
+}
 
-/* ---------------------------------------------------------------- painel provisório */
+/* nome de uma estrela: só a letra, com um halo escuro (sem a placa) */
+.rotulo.estrela .rotulo-ponto,
+.rotulo.estrela .rotulo-fio {
+  display: none;
+}
+.rotulo.estrela .rotulo-placa {
+  left: 0;
+  top: -6px;
+  align-items: center;
+  padding: 0 4px;
+  transform: translate(-50%, -100%);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border: 0;
+}
+.rotulo.estrela .rotulo-titulo {
+  font: 500 12px/1.2 var(--arc-fonte-rotulo);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  color: var(--arc-estrela-texto);
+  text-shadow: var(--arc-estrela-halo);
+}
+.rotulo.estrela .rotulo-sub {
+  font: italic 14px/1.1 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
+  text-shadow: var(--arc-estrela-halo);
+}
+body.decidindo-lacos .camada-rotulos,
+body.com-camada .camada-rotulos {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotulo-ponto {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- painel (livro na estante) */
 .painel {
   position: fixed;
   top: 50%;
@@ -141,10 +243,7 @@ body.cursor-segurando #palco canvas {
   transform: translate(30px, -50%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s, transform 0.25s;
-  background: var(--pergaminho);
-  border: 1px solid var(--pergaminho-borda);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), 0 0 0 6px var(--couro), 0 0 0 7px var(--ouro-fosco);
+  transition: opacity var(--arc-entrada), transform var(--arc-entrada);
   z-index: 20;
   user-select: text;
 }
@@ -157,51 +256,41 @@ body.cursor-segurando #palco canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  background: var(--couro);
-  border-bottom: 1px solid var(--ouro-fosco);
+  gap: 10px;
+  padding: 18px 18px 4px 22px;
 }
 .painel-titulo {
   margin: 0;
-  font: 600 17px/1.25 'Cinzel', Georgia, serif;
-  color: var(--ouro);
-  letter-spacing: 0.04em;
-}
-.painel-fechar {
-  border: 0;
-  background: none;
-  color: var(--texto-couro-suave);
-  font-size: 22px;
-  line-height: 1;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.painel-fechar:hover {
-  color: var(--texto-couro);
+  font: 600 15px/1.3 var(--arc-fonte-rotulo);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--arc-titulo);
 }
 .painel-sub {
-  padding: 8px 16px 0;
-  font: italic 14px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  margin: 0 22px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
+  font: italic 17px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .painel-sub:empty {
   display: none;
 }
 .painel-corpo {
-  padding: 8px 16px 6px;
+  padding: 8px 22px 18px;
   overflow: auto;
-  font: 15px/1.45 'IM Fell English', Georgia, serif;
-  color: var(--tinta);
+  font: 18px/1.42 var(--arc-fonte-texto);
+  color: var(--arc-texto);
 }
 .painel-corpo p {
   margin: 6px 0;
 }
 .painel-rotulo-lista {
-  margin: 10px 0 4px;
-  font: 600 11px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.12em;
+  margin: 12px 0 4px;
+  font: 600 11px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--arc-ouro-claro);
 }
 .painel-lista {
   list-style: none;
@@ -210,23 +299,18 @@ body.cursor-segurando #palco canvas {
 }
 .painel-lista li {
   display: flex;
-  gap: 8px;
-  padding: 3px 0;
-  border-bottom: 1px dotted var(--pergaminho-borda);
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
 }
 .painel-lista .num {
   min-width: 2.6em;
   text-align: right;
-  color: var(--tinta-fraca);
-  font-size: 13px;
-}
-.painel-aviso {
-  padding: 6px 16px 10px;
-  font: 11px/1.3 'Segoe UI', sans-serif;
-  color: var(--tinta-fraca);
+  font: 12px/1.8 var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
 }
 
-/* ---------------------------------------------------------------- busca */
+/* ---------------------------------------------------------------- Busca (Ctrl+K) */
 .busca-fundo {
   position: fixed;
   inset: 0;
@@ -234,10 +318,10 @@ body.cursor-segurando #palco canvas {
   justify-content: center;
   align-items: flex-start;
   padding-top: 14vh;
-  background: radial-gradient(ellipse at 50% 30%, rgba(10, 6, 4, 0.35), rgba(5, 3, 2, 0.7));
+  background: var(--arc-veu-folha);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity var(--arc-entrada);
   z-index: 30;
 }
 .busca-fundo.aberta {
@@ -245,12 +329,9 @@ body.cursor-segurando #palco canvas {
   pointer-events: auto;
 }
 .busca {
-  width: min(560px, 80vw);
-  background: linear-gradient(180deg, #2f1d15, var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.35);
-  transform: translateY(-8px);
-  transition: transform 0.2s;
+  width: min(600px, 82vw);
+  transform: translateY(calc(-1 * var(--arc-subida)));
+  transition: transform var(--arc-entrada) ease-out;
 }
 .busca-fundo.aberta .busca {
   transform: none;
@@ -258,37 +339,44 @@ body.cursor-segurando #palco canvas {
 .busca-topo {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid rgba(193, 154, 73, 0.35);
+  gap: 12px;
+  margin: 0 22px;
+  padding: 18px 0 8px;
+  border-bottom: 1px solid var(--arc-ciano);
+  box-shadow: 0 8px 12px -10px var(--arc-ciano-brilho);
 }
-.busca-orn {
-  color: var(--ouro);
-  font-size: 18px;
+.busca-lupa {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--arc-ciano);
+  filter: drop-shadow(0 0 4px var(--arc-ciano-brilho));
 }
 .busca-campo {
   flex: 1;
+  min-width: 0;
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--pergaminho);
-  font: 20px/1.2 'IM Fell English', Georgia, serif;
+  color: var(--arc-titulo);
+  font: 22px/1.2 var(--arc-fonte-texto);
 }
 .busca-campo::placeholder {
-  color: var(--texto-couro-suave);
-  opacity: 0.7;
+  color: var(--arc-secundario);
+  font-style: italic;
+  opacity: 0.8;
 }
 .busca-tecla {
-  font: 11px 'Segoe UI', sans-serif;
-  color: var(--texto-couro-suave);
-  border: 1px solid var(--couro-borda);
-  padding: 2px 6px;
-  border-radius: 3px;
+  flex: none;
+  font: 600 10px/1 var(--arc-fonte-rotulo);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--arc-secundario);
 }
 .busca-lista {
   list-style: none;
   margin: 0;
-  padding: 6px 0;
+  padding: 8px 0 10px;
   max-height: 46vh;
   overflow: auto;
 }
@@ -297,35 +385,87 @@ body.cursor-segurando #palco canvas {
 }
 .busca-lista li {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  gap: 16px;
-  padding: 7px 18px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-  border-left: 2px solid transparent;
+  gap: 12px;
+  padding: 8px 22px;
 }
 .busca-lista li.sel {
-  background: var(--couro-claro);
-  border-left-color: var(--ouro);
+  background: linear-gradient(90deg, var(--arc-ciano-veu-forte), var(--arc-ciano-veu) 45%, transparent);
+  box-shadow: inset 2px 0 0 var(--arc-ciano);
+}
+.busca-ponto {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cat, var(--arc-ouro));
+  box-shadow: 0 0 6px var(--cat, var(--arc-ouro));
 }
 .busca-nome {
-  font: 17px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 19px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-texto);
+}
+.busca-lista li.sel .busca-nome {
+  color: var(--arc-titulo);
 }
 .busca-detalhe {
-  font: 600 10px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--texto-couro-suave);
+  flex: none;
+  font: italic 15px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
   white-space: nowrap;
 }
 .busca-vazio {
-  padding: 0 18px;
-  font: italic 15px 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro-suave);
+  padding: 0 22px;
+  font: italic 17px var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .busca-vazio:not(:empty) {
-  padding: 12px 18px 14px;
+  padding: 14px 22px 16px;
+}
+/* os trechos dos livros do Acervo, abaixo das inscrições */
+.busca-lista li.busca-secao {
+  display: block;
+  margin-top: 4px;
+  padding: 12px 22px 4px;
+  font: 600 10px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+  color: var(--arc-ouro-claro);
+  border-top: 1px solid var(--arc-contorno-fraco);
+  cursor: default;
+}
+.busca-lista li.busca-trecho {
+  display: block;
+}
+.busca-trecho .busca-nome {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.busca-sigla {
+  font: 600 11px var(--arc-fonte-rotulo);
+  letter-spacing: 0.12em;
+  color: var(--arc-ouro-claro);
+}
+.busca-trecho .busca-detalhe {
+  margin-left: auto;
+}
+.busca-texto {
+  display: block;
+  margin-top: 2px;
+  font: 16px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
+}
+.busca-texto b {
+  color: var(--arc-titulo);
+  font-weight: normal;
+  border-bottom: 1px solid var(--arc-ciano);
 }
 
 /* ---------------------------------------------------------------- dica e aviso */
@@ -334,18 +474,13 @@ body.cursor-segurando #palco canvas {
   left: 50%;
   bottom: 14px;
   transform: translateX(-50%);
-  font: 12px 'Segoe UI', sans-serif;
-  color: rgba(236, 220, 184, 0.55);
+  font: 12px var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
+  opacity: 0.75;
   pointer-events: none;
   z-index: 4;
   white-space: nowrap;
-}
-.dica kbd {
-  font: 600 10px 'Segoe UI', sans-serif;
-  padding: 1px 5px;
-  border: 1px solid rgba(193, 154, 73, 0.35);
-  border-radius: 3px;
-  color: rgba(236, 220, 184, 0.75);
+  text-shadow: var(--arc-halo-texto);
 }
 .dica-sep {
   margin: 0 8px;
@@ -356,12 +491,16 @@ body.cursor-segurando #palco canvas {
   left: 50%;
   bottom: 44px;
   transform: translateX(-50%);
-  padding: 5px 14px;
-  font: 600 12px 'Cinzel', Georgia, serif;
-  letter-spacing: 0.05em;
-  color: var(--texto-couro);
-  background: rgba(26, 16, 11, 0.8);
-  border: 1px solid var(--ouro-fosco);
+  padding: 7px 18px;
+  font: 600 11px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--arc-titulo);
+  background: var(--arc-vidro);
+  -webkit-backdrop-filter: var(--arc-desfoque);
+  backdrop-filter: var(--arc-desfoque);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno), var(--arc-sombra-leve);
+  border-top: 1px solid var(--arc-ouro);
   opacity: 0;
   transition: opacity 0.3s;
   pointer-events: none;
@@ -372,23 +511,30 @@ body.cursor-segurando #palco canvas {
 }
 /* com um livro aberto: o aviso sobe acima da barra de leitura; as teclas da sala somem */
 body.lendo .aviso {
-  bottom: 104px;
+  bottom: 118px;
 }
 body.lendo .dica {
   opacity: 0;
 }
+/* o aviso da sala e a pergunta ficam por cima das folhas */
+body.com-camada .aviso {
+  z-index: 45;
+}
+body.com-camada .dica {
+  opacity: 0;
+}
 
-/* ---------------------------------------------------------------- leitura (livro aberto) */
+/* ---------------------------------------------------------------- BarraDoLivro (livro aberto) */
 .leitura-barra {
   position: fixed;
   left: 50%;
   width: max-content;
   bottom: 18px;
-  transform: translate(-50%, 12px);
+  transform: translate(-50%, var(--arc-subida));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s, transform 0.3s;
@@ -399,72 +545,28 @@ body.lendo .dica {
   transform: translate(-50%, 0);
   pointer-events: auto;
 }
-.leitura-titulo {
-  font: 600 12px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--texto-couro-suave);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-}
-.leitura-botoes {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 8px;
-  background: linear-gradient(180deg, #2f1d15, var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.3);
-}
-.leitura-botao {
-  white-space: nowrap;
-  font: 600 12px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.05em;
-  color: var(--texto-couro);
-  background: transparent;
-  border: 1px solid transparent;
-  padding: 7px 10px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.leitura-botao:hover:not(:disabled) {
-  border-color: rgba(193, 154, 73, 0.45);
-  background: var(--couro-claro);
-  color: #f3dc9e;
-}
-.leitura-botao:disabled {
-  color: rgba(236, 220, 184, 0.3);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-48.png') 1 1, auto;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-96.png') 2x) 1 1, auto;
-}
-.leitura-botao.confirmar:not(:disabled) {
-  color: var(--ouro);
-}
-.leitura-paginas {
-  min-width: 150px;
-  text-align: center;
-  font: italic 14px/1 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro-suave);
-}
-.leitura-sep {
-  width: 1px;
-  height: 20px;
-  margin: 0 6px;
-  background: rgba(193, 154, 73, 0.35);
-}
 .leitura-topo {
   display: flex;
   align-items: baseline;
   gap: 14px;
 }
+.leitura-titulo {
+  font: 600 11px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+  color: var(--arc-ouro-claro);
+  text-shadow: var(--arc-halo-texto);
+}
 .leitura-estado {
-  font: italic 14px/1.2 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro-suave);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  font: italic 17px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
+  text-shadow: var(--arc-halo-texto);
 }
 .leitura-estado:empty {
   display: none;
 }
 .leitura-estado.pendente {
-  color: var(--ouro);
+  color: var(--arc-ciano);
 }
 
 /* ---------------------------------------------------------------- escrita no livro */
@@ -481,19 +583,16 @@ body.lendo .dica {
   resize: none;
   pointer-events: none;
 }
-/* assunto do capítulo novo: caixa pequena acima do livro */
+/* assunto do capítulo novo: caixa de vidro acima do livro */
 .escrita-assunto {
   position: fixed;
   left: 50%;
   top: 7vh;
-  width: min(420px, 80vw);
-  transform: translate(-50%, -8px);
-  background: linear-gradient(180deg, #2f1d15, var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.35);
+  width: min(440px, 80vw);
+  transform: translate(-50%, calc(-1 * var(--arc-subida)));
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s, transform 0.2s;
+  transition: opacity var(--arc-entrada), transform var(--arc-entrada);
   z-index: 26;
 }
 .escrita-assunto.aberta {
@@ -502,27 +601,16 @@ body.lendo .dica {
   pointer-events: auto;
 }
 .escrita-assunto-rotulo {
-  padding: 10px 16px 0;
-  font: 600 10px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.1em;
+  padding: 16px 20px 0;
+  font: 600 10px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--texto-couro-suave);
+  color: var(--arc-ouro-claro);
 }
 .escrita-assunto-campo {
   display: block;
-  width: calc(100% - 32px);
-  margin: 6px 16px 8px;
-  padding: 4px 0;
-  border: 0;
-  border-bottom: 1px solid rgba(193, 154, 73, 0.45);
-  outline: none;
-  background: transparent;
-  font: 19px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro);
-}
-.escrita-assunto-campo::placeholder {
-  color: rgba(181, 159, 122, 0.55);
-  font-style: italic;
+  width: calc(100% - 40px);
+  margin: 6px 20px 8px;
 }
 .escrita-assunto-lista {
   list-style: none;
@@ -536,149 +624,37 @@ body.lendo .dica {
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
-  padding: 6px 16px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-  border-left: 2px solid transparent;
+  padding: 6px 20px;
 }
 .escrita-assunto-lista li.sel {
-  background: var(--couro-claro);
-  border-left-color: var(--ouro);
+  background: linear-gradient(90deg, var(--arc-ciano-veu-forte), var(--arc-ciano-veu) 45%, transparent);
+  box-shadow: inset 2px 0 0 var(--arc-ciano);
 }
 .escrita-assunto-nome {
-  font: 16px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro);
+  font: 18px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-texto);
 }
 .escrita-assunto-tipo {
-  font: 600 9px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--texto-couro-suave);
+  font: italic 14px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
   white-space: nowrap;
 }
 .escrita-assunto-ajuda {
-  padding: 4px 16px 9px;
-  font: italic 12px 'IM Fell English', Georgia, serif;
-  color: rgba(181, 159, 122, 0.7);
-  border-top: 1px solid rgba(193, 154, 73, 0.2);
+  padding: 6px 20px 14px;
+  font: 11px var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
+  border-top: 1px solid var(--arc-contorno-fraco);
 }
-/* pergunta (descartar alterações, restaurar exemplo) */
-.escrita-dialogo-fundo {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(8, 5, 3, 0.45);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-  z-index: 40;
-}
-.escrita-dialogo-fundo.aberta {
-  opacity: 1;
-  pointer-events: auto;
-}
-.escrita-dialogo {
-  width: min(440px, 84vw);
-  padding: 18px 22px 14px;
-  background: linear-gradient(180deg, #2f1d15, var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.7), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.35);
-}
-.escrita-dialogo-titulo {
-  font: 600 13px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--ouro);
-}
-.escrita-dialogo-texto {
-  margin: 10px 0 14px;
-  font: 17px/1.35 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro);
-}
-.escrita-dialogo-botoes {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-.escrita-dialogo-botoes .leitura-botao {
-  border-color: rgba(193, 154, 73, 0.3);
-}
-/* restaurar os dados de exemplo (só com algo escrito nos livros) */
+/* restaurar os dados de exemplo (só no protótipo solto, com algo escrito nos livros) */
 .restaurar {
   position: fixed;
   right: 14px;
   bottom: 10px;
-  padding: 4px 9px;
-  font: 600 10px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.06em;
-  color: rgba(236, 220, 184, 0.6);
-  background: rgba(26, 16, 11, 0.55);
-  border: 1px solid rgba(193, 154, 73, 0.3);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
   display: none;
   z-index: 5;
 }
 .restaurar.visivel {
-  display: block;
-}
-.restaurar:hover {
-  color: var(--texto-couro);
-  border-color: var(--ouro-fosco);
-}
-
-/* ---------------------------------------------------------------- nível de qualidade */
-/* Alta · Média · Baixa: na biblioteca, no canto de baixo à esquerda; no Observatório, na barra */
-.qualidade {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding-right: 10px;
-  border-right: 1px solid rgba(193, 154, 73, 0.25);
-}
-.qualidade.fixa {
-  position: fixed;
-  left: 14px;
-  bottom: 8px;
-  padding: 2px 4px 2px 8px;
-  border: 1px solid rgba(193, 154, 73, 0.2);
-  background: rgba(26, 16, 11, 0.45);
-  opacity: 0.55;
-  transition: opacity 0.25s;
-  z-index: 5;
-}
-.qualidade.fixa:hover {
-  opacity: 1;
-}
-body.lendo .qualidade.fixa,
-body.no-observatorio .qualidade.fixa {
-  display: none;
-}
-.qualidade-rotulo {
-  margin-right: 6px;
-  font: 600 10px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(236, 220, 184, 0.5);
-}
-.qualidade-nivel {
-  padding: 3px 6px;
-  font: 600 11px/1 'Cinzel', Georgia, serif;
-  color: rgba(236, 220, 184, 0.6);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.qualidade-nivel:hover {
-  color: var(--texto-couro);
-  border-color: rgba(193, 154, 73, 0.35);
-}
-.qualidade-nivel.atual {
-  color: var(--texto-couro);
-  border-color: var(--ouro-fosco);
-  background: rgba(193, 154, 73, 0.12);
+  display: inline-flex;
 }
 
 /* ---------------------------------------------------------------- Observatório (travessia.js) */
@@ -689,8 +665,7 @@ body.no-observatorio .qualidade.fixa {
   pointer-events: none;
   opacity: 0;
   z-index: 6;
-  background:
-    radial-gradient(ellipse at 50% 48%, rgba(225, 255, 255, 1) 0%, rgba(140, 240, 255, 0.96) 32%, rgba(40, 190, 225, 0.92) 70%, rgba(10, 90, 120, 0.9) 100%);
+  background: var(--arc-veu-passagem);
 }
 body.no-observatorio .dica,
 body.no-observatorio .restaurar,
@@ -700,7 +675,7 @@ body.no-observatorio .aviso {
 /* o aviso do Observatório (no app, só leitura: onde decidir os laços), acima da barra */
 .aviso.obs-aviso {
   display: none;
-  bottom: 74px;
+  bottom: 84px;
 }
 body.no-observatorio .aviso.obs-aviso {
   display: block;
@@ -712,11 +687,8 @@ body.no-observatorio .aviso.obs-aviso {
   transform: translate(-50%, 12px);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 4px 12px 4px 6px;
-  background: linear-gradient(180deg, rgba(47, 29, 21, 0.92), rgba(42, 25, 19, 0.92));
-  border: 1px solid var(--ouro-fosco);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 0 0 3px var(--couro), inset 0 0 0 4px rgba(193, 154, 73, 0.3);
+  gap: 16px;
+  padding: 7px 18px 7px 8px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.4s, transform 0.4s;
@@ -728,97 +700,46 @@ body.no-observatorio .aviso.obs-aviso {
   pointer-events: auto;
 }
 .obs-dica {
-  font: 12px 'Segoe UI', sans-serif;
-  color: rgba(236, 220, 184, 0.6);
+  font: 12px var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
   white-space: nowrap;
 }
-.obs-dica kbd {
-  font: 600 10px 'Segoe UI', sans-serif;
-  padding: 1px 5px;
-  border: 1px solid rgba(193, 154, 73, 0.35);
-  border-radius: 3px;
-  color: rgba(236, 220, 184, 0.8);
+body.decidindo-lacos .obs-barra {
+  opacity: 0;
+  pointer-events: none;
 }
-
-/* ---------------------------------------------------------------- a Teia (obs-teia.js) */
-/* nome de uma estrela: só a letra, com um halo escuro (sem a etiqueta de couro) */
-.rotulo.estrela {
-  padding: 0 4px;
-  margin-top: -4px;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-.rotulo.estrela .rotulo-titulo {
-  font: 500 12px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.05em;
-  color: rgba(226, 238, 255, 0.86);
-  text-shadow: 0 0 3px #000, 0 0 8px rgba(0, 0, 0, 0.9), 0 0 14px rgba(40, 120, 170, 0.35);
-}
-body.decidindo-lacos .camada-rotulos {
-  display: none;
-}
-
 /* seletor de eras (na barra do Observatório) */
 .obs-eras {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-right: 10px;
-  border-right: 1px solid rgba(193, 154, 73, 0.25);
+  gap: 4px;
+  padding-right: 14px;
+  border-right: 1px solid var(--arc-contorno-fraco);
 }
 .obs-eras[hidden] {
   display: none;
 }
 .obs-eras-rotulo {
   margin-right: 6px;
-  font: 600 10px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.14em;
+  font: 600 10px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: rgba(236, 220, 184, 0.5);
+  color: var(--arc-ouro-claro);
 }
-.obs-era {
-  min-width: 26px;
-  padding: 3px 5px;
-  font: 600 12px/1 'Cinzel', Georgia, serif;
-  color: rgba(236, 220, 184, 0.65);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.obs-era:hover {
-  color: var(--texto-couro);
-  border-color: rgba(193, 154, 73, 0.35);
-}
-.obs-era.atual {
-  color: #f3dc9e;
-  border-color: var(--ouro-fosco);
-  background: rgba(193, 154, 73, 0.12);
+.obs-eras .arc-botao {
+  min-width: 34px;
+  min-height: 28px;
+  padding: 3px 8px;
+  letter-spacing: 0.06em;
 }
 
-/* pergaminho: o papel do app, com bordas escurecidas e as quinas gastas */
-.obs-painel,
-.obs-pendentes {
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(255, 248, 225, 0) 55%, rgba(120, 84, 40, 0.28) 100%),
-    url('/papel/papiro.png') center / 384px;
-  border: 1px solid #b89b68;
-  box-shadow:
-    0 18px 60px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 1px rgba(255, 245, 220, 0.35),
-    inset 0 0 40px rgba(110, 76, 36, 0.35);
-  color: var(--tinta);
-  user-select: text;
-}
-
+/* ---------------------------------------------------------------- a Teia (obs-teia.js) */
 /* painel da estrela escolhida */
 .obs-painel {
   position: fixed;
   top: 50%;
   right: 3.5vw;
-  width: min(400px, 34vw);
+  width: min(420px, 34vw);
   max-height: 76vh;
   display: flex;
   flex-direction: column;
@@ -827,6 +748,7 @@ body.decidindo-lacos .camada-rotulos {
   pointer-events: none;
   transition: opacity 0.35s, transform 0.35s;
   z-index: 20;
+  user-select: text;
 }
 .obs-painel.aberto {
   opacity: 1;
@@ -838,65 +760,54 @@ body.decidindo-lacos .camada-rotulos {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 16px 18px 0;
+  padding: 18px 16px 0 22px;
 }
 .obs-painel-nome {
   margin: 0;
-  font: 700 20px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.03em;
-  color: var(--tinta);
-}
-.obs-painel-fechar {
-  border: 0;
-  background: none;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--tinta-fraca);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-}
-.obs-painel-fechar:hover {
-  color: var(--tinta);
+  font: 600 22px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-titulo);
 }
 .obs-painel-sub {
-  padding: 3px 18px 8px;
-  margin: 0 18px;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.45);
-  padding-left: 0;
-  font: italic 15px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  margin: 0 22px;
+  padding: 2px 0 8px;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
+  font: italic 17px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .obs-painel-cat {
+  font: 600 11px/1 var(--arc-fonte-rotulo);
   font-style: normal;
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
 }
 .obs-painel-corpo {
-  padding: 8px 18px 4px;
+  padding: 8px 22px 4px;
   overflow: auto;
-  font: 16px/1.42 'IM Fell English', Georgia, serif;
+  font: 18px/1.42 var(--arc-fonte-texto);
+  color: var(--arc-texto);
 }
-.obs-painel-resumo {
+.obs-painel-resumo,
+.obs-painel-vazio {
   margin: 6px 0;
 }
 .obs-painel-vazio {
-  margin: 6px 0;
   font-style: italic;
-  color: var(--tinta-fraca);
+  color: var(--arc-secundario);
 }
 .obs-painel-rotulo {
   margin: 14px 0 4px;
-  font: 700 11px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.16em;
+  font: 600 11px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--arc-ouro-claro);
 }
 .obs-lacos {
   margin: 0;
 }
 .obs-lacos dt {
   margin-top: 6px;
-  font: italic 14px/1.2 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  font: italic 16px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .obs-lacos dd {
   margin: 1px 0 0 14px;
@@ -910,56 +821,34 @@ body.decidindo-lacos .camada-rotulos {
 }
 .obs-laco-nome {
   border-bottom: 1px dotted currentColor;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
+  outline: none;
 }
-.obs-laco-nome:hover {
-  filter: brightness(0.7);
+.obs-laco-nome:is(:hover, :focus-visible) {
+  text-shadow: 0 0 8px var(--arc-ciano-brilho);
+  border-bottom-color: var(--arc-ciano);
 }
 .obs-laco-solto {
   opacity: 0.75;
 }
 .obs-painel-pe {
-  padding: 10px 18px 14px;
-  border-top: 1px solid rgba(143, 113, 54, 0.45);
-  margin-top: 6px;
-}
-.obs-painel-livro,
-.obs-pend-botao {
-  padding: 6px 14px;
-  font: 600 12px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.06em;
-  color: var(--texto-couro);
-  background: linear-gradient(180deg, var(--couro-claro), var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px rgba(193, 154, 73, 0.25);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.obs-painel-livro:hover:not(:disabled),
-.obs-pend-botao:hover:not(:disabled) {
-  color: #f3dc9e;
-  border-color: var(--ouro);
-}
-.obs-painel-livro:disabled {
-  opacity: 0.45;
-  cursor: default;
+  margin: 6px 22px 0;
+  padding: 12px 0 18px;
+  border-top: 1px solid var(--arc-contorno-fraco);
 }
 .obs-painel-capitulo {
-  margin-top: 5px;
-  font: italic 13px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-fraca);
+  margin-top: 8px;
+  font: italic 15px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 
-/* laços pendentes: uma carta de cada vez, antes de a Teia aparecer */
+/* laços pendentes: um DialogoDeConfirmacao por laço, antes de a Teia aparecer */
 .obs-pendentes-fundo {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(ellipse at 50% 50%, rgba(4, 8, 14, 0.35), rgba(2, 4, 8, 0.7));
+  background: var(--arc-veu-folha);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.4s;
@@ -970,120 +859,89 @@ body.decidindo-lacos .camada-rotulos {
   pointer-events: auto;
 }
 .obs-pendentes {
-  width: min(560px, 88vw);
+  width: min(600px, 88vw);
   max-height: 82vh;
   overflow: auto;
-  padding: 18px 24px 16px;
-  transform: translateY(10px);
+  padding: 26px 30px 22px;
+  transform: translateY(var(--arc-subida));
   transition: transform 0.4s;
+  user-select: text;
 }
 .obs-pendentes-fundo.aberto .obs-pendentes {
   transform: none;
 }
-.obs-pend-cab {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.45);
-}
-.obs-pend-titulo {
-  margin: 0;
-  font: 700 17px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--tinta);
-}
 .obs-pend-contador {
-  font: italic 14px 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  text-align: center;
+  font: 600 10px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+  color: var(--arc-ouro-claro);
 }
 .obs-pend-intro {
-  margin: 8px 0 0;
-  font: italic 15px/1.35 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  margin: 0 0 6px;
+  text-align: center;
+  font: italic 16px/1.35 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .obs-pend-era {
-  margin-top: 10px;
-  font: 700 10px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.16em;
+  margin-top: 8px;
+  font: 600 10px/1 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--tinta-fraca);
+  color: var(--arc-secundario);
 }
 .obs-pend-frase {
   display: grid;
   grid-template-columns: 1fr auto 1fr auto;
   align-items: center;
   gap: 12px;
-  margin: 10px 0 8px;
 }
 .obs-pend-nome {
-  font: 700 17px/1.2 'Cinzel', Georgia, serif;
+  font: 600 20px/1.2 var(--arc-fonte-texto);
 }
 .obs-pend-cat {
-  font: italic 13px/1.2 'IM Fell English', Georgia, serif;
-  color: var(--tinta-fraca);
-}
-.obs-pend-tipo {
-  padding: 3px 4px;
-  font: 14px 'IM Fell English', Georgia, serif;
-  color: var(--tinta);
-  background: rgba(255, 248, 228, 0.6);
-  border: 1px solid #b89b68;
-  border-radius: 2px;
-}
-.obs-pend-inverter {
-  padding: 2px 8px;
-  font-size: 16px;
-  color: var(--tinta-suave);
-  background: none;
-  border: 1px solid rgba(143, 113, 54, 0.5);
-  border-radius: 2px;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-}
-.obs-pend-inverter:disabled {
-  opacity: 0.35;
+  font: 11px/1.3 var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
 }
 .obs-pend-origem {
-  font: 700 10px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.12em;
+  margin-top: 4px;
+  font: 600 10px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--arc-secundario);
 }
 .obs-pend-onde {
   margin-top: 6px;
-  font: 13px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-fraca);
+  font: 13px/1.3 var(--arc-fonte-detalhe);
+  color: var(--arc-secundario);
 }
 .obs-pend-trecho {
   margin: 2px 0 0 12px;
-  font: italic 15px/1.35 'IM Fell English', Georgia, serif;
-  color: var(--tinta);
+  padding-left: 10px;
+  border-left: 1px solid var(--arc-contorno);
+  font: italic 17px/1.35 var(--arc-fonte-texto);
+  color: var(--arc-texto);
+}
+.obs-pend-fonte {
+  padding: 0;
+  font: inherit;
+  color: var(--arc-texto);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  outline: none;
+}
+.obs-pend-fonte:is(:hover, :focus-visible) {
+  color: var(--arc-ciano);
 }
 .obs-pend-botoes {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 16px;
+  gap: 12px;
+  margin-top: 20px;
 }
 .obs-pend-espaco {
   flex: 1;
-}
-.obs-pend-botao.depois {
-  color: var(--tinta-suave);
-  background: none;
-  border-color: rgba(143, 113, 54, 0.5);
-  box-shadow: none;
-}
-.obs-pend-botao.depois:hover {
-  color: var(--tinta);
-}
-.obs-pend-botao.confirmar {
-  color: #f3dc9e;
-  border-color: var(--ouro);
-}
-body.decidindo-lacos .obs-barra {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* ---------------------------------------------------------------- folhas por cima da cena
@@ -1096,41 +954,31 @@ body.decidindo-lacos .obs-barra {
   justify-content: center;
   padding: 3vh 3.5vw;
   box-sizing: border-box;
-  background: radial-gradient(ellipse at 50% 50%, rgba(10, 6, 4, 0.2), rgba(5, 3, 2, 0.6));
+  background: var(--arc-veu-folha);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s;
+  transition: opacity var(--arc-entrada);
   z-index: 32;
 }
 .folio-fundo.lado-direita {
   justify-content: flex-end;
-  background: linear-gradient(90deg, rgba(5, 3, 2, 0) 30%, rgba(5, 3, 2, 0.55));
+  background: linear-gradient(90deg, transparent 30%, var(--arc-veu-lateral));
 }
 .folio-fundo.lado-esquerda {
   justify-content: flex-start;
-  background: linear-gradient(270deg, rgba(5, 3, 2, 0) 30%, rgba(5, 3, 2, 0.55));
+  background: linear-gradient(270deg, transparent 30%, var(--arc-veu-lateral));
 }
 .folio-fundo.aberto {
   opacity: 1;
   pointer-events: auto;
 }
 .folio {
-  max-height: 92vh;
+  max-height: calc(92vh - 18px);
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(255, 248, 225, 0) 55%, rgba(120, 84, 40, 0.28) 100%),
-    url('/papel/papiro.png') center / 384px;
-  border: 1px solid #b89b68;
-  box-shadow:
-    0 18px 60px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 1px rgba(255, 245, 220, 0.35),
-    inset 0 0 40px rgba(110, 76, 36, 0.35);
-  color: var(--tinta);
   user-select: text;
-  transform: translateY(10px);
-  transition: transform 0.3s;
+  transform: translateY(var(--arc-subida));
+  transition: transform var(--arc-entrada) ease-out;
 }
 .folio-fundo.lado-direita .folio {
   transform: translateX(36px);
@@ -1143,48 +991,41 @@ body.decidindo-lacos .obs-barra {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 16px 20px 0;
+  padding: 20px 16px 0 24px;
 }
 .folio-titulo {
   margin: 0;
-  font: 700 20px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.04em;
-  color: var(--tinta);
-}
-.folio-fechar {
-  border: 0;
-  background: none;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--tinta-fraca);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-}
-.folio-fechar:hover {
-  color: var(--tinta);
+  padding-top: 4px;
+  font: 600 16px/1.3 var(--arc-fonte-rotulo);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--arc-titulo);
 }
 .folio-sub {
-  margin: 0 20px;
-  padding: 2px 0 8px;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.45);
-  font: italic 15px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  margin: 0 24px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
+  font: italic 17px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .folio-sub:empty {
-  padding: 0 0 4px;
+  padding: 0 0 6px;
 }
 .folio-corpo {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 10px 20px 12px;
-  font: 16px/1.42 'IM Fell English', Georgia, serif;
+  padding: 12px 24px 14px;
+  font: 18px/1.42 var(--arc-fonte-texto);
+  color: var(--arc-texto);
 }
 .folio-pe {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 20px 14px;
-  border-top: 1px solid rgba(143, 113, 54, 0.45);
+  gap: 10px;
+  margin: 0 24px;
+  padding: 14px 0 20px;
+  border-top: 1px solid var(--arc-contorno-fraco);
 }
 .folio-pe.vazio {
   display: none;
@@ -1193,14 +1034,14 @@ body.decidindo-lacos .obs-barra {
   flex: 1;
 }
 .folio-secao {
-  margin: 4px 0 16px;
+  margin: 4px 0 18px;
 }
 .folio-secao-titulo {
-  margin: 10px 0 6px;
-  font: 700 11px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.16em;
+  margin: 12px 0 6px;
+  font: 600 11px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--arc-ouro-claro);
 }
 .folio-secao-titulo.menor {
   margin-top: 12px;
@@ -1210,8 +1051,8 @@ body.decidindo-lacos .obs-barra {
   margin: 4px 0 8px;
 }
 .folio-dica {
-  font: italic 14px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-fraca);
+  font: italic 16px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
   white-space: pre-line;
 }
 p.folio-dica {
@@ -1219,12 +1060,12 @@ p.folio-dica {
 }
 .folio-dica.erro,
 .folio-aviso.erro {
-  color: #8a2a1c;
+  color: var(--arc-erro);
 }
 .folio-aviso {
   min-height: 0;
-  font: italic 15px/1.3 'IM Fell English', Georgia, serif;
-  color: #4d5e2a;
+  font: italic 17px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-sucesso);
 }
 .folio-aviso:not(:empty) {
   margin: 6px 0;
@@ -1233,8 +1074,8 @@ p.folio-dica {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 6px 0;
+  gap: 10px;
+  margin: 8px 0;
 }
 .folio-linha > .folio-entrada:not(.curta),
 .folio-linha > .folio-campo {
@@ -1245,31 +1086,57 @@ p.folio-dica {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .folio-rotulo {
-  font: 700 10px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.12em;
+  font: 600 10px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--arc-secundario);
 }
+/* campos: só o sublinhado (ciano no foco) */
 .folio-entrada,
-.folio-area,
 .folio-escolher {
   box-sizing: border-box;
-  padding: 4px 7px;
-  font: 16px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta);
-  background: rgba(255, 248, 228, 0.6);
-  border: 1px solid #b89b68;
-  border-radius: 2px;
+  padding: 5px 4px 4px;
+  color: var(--arc-titulo);
+  font: 18px/1.3 var(--arc-fonte-texto);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--arc-contorno);
+  border-radius: 0;
+  outline: none;
+  transition: border-color var(--arc-rapido), box-shadow var(--arc-rapido);
+}
+.folio-area {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: var(--arc-titulo);
+  font: 17px/1.35 var(--arc-fonte-texto);
+  background: var(--arc-vidro-denso);
+  border: 0;
+  border-radius: var(--arc-raio);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno);
   outline: none;
 }
+.folio-entrada::placeholder,
+.folio-area::placeholder {
+  color: var(--arc-secundario);
+  font-style: italic;
+  opacity: 0.75;
+}
 .folio-entrada:focus,
-.folio-area:focus,
 .folio-escolher:focus {
-  border-color: var(--ouro-fosco);
-  background: rgba(255, 250, 236, 0.85);
+  border-bottom-color: var(--arc-ciano);
+  box-shadow: 0 6px 10px -8px var(--arc-ciano-brilho);
+}
+.folio-area:focus {
+  box-shadow: inset 0 0 0 1px var(--arc-ciano), var(--arc-brilho-ciano);
+}
+.folio-escolher option,
+.obs-pend-frase option {
+  color: var(--arc-titulo);
+  background: var(--arc-vidro-denso);
 }
 .folio-entrada.curta {
   width: 7em;
@@ -1287,76 +1154,31 @@ p.folio-dica {
   overflow: auto;
   margin: 6px 0 10px;
   padding: 8px 10px;
-  font: 12px/1.35 Consolas, 'Cascadia Mono', monospace;
-  color: var(--tinta-suave);
-  background: rgba(255, 248, 228, 0.45);
-  border: 1px dashed #b89b68;
+  font: 12px/1.35 var(--arc-fonte-mono);
+  color: var(--arc-secundario);
+  background: var(--arc-vidro-denso);
+  border: 1px dashed var(--arc-contorno);
   white-space: pre;
 }
 .folio-marca {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 6px 0;
+}
+.folio-marca input {
+  accent-color: var(--arc-ciano);
 }
 .folio-sep {
   width: 1px;
-  height: 18px;
+  height: 20px;
   margin: 0 4px;
-  background: rgba(143, 113, 54, 0.5);
-}
-.folio-botao {
-  padding: 5px 13px;
-  font: 600 12px/1.2 'Cinzel', Georgia, serif;
-  letter-spacing: 0.06em;
-  color: var(--texto-couro);
-  background: linear-gradient(180deg, var(--couro-claro), var(--couro));
-  border: 1px solid var(--ouro-fosco);
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px rgba(193, 154, 73, 0.25);
-  white-space: nowrap;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-  cursor: -webkit-image-set(url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
-}
-.folio-botao:hover:not(:disabled) {
-  color: #f3dc9e;
-  border-color: var(--ouro);
-}
-.folio-botao.primario {
-  color: #f3dc9e;
-  border-color: var(--ouro);
-}
-.folio-botao.leve {
-  color: var(--tinta-suave);
-  background: none;
-  border-color: rgba(143, 113, 54, 0.5);
-  box-shadow: none;
-}
-.folio-botao.leve:hover:not(:disabled) {
-  color: var(--tinta);
-  border-color: var(--ouro-fosco);
-}
-.folio-botao.perigo {
-  color: #f0d2c4;
-  background: linear-gradient(180deg, #5a2219, #3b1610);
-  border-color: #8a3a28;
-}
-.folio-botao.perigo.leve {
-  color: #8a2a1c;
-  background: none;
-}
-.folio-botao:disabled {
-  opacity: 0.45;
-  cursor: default;
+  background: var(--arc-contorno);
 }
 .folio-escolha {
   display: flex;
-  gap: 6px;
-}
-.folio-botao.ativo {
-  color: #f3dc9e;
-  border-color: var(--ouro);
-  background: linear-gradient(180deg, #4a2e1f, var(--couro-claro));
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .folio-eras {
   display: flex;
@@ -1366,85 +1188,128 @@ p.folio-dica {
 .folio-era {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+.folio-era input[type='radio'] {
+  accent-color: var(--arc-ciano);
 }
 .folio-era-num {
   width: 2.6em;
-  font: 700 13px 'Cinzel', Georgia, serif;
-  color: var(--tinta-suave);
+  font: 600 13px var(--arc-fonte-rotulo);
+  color: var(--arc-ouro-claro);
 }
 .folio-era .folio-entrada {
   flex: 1;
 }
-/* o aviso da sala e a pergunta ficam por cima das folhas */
-body.com-camada .aviso {
-  z-index: 45;
+
+/* uma pergunta (DialogoDeConfirmacao) por cima de uma folha: a folha se apaga */
+.folio {
+  transition: transform var(--arc-entrada) ease-out, opacity var(--arc-entrada);
 }
-body.com-camada .dica {
-  opacity: 0;
+body:has(.arc-dialogo-fundo.aberto) .folio-fundo.aberto .folio {
+  opacity: 0.18;
 }
 
-/* menu de pausa */
-.pausa .folio {
-  transition: transform 0.3s;
+/* ---------------------------------------------------------------- menu de pausa (Esc) */
+.folio-fundo.pausa {
+  background: var(--arc-veu-pausa);
+}
+.pausa .folio-cab {
+  justify-content: center;
+  padding: 30px 24px 0;
+}
+.pausa .folio-titulo {
+  padding: 0;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: var(--arc-titulo);
+  text-shadow: 0 0 18px var(--arc-ouro-veu);
+}
+.pausa .folio-fechar {
+  display: none;
+}
+.pausa .folio-sub {
+  margin: 0 24px;
+  padding: 6px 0 14px;
+  text-align: center;
+  font-size: 19px;
+  border-bottom: 0;
 }
 .pausa-menu {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 6px 30px 10px;
+  gap: 2px;
+  padding: 2px 30px 22px;
 }
-.folio-botao.pausa-item {
-  padding: 10px 16px;
-  font-size: 15px;
-  letter-spacing: 0.1em;
+.pausa .folio-pe {
+  justify-content: flex-start;
+}
+/* Ajuda: as teclas */
+.pausa-teclas {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  align-items: baseline;
+  margin: 4px 0 12px;
+}
+.pausa-teclas dt {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.pausa-teclas dd {
+  margin: 0;
 }
 
-/* baú: as versões */
+/* ---------------------------------------------------------------- baú: as versões */
 .bau-versoes {
   list-style: none;
   margin: 4px 0;
   padding: 0;
   max-height: 34vh;
   overflow: auto;
-  border-top: 1px solid rgba(143, 113, 54, 0.3);
+  border-top: 1px solid var(--arc-contorno-fraco);
 }
 .bau-versao {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 5px 2px;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
 }
 .bau-versao-texto {
   flex: 1;
 }
 .bau-versao-quando {
-  font: 16px/1.2 'IM Fell English', Georgia, serif;
+  font: 18px/1.2 var(--arc-fonte-texto);
+  color: var(--arc-titulo);
 }
 .bau-vazio {
   padding: 8px 2px;
   font-style: italic;
-  color: var(--tinta-fraca);
+  color: var(--arc-secundario);
 }
 
-/* Acervo: os livros em PDF */
+/* ---------------------------------------------------------------- Acervo: os livros em PDF */
 .acervo-lista {
   margin-top: 8px;
 }
 .acervo-livro {
   display: flex;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
 }
 .acervo-capa {
   flex: none;
   width: 62px;
   height: 84px;
-  background: rgba(90, 58, 38, 0.25);
-  border: 1px solid #b89b68;
+  background: var(--arc-vidro-denso);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno);
   overflow: hidden;
 }
 .acervo-capa img {
@@ -1462,136 +1327,137 @@ body.com-camada .dica {
   border: 0;
   background: none;
   text-align: left;
-  font: 700 15px/1.25 'Cinzel', Georgia, serif;
-  color: var(--tinta);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+  font: 600 19px/1.25 var(--arc-fonte-texto);
+  color: var(--arc-titulo);
+  outline: none;
 }
 input.acervo-titulo,
 .acervo-meio > .folio-entrada {
   width: 100%;
 }
-.acervo-titulo:hover {
-  color: #5a3a26;
+.acervo-titulo:is(:hover, :focus-visible) {
+  color: var(--arc-ciano);
+  text-shadow: 0 0 8px var(--arc-ciano-brilho);
 }
 .acervo-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font: 14px 'IM Fell English', Georgia, serif;
-  color: var(--tinta-suave);
+  font: 16px var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .acervo-sigla {
-  font: 700 11px/1.4 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  color: var(--tinta);
+  font: 600 11px/1.6 var(--arc-fonte-rotulo);
+  letter-spacing: 0.12em;
+  color: var(--arc-ouro-claro);
 }
 .acervo-estado {
   margin-top: 2px;
-  font: italic 14px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--tinta-fraca);
+  font: italic 16px/1.3 var(--arc-fonte-texto);
+  color: var(--arc-secundario);
 }
 .acervo-estado.erro {
-  color: #8a2a1c;
+  color: var(--arc-erro);
 }
 .acervo-progresso {
-  height: 4px;
-  margin: 4px 0;
-  background: rgba(143, 113, 54, 0.25);
+  height: 3px;
+  margin: 6px 0;
+  background: var(--arc-contorno-fraco);
 }
 .acervo-progresso > div {
   height: 100%;
-  background: var(--ouro-fosco);
+  background: var(--arc-ciano);
+  box-shadow: 0 0 6px var(--arc-ciano-brilho);
 }
 .acervo-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .acervo-vazio-titulo {
   margin: 18px 0 2px;
-  font: 700 14px 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
+  font: 600 13px var(--arc-fonte-rotulo);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--arc-titulo);
 }
 .acervo-vazio {
   font-style: italic;
-  color: var(--tinta-fraca);
+  color: var(--arc-secundario);
 }
 .acervo-trecho {
   display: block;
   width: 100%;
   margin: 0;
-  padding: 7px 4px;
+  padding: 8px 6px;
   text-align: left;
   font: inherit;
   color: inherit;
   background: none;
   border: 0;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.3);
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
+  outline: none;
 }
-.acervo-trecho:hover {
-  background: rgba(255, 248, 228, 0.4);
+.acervo-trecho:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, var(--arc-ciano-veu-forte), var(--arc-ciano-veu) 45%, transparent);
 }
 .acervo-trecho-cab {
   display: flex;
   gap: 10px;
   align-items: baseline;
-  font-size: 14px;
-  color: var(--tinta-suave);
+  font-size: 15px;
+  color: var(--arc-secundario);
 }
 .acervo-trecho-texto {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: 17px;
 }
 .acervo-trecho-texto b {
-  background: rgba(193, 154, 73, 0.35);
+  color: var(--arc-titulo);
   font-weight: normal;
+  border-bottom: 1px solid var(--arc-ciano);
 }
 
-/* leitor de PDF: a página ocupa o folio; a cena escurece atrás */
+/* ---------------------------------------------------------------- leitor de PDF */
 .folio-fundo.leitor-pdf {
-  background: rgba(5, 3, 2, 0.78);
+  background: var(--arc-veu-leitor);
 }
 .leitor-pdf .folio {
-  height: 94vh;
-  max-height: 94vh;
+  height: calc(94vh - 18px);
+  max-height: calc(94vh - 18px);
 }
 .leitor-pdf .folio-corpo {
   display: flex;
   flex-direction: column;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
   overflow: hidden;
 }
 .leitor-barra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(143, 113, 54, 0.35);
-}
-.leitor-barra .folio-botao {
-  padding: 4px 10px;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--arc-contorno-fraco);
 }
 .leitor-area {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 10px;
-  background: rgba(40, 26, 18, 0.55);
-  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.5);
+  background: var(--arc-vidro-denso);
 }
 .leitor-quadro {
   position: relative;
   margin: 0 auto;
   width: max-content;
-  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--arc-sombra-leve);
 }
 .leitor-pagina {
   display: block;
-  background: #fff;
+  background: var(--arc-pdf-papel);
 }
 .leitor-marcas {
   position: absolute;
@@ -1601,19 +1467,19 @@ input.acervo-titulo,
 .leitor-destaque,
 .leitor-resultado {
   position: absolute;
-  background: rgba(240, 196, 70, 0.38);
+  background: var(--arc-pdf-marca);
   mix-blend-mode: multiply;
 }
 .leitor-resultado.atual {
-  background: rgba(230, 140, 40, 0.55);
-  outline: 2px solid rgba(160, 80, 20, 0.7);
+  background: var(--arc-pdf-marca-atual);
+  outline: 2px solid var(--arc-pdf-marca-borda);
 }
 
-/* folha do capítulo */
+/* ---------------------------------------------------------------- folha do capítulo */
 .folha-registro {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 4px 0;
 }
 .folha-registro .folio-entrada {
@@ -1623,8 +1489,8 @@ input.acervo-titulo,
 .folha-registro-texto {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  color: var(--tinta-suave);
+  font-size: 16px;
+  color: var(--arc-secundario);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1632,7 +1498,7 @@ input.acervo-titulo,
 .folha-laco {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 5px 0;
 }
 .folha-laco .folio-entrada {
@@ -1645,18 +1511,18 @@ input.acervo-titulo,
 .folha-entrando {
   margin: 2px 0 6px;
   padding-left: 18px;
-  font-size: 15px;
-  color: var(--tinta-suave);
+  font-size: 16px;
+  color: var(--arc-secundario);
 }
 .folha-filiacao {
-  margin: 6px 0;
-  padding: 6px 8px;
-  border: 1px solid rgba(143, 113, 54, 0.35);
-  background: rgba(255, 248, 228, 0.25);
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--arc-vidro-denso);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno-fraco);
 }
 .folha-canon {
   padding: 4px 12px 8px;
-  border-left: 3px double rgba(143, 113, 54, 0.6);
+  border-left: 3px double var(--arc-contorno);
 }
 .folha-citacoes {
   display: flex;
@@ -1664,60 +1530,9 @@ input.acervo-titulo,
   gap: 4px;
   margin: -4px 0 8px;
 }
-.folio-botao.citacao {
-  padding: 1px 7px;
-  font: 600 10px/1.3 'Cinzel', Georgia, serif;
-  color: var(--tinta-suave);
-  background: rgba(255, 248, 228, 0.5);
-  border-color: rgba(143, 113, 54, 0.5);
-  box-shadow: none;
-}
-.folio-botao.citacao:hover {
-  color: var(--tinta);
-}
-.leitura-botao.folha {
-  font-style: italic;
-}
-.obs-pend-fonte {
-  padding: 0;
-  font: inherit;
-  color: var(--tinta);
-  background: none;
-  border: 0;
-  border-bottom: 1px dotted currentColor;
-  cursor: url('../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
-}
-
-/* busca (Ctrl+K): os trechos dos livros do Acervo, abaixo das inscrições */
-.busca-lista li.busca-secao {
-  display: block;
-  padding: 10px 18px 4px;
-  font: 700 10px/1 'Cinzel', Georgia, serif;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ouro-fosco);
-  border-top: 1px solid rgba(193, 154, 73, 0.25);
-  cursor: default;
-}
-.busca-lista li.busca-trecho {
-  display: block;
-}
-.busca-sigla {
-  font: 700 11px 'Cinzel', Georgia, serif;
-  letter-spacing: 0.06em;
-  color: var(--ouro);
-}
-.busca-trecho .busca-detalhe {
-  margin-left: 8px;
-}
-.busca-texto {
-  display: block;
-  margin-top: 2px;
-  font: 14px/1.3 'IM Fell English', Georgia, serif;
-  color: var(--texto-couro-suave);
-}
-.busca-texto b {
-  color: var(--texto-couro);
-  font-weight: normal;
-  border-bottom: 1px solid var(--ouro-fosco);
+.folha-citacoes .arc-botao {
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }

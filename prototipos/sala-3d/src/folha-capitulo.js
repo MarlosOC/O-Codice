@@ -266,11 +266,11 @@ export function criarFolhaDoCapitulo({ todasAsEntradas, gravar, arrancar, abrirF
         folio.fechar();
       } else avisoLinha.mostrar(r?.erro || 'Não consegui guardar.', true);
     }, 'primario');
-    const tirarCapitulo = botao('Arrancar o capítulo', async () => {
+    const tirarCapitulo = botao('Excluir capítulo', async () => {
       const sim = await perguntar({
-        titulo: 'Arrancar o capítulo',
-        texto: `Arrancar "${entrada.name}" do livro? A inscrição sai do Códice (o estado de agora fica guardado no histórico de versões, no baú).`,
-        sim: 'Arrancar',
+        titulo: 'Excluir capítulo',
+        texto: `Excluir "${entrada.name}" do livro? A inscrição sai do Códice (o estado de agora fica guardado no histórico de versões, no baú).`,
+        sim: 'Excluir',
         nao: 'Cancelar',
       });
       if (!sim) return;

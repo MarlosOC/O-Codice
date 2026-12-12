@@ -15,6 +15,7 @@ import { corrigir, novaEntrada, momentoDepois, registrar, textoDoCapitulo, norma
 import { volumesDaEra, TEMA, TEMA_PADRAO } from './acervo.js';
 import { criarIndice, buscar, normalizar } from './busca.js';
 import { AVISO_SO_LEITURA } from './app.js';
+import { confirmar, perguntando as haPergunta, ornar } from './ui/componentes.js';
 
 export const CHAVE_ESCRITA = 'codice-sala3d:escrita';
 
@@ -34,44 +35,12 @@ function el(tag, classe, texto) {
 }
 
 // ---------------------------------------------------------------- pergunta (sim / não)
-// Caixa de couro no meio da tela; devolve uma Promise<boolean>. Esc = não.
-let caixaPergunta = null;
-export const perguntando = () => !!caixaPergunta?.fundo.classList.contains('aberta');
+// O DialogoDeConfirmacao do kit (ui/componentes.js); devolve uma Promise<boolean>. Esc = não.
+// O "não" é o principal e recebe o foco: é sempre a resposta segura (continuar escrevendo,
+// cancelar).
+export const perguntando = haPergunta;
 export function perguntar({ titulo, texto, sim, nao }) {
-  if (!caixaPergunta) {
-    const fundo = el('div', 'escrita-dialogo-fundo');
-    const dialogo = el('div', 'escrita-dialogo');
-    const t = el('div', 'escrita-dialogo-titulo');
-    const msg = el('p', 'escrita-dialogo-texto');
-    const bSim = el('button', 'leitura-botao');
-    const bNao = el('button', 'leitura-botao confirmar');
-    const botoes = el('div', 'escrita-dialogo-botoes');
-    botoes.append(bNao, bSim);
-    dialogo.append(t, msg, botoes);
-    fundo.appendChild(dialogo);
-    for (const ev of ['pointerdown', 'wheel', 'keydown']) fundo.addEventListener(ev, (e) => e.stopPropagation());
-    document.body.appendChild(fundo);
-    caixaPergunta = { fundo, t, msg, bSim, bNao };
-  }
-  const { fundo, t, msg, bSim, bNao } = caixaPergunta;
-  t.textContent = titulo;
-  msg.textContent = texto;
-  bSim.textContent = sim;
-  bNao.textContent = nao;
-  fundo.classList.add('aberta');
-  bNao.focus();
-  return new Promise((r) => {
-    const fim = (v) => {
-      fundo.classList.remove('aberta');
-      bSim.onclick = bNao.onclick = fundo.onkeydown = null;
-      r(v);
-    };
-    bSim.onclick = () => fim(true);
-    bNao.onclick = () => fim(false);
-    fundo.onkeydown = (e) => {
-      if (e.key === 'Escape') fim(false);
-    };
-  });
+  return confirmar({ titulo, frase: texto, aprovar: sim, recusar: nao, destaque: 'recusar' });
 }
 
 const novoId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -91,9 +60,9 @@ export function criarEscrita({ eras, guardar = true, aoGravar = null, somenteLei
   document.body.appendChild(campo);
 
   // ---------------------------------------------------------------- caixa do assunto
-  const caixa = el('div', 'escrita-assunto');
+  const caixa = ornar(el('div', 'escrita-assunto arc-painel'));
   const rotulo = el('div', 'escrita-assunto-rotulo', 'Assunto do novo capítulo');
-  const entrada = el('input', 'escrita-assunto-campo');
+  const entrada = el('input', 'escrita-assunto-campo arc-campo');
   entrada.type = 'text';
   entrada.placeholder = 'Um assunto deste livro, ou um novo…';
   entrada.spellcheck = false;

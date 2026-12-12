@@ -18,6 +18,7 @@ import { AVISO_SO_LEITURA } from './app.js';
 import { gerarCampanha } from './teia-exemplo.js';
 import { romano } from './acervo.js';
 import { paragrafos } from './escrita.js';
+import { botao, ornar, classeDaCategoria } from './ui/componentes.js';
 
 export const CHAVE_ERA = 'codice-sala3d:teia-era';
 
@@ -113,10 +114,13 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     if (seletor.hidden) return;
     seletor.append(el('span', 'obs-eras-rotulo', 'Era'));
     for (const e of erasTeia) {
-      const b = el('button', 'obs-era', romano(e.numero));
-      b.title = `${e.nome} · ${e.entradas.length} ${e.entradas.length === 1 ? 'inscrição' : 'inscrições'}`;
-      b.classList.toggle('atual', e === era);
-      b.addEventListener('click', () => trocarEra(e.numero));
+      const b = botao(romano(e.numero), () => trocarEra(e.numero), {
+        variante: 'leve obs-era',
+        dica: `${e.nome} · ${e.entradas.length} ${e.entradas.length === 1 ? 'inscrição' : 'inscrições'}`,
+      });
+      b.setAttribute('aria-label', `Era ${romano(e.numero)}: ${e.nome}`);
+      b.setAttribute('aria-pressed', String(e === era));
+      b.classList.toggle('ativo', e === era);
       seletor.append(b);
     }
   }
@@ -130,6 +134,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
       textos: [...new Set(no.entradas.flatMap((e) => [e.name, ...(Array.isArray(e.aliases) ? e.aliases : [])]).filter(Boolean))],
       titulo: no.name,
       detalhe: `${categoria(no.category).rotulo} · ${era.nome}`,
+      categoria: no.category,
       indice: i,
     }));
   }
@@ -146,17 +151,15 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
   });
 
   // ---------------------------------------------------------------- painel de pergaminho
-  const painel = isolar(el('aside', 'obs-painel'));
+  const painel = isolar(ornar(el('aside', 'obs-painel arc-painel')));
   const pCab = el('header', 'obs-painel-cab');
   const pNome = el('h2', 'obs-painel-nome');
-  const pFechar = el('button', 'obs-painel-fechar', '×');
-  pFechar.title = 'Fechar (Esc)';
-  pFechar.addEventListener('click', () => soltarEscolha());
+  const pFechar = botao('', () => soltarEscolha(), { variante: 'pequeno', icone: 'fechar', rotulo: 'Fechar', dica: 'Fechar (Esc)' });
   pCab.append(pNome, pFechar);
   const pSub = el('div', 'obs-painel-sub');
   const pCorpo = el('div', 'obs-painel-corpo');
   const pPe = el('footer', 'obs-painel-pe');
-  const pLivro = el('button', 'obs-painel-livro', 'Abrir no livro');
+  const pLivro = botao('Abrir no livro', null, { variante: 'obs-painel-livro' });
   const pCapitulo = el('div', 'obs-painel-capitulo');
   pPe.append(pLivro, pCapitulo);
   painel.append(pCab, pSub, pCorpo, pPe);
@@ -171,8 +174,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     const cat = categoria(no.category);
     pNome.textContent = no.name;
     pSub.replaceChildren();
-    const c = el('span', 'obs-painel-cat', cat.rotulo);
-    c.style.color = cat.tinta;
+    const c = el('span', `obs-painel-cat cor-cat ${classeDaCategoria(no.category)}`, cat.rotulo);
     pSub.append(c, el('span', 'obs-painel-era', ` · ${era.nome}`));
     pCorpo.replaceChildren();
     const resumo = resumoDoAssunto(no);
@@ -187,8 +189,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
       itens.forEach((x, k) => {
         if (k) dd.append(', ');
         const j = x.no !== null ? constelacao.indiceDe(x.no) : -1;
-        const nome = el(j >= 0 ? 'button' : 'span', j >= 0 ? 'obs-laco-nome' : 'obs-laco-solto', x.nome);
-        nome.style.color = categoria(x.categoria).tinta;
+        const nome = el(j >= 0 ? 'button' : 'span', `${j >= 0 ? 'obs-laco-nome' : 'obs-laco-solto'} cor-cat ${classeDaCategoria(x.categoria)}`, x.nome);
         if (j >= 0) {
           nome.title = 'Ir até esta estrela';
           nome.addEventListener('click', () => escolher(j));
@@ -227,7 +228,9 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
 
   // ---------------------------------------------------------------- laços pendentes
   const pFundo = isolar(el('div', 'obs-pendentes-fundo'));
-  const carta = el('div', 'obs-pendentes');
+  const carta = el('div', 'obs-pendentes arc-painel arc-dialogo');
+  carta.setAttribute('role', 'dialog');
+  carta.setAttribute('aria-label', 'Laços sugeridos');
   pFundo.append(carta);
   document.body.appendChild(pFundo);
   let pendentes = [];
@@ -235,6 +238,12 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
   let aprovadosAgora = []; // { era, a, b (assuntos), tipo } para tecer
   let inverter = false;
 
+  const NUMEROS = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze'];
+  const fraseDosFios = (n) => {
+    if (n === 1) return 'Um novo fio tremula na Teia.';
+    const qtd = NUMEROS[n] || String(n);
+    return `${qtd[0].toUpperCase()}${qtd.slice(1)} novos fios tremulam na Teia.`;
+  };
   const nomeDe = (id, s) => {
     if (id === null) return { name: s.bNome, category: s.bCategoria, solto: true };
     const e = eras.find((x) => x.numero === s.era)?.entradas.find((x) => x.id === id);
@@ -242,24 +251,24 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
   };
   function bloco(e) {
     const b = el('div', 'obs-pend-entrada');
-    const nome = el('div', 'obs-pend-nome', e.name);
-    nome.style.color = categoria(e.category).tinta;
+    const nome = el('div', `obs-pend-nome cor-cat ${classeDaCategoria(e.category)}`, e.name);
     b.append(nome, el('div', 'obs-pend-cat', e.solto ? `${categoria(e.category).rotulo} · não registrado` : categoria(e.category).rotulo));
     return b;
   }
   function mostrarPendente() {
     const s = pendentes[k];
     carta.replaceChildren();
-    const cab = el('header', 'obs-pend-cab');
-    cab.append(el('h2', 'obs-pend-titulo', 'Laços sugeridos'), el('span', 'obs-pend-contador', `${k + 1} de ${pendentes.length}`));
-    carta.append(cab);
-    if (k === 0) carta.append(el('p', 'obs-pend-intro', 'Antes de a Teia se abrir: o Códice encontrou estes laços. Nenhum fio é tecido sem a sua confirmação.'));
+    ornar(carta);
+    // o DialogoDeConfirmacao: a frase, o laço (uma linha) e Recusar / Aprovar
+    carta.append(el('div', 'obs-pend-contador arc-dialogo-titulo', `Laços sugeridos · ${k + 1} de ${pendentes.length}`));
+    carta.append(el('p', 'arc-dialogo-frase', fraseDosFios(pendentes.length - k)));
+    if (k === 0) carta.append(el('p', 'obs-pend-intro', 'Antes de a Teia se abrir: o Códice encontrou estes laços. Nenhum fio é tecido sem a sua aprovação.'));
     const nomeEra = eras.find((x) => x.numero === s.era)?.nome;
     if (nomeEra && erasTeia.length > 1) carta.append(el('div', 'obs-pend-era', nomeEra));
     // a frase: A [tipo] B   ⇄ inverter (o laço é gravado na entrada da esquerda)
     const [ia, ib] = inverter && s.b !== null ? [s.b, s.a] : [s.a, s.b];
     const frase = el('div', 'obs-pend-frase');
-    const tipo = el('select', 'obs-pend-tipo');
+    const tipo = el('select', 'obs-pend-tipo folio-escolher');
     for (const t of TIPOS_LACO) {
       const o = el('option', '', t.rotulo);
       o.value = t.chave;
@@ -267,8 +276,7 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
     }
     tipo.value = s.tipo && TIPOS_LACO.some((t) => t.chave === s.tipo) ? s.tipo : 'ligado';
     tipo.title = 'Tipo do laço';
-    const inv = el('button', 'obs-pend-inverter', '⇄');
-    inv.title = 'Inverter: o laço é guardado na inscrição da esquerda';
+    const inv = botao('', null, { variante: 'pequeno', icone: 'inverter', rotulo: 'Inverter o laço', dica: 'Inverter: o laço é guardado na inscrição da esquerda' });
     inv.disabled = s.b === null;
     inv.addEventListener('click', () => {
       inverter = !inverter;
@@ -277,7 +285,11 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
       carta.querySelector('.obs-pend-tipo').value = t;
     });
     frase.append(bloco(nomeDe(ia, s)), tipo, bloco(nomeDe(ib, s)), inv);
-    carta.append(frase);
+    const itens = el('ul', 'arc-dialogo-itens');
+    const item = el('li', 'arc-dialogo-item');
+    item.append(frase);
+    itens.append(item);
+    carta.append(itens);
     carta.append(el('div', 'obs-pend-origem', `origem: ${ORIGENS[s.origem] || s.origem}`));
     for (const m of s.mencoes.slice(0, 3)) {
       const fonte = nomeDe(m.origem, s).name;
@@ -297,19 +309,15 @@ export function criarTeiaDoObservatorio({ cena, cam, eras, lacos, params, barra,
       carta.append(onde);
     }
     const pe = el('footer', 'obs-pend-botoes');
-    const depois = el('button', 'obs-pend-botao depois', 'Decidir depois');
-    depois.title = 'Abrir a Teia agora; os laços continuam esperando (Esc)';
-    const recusar = el('button', 'obs-pend-botao recusar', 'Recusar');
-    const confirmar = el('button', 'obs-pend-botao confirmar', 'Confirmar');
-    depois.addEventListener('click', () => terminarPendentes());
-    recusar.addEventListener('click', () => decidir(s, null));
-    confirmar.addEventListener('click', () => {
+    const depois = botao('Decidir depois', () => terminarPendentes(), { variante: 'leve obs-pend-botao depois', dica: 'Abrir a Teia agora; os laços continuam esperando (Esc)' });
+    const recusar = botao('Recusar', () => decidir(s, null), { variante: 'obs-pend-botao recusar' });
+    const aprovar = botao('Aprovar', () => {
       const alvo = nomeDe(ib, s);
       decidir(s, { a: ia, b: ib, name: alvo.name, category: alvo.category, type: tipo.value });
-    });
-    pe.append(depois, el('span', 'obs-pend-espaco'), recusar, confirmar);
+    }, { variante: 'principal obs-pend-botao aprovar' });
+    pe.append(depois, el('span', 'obs-pend-espaco'), recusar, aprovar);
     carta.append(pe);
-    confirmar.focus({ preventScroll: true });
+    aprovar.focus({ preventScroll: true });
   }
   function decidir(s, aprovar) {
     decidindoAqui = true;

@@ -68,6 +68,7 @@ export function criarInteracoes(ctx) {
   const objetos = [
     {
       chave: 'mesa',
+      categoria: 'Pergaminho',
       nome: 'Mapa da campanha',
       sub: 'desenhar, escrever, marcar',
       raizes: naMesa,
@@ -75,6 +76,7 @@ export function criarInteracoes(ctx) {
     },
     {
       chave: 'acervo',
+      categoria: 'Livro',
       nome: 'Acervo',
       sub: 'os livros em PDF',
       raizes: [mesa.livro],
@@ -82,12 +84,14 @@ export function criarInteracoes(ctx) {
     },
     {
       chave: 'castical',
+      categoria: 'Luz',
       nome: 'Castiçal',
       sub: 'segure para levar a luz',
       raizes: [mesa.castical],
     },
     {
       chave: 'bau',
+      categoria: 'Arca',
       nome: 'O Baú',
       sub: 'backup e histórico de versões',
       raizes: [mesa.bau],
@@ -95,6 +99,7 @@ export function criarInteracoes(ctx) {
     },
     {
       chave: 'teia',
+      categoria: 'Passagem',
       nome: 'Teia do Destino',
       sub: 'o Observatório das Constelações',
       raizes: [vao],
@@ -162,6 +167,7 @@ export function criarInteracoes(ctx) {
           textos: [c.nome, ...(c.apelidos || [])],
           titulo: c.nome,
           detalhe: `${TEMA[v.tema].rotulo} · ${v.nomeEra}`,
+          categoria: v.tema,
           volumeId: v.id,
           capitulo: c,
         });
@@ -625,7 +631,7 @@ export function criarInteracoes(ctx) {
     rotulos.comecar();
     const mostrarObjeto = (o, principal) => {
       const xy = naTela(topoDe(o));
-      if (xy) rotulos.mostrar(o.nome, xy[0], xy[1], { principal, sub: principal ? o.sub || '' : '' });
+      if (xy) rotulos.mostrar(o.nome, xy[0], xy[1], { principal, categoria: o.categoria, sub: principal ? o.sub || '' : '' });
     };
     if (destacarTodos) for (const o of objetos) if (!(hover?.obj === o)) mostrarObjeto(o, false);
     if (hover?.tipo === 'objeto') mostrarObjeto(hover.obj, true);
@@ -633,18 +639,22 @@ export function criarInteracoes(ctx) {
     if (livroRotulo) {
       const xy = naTela(topoDoLivro(livroRotulo));
       const v = livroRotulo.volume;
-      if (xy) rotulos.mostrar(`${TEMA[v.tema].rotulo} · Vol. ${romano(v.numero)}`, xy[0], xy[1], { principal: true, sub: arrasto ? 'solte para reposicionar o grupo' : v.nomeEra });
+      const n = v.capitulos.length;
+      const caps = n ? `${n} ${n === 1 ? 'capítulo' : 'capítulos'}` : 'em branco';
+      if (xy) rotulos.mostrar(`${TEMA[v.tema].rotulo}, vol. ${romano(v.numero)} · ${caps}`, xy[0], xy[1], { principal: true, categoria: 'Estante', sub: arrasto ? 'solte para reposicionar o grupo' : v.nomeEra });
     }
     if (foco && !(hover?.tipo === 'livro' && hover.livro.volume.id === foco.volumeId)) {
       const l = arrumacao.livros.find((x) => x.volume.id === foco.volumeId);
       const xy = l && naTela(topoDoLivro(l));
-      if (xy) rotulos.mostrar(foco.capitulo.nome, xy[0], xy[1], { principal: true, sub: `${TEMA[l.volume.tema].rotulo}, vol. ${romano(l.volume.numero)} · capítulo ${foco.capitulo.numero}` });
+      if (xy) rotulos.mostrar(foco.capitulo.nome, xy[0], xy[1], { principal: true, categoria: `${TEMA[l.volume.tema].rotulo} · vol. ${romano(l.volume.numero)}`, sub: `capítulo ${foco.capitulo.numero}` });
     }
     rotulos.terminar();
   }
 
   return {
     atualizar,
+    /** há algo escrito num livro e ainda não confirmado */
+    temPendencias: () => leitura.temPendencias(),
     // no Observatório: nada de mouse nem teclas na sala (e some o que estava destacado)
     pausar(v) {
       pausada = v;

@@ -1,5 +1,37 @@
 # Sala 3D — o que mudou
 
+## Arcano Luminoso — o kit de interface e o menu de pausa (branch `interface-salas`)
+
+Todos os botões, menus, rótulos, painéis e diálogos por cima das duas salas trocaram o couro e o
+pergaminho pelo visual "Arcano Luminoso": vidro escuro desfocado, filetes de ouro e a runa ciano
+(o tom dos pulsos da Teia) no hover e no foco.
+
+- **Tema** (`src/ui/tema-arcano.css`): um arquivo só com as variáveis de cor, fonte e movimento.
+  Fontes no projeto (OFL), para funcionar sem internet: Cinzel (rótulos em maiúsculas),
+  Cormorant Garamond (nomes e textos; normal e itálico) e Inter (detalhes). `estilo.css` foi
+  reescrito só com as variáveis.
+- **Componentes** (`src/ui/componentes.js` e `.css`):
+  - o filete: ornamento de ouro com um losango (ciano dentro do dourado);
+  - ItemDeMenu: as linhas crescem dos lados no hover e no foco;
+  - Botao: normal, principal (ouro), ícone redondo, leve e perigo, com borda dupla;
+  - DialogoDeConfirmacao: Recusar e Aprovar;
+  - BarraDoLivro: navegação por ícones, "página xii de xii", losango, Sair e Confirmar alterações.
+  - A EtiquetaDeObjeto (o losango pulsa no objeto; um fio leva à placa com a categoria e o nome)
+    e a Busca (lupa ciano, sublinhado que brilha, ponto na cor da categoria) estão em `interface.js`.
+- **Menu de pausa** (Esc):
+  - Visual: "O Códice" / "o tempo está suspenso", entre filetes. A sala fica desfocada e escura
+    atrás e desenha só 4 quadros por segundo.
+  - Teclado: setas e Enter; Esc volta um nível.
+  - Itens: Configurações (qualidade e tela cheia, mais nome, eras e OCR); Ajuda (as teclas e o
+    guia); Sair (pergunta antes se houver algo escrito e não confirmado).
+- **Rótulos diretos**:
+  - "Confirmar" passou a "Confirmar alterações" (livro) e a "Aprovar" (laços sugeridos).
+  - "Arrancar o capítulo" passou a "Excluir capítulo".
+- **Laços sugeridos**: cada laço é um DialogoDeConfirmacao ("Dois novos fios tremulam na Teia."),
+  ainda um por vez, com o tipo, a direção e as fontes, como antes.
+- Ao fechar uma folha, o foco não fica num botão escondido: o Esc volta a abrir o menu.
+- Na última dupla, a barra do livro não conta a página em branco ("página iv de iv").
+
 ## Interface só com as salas, fase 1 — a troca da interface (branch `interface-salas`)
 
 Plano: `docs/plano-interface-salas.md` (o inventário da fase 0 e as 10 decisões). O app abre

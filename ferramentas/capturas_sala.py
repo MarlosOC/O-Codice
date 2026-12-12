@@ -5,9 +5,12 @@
 APPDATA temporário com os dados de exemplo da sala no formato do app (ferramentas/exemplo_da_sala.py):
 os dados reais nunca são tocados. A sala lê os dados pela ponte, como no uso de verdade.
 
-- modo "eras" (as oito eras do exemplo): a estante, um livro aberto com a folha do capítulo, o
-  menu de pausa e as Configurações, a busca (Ctrl+K), o baú, o Acervo, o mapa sobre a mesa, o
-  Observatório e uma inscrição nova (gravada pelo app) aparecendo na estante sem recarregar;
+- modo "eras" (as oito eras do exemplo): a estante, a etiqueta de um objeto (o baú, com o mouse
+  em cima), um livro aberto com a folha do capítulo, o menu de pausa (e Configurações, Ajuda e a
+  confirmação de Sair com alterações pendentes), a busca (Ctrl+K), o baú, o Acervo, o mapa sobre
+  a mesa, o Observatório (com os laços sugeridos, se houver) e uma inscrição nova (gravada pelo
+  app) aparecendo na estante sem recarregar. Confere também se o backdrop-filter (o vidro
+  desfocado dos painéis) funciona no QtWebEngine: a busca é fotografada com e sem ele;
 - modo "uma-era" (787 inscrições sem eras, como os dados reais de hoje): a estante e o Observatório.
 """
 
@@ -81,6 +84,15 @@ def main():
     def biblioteca():
         depois(1500, lambda: (foto("1-biblioteca"), seguir()))
 
+    # ---- a etiqueta de um objeto: o mouse sobre o baú
+    def etiqueta():
+        s.pagina.runJavaScript("""(() => {
+            const [x, y] = window.__sala.naTela(window.__sala.pontoDe('bau'));
+            const c = document.querySelector('#palco canvas');
+            c.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' }));
+        })()""")
+        depois(900, lambda: (foto("1b-etiqueta-bau"), seguir()))
+
     # ---- livro aberto e a folha do capítulo
     def livro():
         s.pagina.runJavaScript("window.__sala.interacoes.leitura.abrir('2-local-1')")
@@ -105,6 +117,51 @@ def main():
     pausa = camada("3-pausa", "window.__sala.camadas.pausa.abrir()", "window.__sala.camadas.pausa.fechar()")
     configuracoes = camada("3b-configuracoes", "window.__sala.camadas.pausa.abrir(); window.__sala.camadas.pausa.mostrar('configuracoes')",
                            "window.__sala.camadas.pausa.fechar()", 1200)
+    ajuda = camada("3h-ajuda", "window.__sala.camadas.pausa.abrir(); window.__sala.camadas.pausa.mostrar('ajuda')",
+                   "window.__sala.camadas.pausa.fechar()")
+
+    # Sair com algo escrito e não confirmado: a confirmação (Cancelar fecha a pergunta)
+    def sair_pendente():
+        s.pagina.runJavaScript("window.__sala.interacoes.temPendencias = () => true; window.__sala.camadas.pausa.abrir();"
+                               " [...document.querySelectorAll('.arc-item-menu')].at(-1).click()")
+        depois(900, lambda: (foto("3i-sair-pendente"), s.pagina.runJavaScript(
+            "document.querySelector('.arc-dialogo .arc-botao').click(); window.__sala.camadas.pausa.fechar()"), depois(500, seguir)))
+
+    # o vidro (backdrop-filter) funciona? a busca com e sem ele, e a diferença atrás do painel
+    def vidro():
+        s.pagina.runJavaScript("window.__sala.interacoes.busca.abrir(); window.__sala.interacoes.busca.digitar('har');"
+                               " JSON.stringify({ suporta: CSS.supports('backdrop-filter', 'blur(14px)'),"
+                               " valor: getComputedStyle(document.querySelector('.busca')).backdropFilter })",
+                               0, lambda r: print("backdrop-filter:", r))
+        depois(900, vidro_sem)
+
+    def vidro_sem():
+        com = j.grab().toImage()
+        s.pagina.runJavaScript("document.documentElement.style.setProperty('--arc-desfoque', 'none')")
+        depois(600, lambda: vidro_comparar(com))
+
+    def vidro_comparar(com):
+        sem = j.grab().toImage()
+        sem.save(os.path.join(args.saida, f"{prefixo}-3c-busca-sem-vidro.png"))
+        # a diferença média (0–255) dentro do painel da busca: perto de 0 = o filtro não age
+        s.pagina.runJavaScript("JSON.stringify((() => { const r = document.querySelector('.busca').getBoundingClientRect();"
+                               " return [r.left, r.top, r.width, r.height, devicePixelRatio]; })())", 0,
+                               lambda r: (comparar(com, sem, r), s.pagina.runJavaScript(
+                                   "document.documentElement.style.removeProperty('--arc-desfoque');"
+                                   " window.__sala.interacoes.busca.fechar()"), depois(500, seguir)))
+
+    def comparar(a, b, r):
+        import json
+        x, y, w, h, dpr = json.loads(r)
+        dy = j.height() - s.vista.height()    # a vista começa abaixo de nada (sem menus): 0
+        soma = n = 0
+        for py in range(int(y * dpr) + 4, int((y + h) * dpr) - 4, 6):
+            for px in range(int(x * dpr) + 4, int((x + w) * dpr) - 4, 6):
+                ca, cb = a.pixelColor(px, py + dy), b.pixelColor(px, py + dy)
+                soma += abs(ca.red() - cb.red()) + abs(ca.green() - cb.green()) + abs(ca.blue() - cb.blue())
+                n += 3
+        print(f"vidro: diferença média atrás da busca com e sem backdrop-filter = {soma / max(n, 1):.2f}")
+
     busca = camada("3c-busca", "window.__sala.interacoes.busca.abrir(); (() => { const c = document.querySelector('.busca-campo');"
                    " c.value = 'har'; c.dispatchEvent(new Event('input')); })()", "window.__sala.interacoes.busca.fechar()")
     bau = camada("3d-bau", "window.__sala.interacoes.irAoObjeto('bau'); setTimeout(() => window.__sala.camadas.bau.abrir(), 1000)",
@@ -147,7 +204,8 @@ def main():
         depois(2500, lambda: (foto("4-sincronia-volume-novo"), seguir()))
 
     if args.modo == "eras":
-        passos += [biblioteca, livro, pausa, configuracoes, busca, bau, acervo, mapa, observatorio, sincronia]
+        passos += [biblioteca, etiqueta, livro, pausa, configuracoes, ajuda, sair_pendente, busca, vidro, bau, acervo, mapa,
+                   observatorio, sincronia]
     else:
         passos += [biblioteca, observatorio]
     esperar("window.__sala?.pronta", seguir)

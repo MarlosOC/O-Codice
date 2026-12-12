@@ -468,9 +468,9 @@ const cenas = {
       // 1ª: muda o tipo e confirma; 2ª: confirma; 3ª: recusa; depois, "decidir depois"
       await pagina.selectOption('.obs-pend-tipo', 'aliado');
       await pagina.waitForTimeout(900);
-      await pagina.click('.obs-pend-botao.confirmar');
+      await pagina.click('.obs-pend-botao.aprovar');
       await pagina.waitForTimeout(1800);
-      await pagina.click('.obs-pend-botao.confirmar');
+      await pagina.click('.obs-pend-botao.aprovar');
       await pagina.waitForTimeout(1800);
       await pagina.click('.obs-pend-botao.recusar');
       await pagina.waitForTimeout(1500);

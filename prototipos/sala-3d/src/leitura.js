@@ -12,6 +12,7 @@ import { criarLivroAberto } from './livro-aberto.js';
 import { criarImpressor } from './paginas.js';
 import { duplaDeParada, ultimaDupla, duplaDaPagina } from './paginacao.js';
 import { criarEscrita } from './escrever.js';
+import { barraDoLivro, botao as botaoDoKit } from './ui/componentes.js';
 import { TEMA, romano } from './acervo.js';
 
 const suave = (t) => t * t * (3 - 2 * t);
@@ -45,25 +46,22 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
   // ---------------------------------------------------------------- barra de botões
   const barra = el('div', 'leitura-barra');
   const titulo = el('div', 'leitura-titulo');
-  const botoes = el('div', 'leitura-botoes');
-  const mk = (rotulo, dica, fn, classe = '') => {
-    const b = el('button', `leitura-botao ${classe}`, rotulo);
-    b.title = dica;
-    b.addEventListener('click', fn);
-    return b;
-  };
-  const bPrimeira = mk('⏮', 'Primeira página (Home)', () => api.primeira());
-  const bAnterior = mk('◀ Anterior', 'Página anterior (←)', () => api.anterior());
-  const indicador = el('span', 'leitura-paginas', '');
-  const bProxima = mk('Próxima ▶', 'Próxima página (→)', () => api.proxima());
-  const bUltima = mk('⏭', 'Última página escrita (End)', () => api.ultima());
-  const bFolha = mk('Folha', 'Outros nomes, tags, sessões, laços (e a folha de personagem) dos capítulos destas páginas', () => abrirFolha(), 'folha');
-  const bConfirmar = mk('Confirmar', 'Guardar o que foi escrito e corrigido', () => api.confirmar(), 'confirmar');
+  // a BarraDoLivro do kit: navegação, losango, De perto e Folha, Sair e Confirmar alterações
+  const bPerto = botaoDoKit('De perto', () => api.alternarPerto(), { variante: 'leve', dica: 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)' });
+  const bFolha = botaoDoKit('Folha', () => abrirFolha(), { variante: 'leve', dica: 'Outros nomes, tags, sessões, laços (e a folha de personagem) dos capítulos destas páginas' });
+  const kit = barraDoLivro({
+    primeira: () => api.primeira(),
+    anterior: () => api.anterior(),
+    proxima: () => api.proxima(),
+    ultima: () => api.ultima(),
+    sair: () => api.sair(),
+    confirmar: () => api.confirmar(),
+    extras: [bPerto, bFolha],
+  });
+  const { primeira: bPrimeira, anterior: bAnterior, indicador, proxima: bProxima, ultima: bUltima, sair: bSair, confirmar: bConfirmar } = kit;
+  const botoes = kit.elemento;
   bConfirmar.disabled = true;
   const estado = el('span', 'leitura-estado', '');
-  const bSair = mk('Sair', 'Fechar o livro e devolvê-lo à estante (Esc)', () => api.sair(), 'sair');
-  const bPerto = mk('De perto', 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)', () => api.alternarPerto(), 'perto');
-  botoes.append(bPrimeira, bAnterior, indicador, bProxima, bUltima, el('span', 'leitura-sep'), bPerto, bFolha, el('span', 'leitura-sep'), bConfirmar, bSair);
   const topo = el('div', 'leitura-topo');
   topo.append(titulo, estado);
   barra.append(topo, botoes);
@@ -135,7 +133,8 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     const d = s.aberto.dupla;
     const escritas = s.paginacao.escritas;
     const e = 2 * d, dd = 2 * d + 1;
-    indicador.textContent = d === 0 ? `Página 1 de ${escritas}` : `Páginas ${e} e ${dd} de ${escritas}`;
+    const r = (n) => (n > 0 ? romano(n).toLowerCase() : String(n));
+    indicador.textContent = d === 0 || e >= escritas ? `página ${r(d === 0 ? 1 : e)} de ${r(escritas)}` : `páginas ${r(e)} e ${r(dd)} de ${r(escritas)}`;
     const ocupado = s.fase !== 'lendo';
     bPrimeira.disabled = bAnterior.disabled = ocupado || d === 0;
     bProxima.disabled = ocupado || d >= ultimaDupla(escritas);
@@ -143,7 +142,7 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
     bSair.disabled = ocupado;
     bFolha.disabled = ocupado || !capitulosDaDupla().length;
     bPerto.disabled = s.fase !== 'lendo' && s.fase !== 'virando';
-    bPerto.textContent = s.perto ? 'Livro inteiro' : 'De perto';
+    bPerto.querySelector('.arc-botao-texto').textContent = s.perto ? 'Livro inteiro' : 'De perto';
     bPerto.title = s.perto ? 'Voltar a ver as duas páginas inteiras (Z ou Esc)' : 'Ver o livro de cima: a roda aproxima, arrastar move a vista (Z)';
     const pendente = escrita.temPendencias();
     bConfirmar.disabled = ocupado || !pendente;
@@ -561,6 +560,8 @@ export function criarLeitura({ cena, cam, livros, pos, renderer, eras, guardarEs
       if (podeMexer()) zoomPerto(deltaY, x, y);
     },
     atualizar,
+    /** há algo escrito ou corrigido e ainda não confirmado */
+    temPendencias: () => escrita.temPendencias(),
     get ativa() {
       return !!s;
     },

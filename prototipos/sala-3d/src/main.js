@@ -158,8 +158,15 @@ if (porSoftware) setTimeout(() => aviso('Sem aceleração de vídeo: a sala usa 
 const pausa = criarPausa({
   qualidade,
   aviso,
-  aoAbrir: () => interacoes.pausar(true),
-  aoFechar: () => interacoes.pausar(false),
+  aoAbrir: () => {
+    interacoes.pausar(true);
+    definirPausa(true);
+  },
+  aoFechar: () => {
+    definirPausa(false);
+    interacoes.pausar(false);
+  },
+  temPendencias: () => interacoes.temPendencias(),
 });
 const bau = criarBau({ aviso, aoFechar: () => interacoes.voltarDoObjeto() });
 const acervo = criarAcervo({ aviso, aoFechar: () => interacoes.voltarDoObjeto() });
@@ -313,9 +320,24 @@ function avisarApp() {
   });
 }
 
-// pausa quando a janela fica oculta
+// pausa quando a janela fica oculta; com o menu de pausa aberto (a sala desfocada e escura
+// por trás), cai para poucos quadros por segundo: a placa de vídeo descansa, e a cena continua
+// desenhada se a janela mudar de tamanho
+const QUADROS_NA_PAUSA = 4; // por segundo
+let emPausa = false;
+let relogioDaPausa = null;
 function rodando(sim) {
-  renderer.setAnimationLoop(sim ? quadro : null);
+  clearInterval(relogioDaPausa);
+  relogioDaPausa = null;
+  if (sim && emPausa) {
+    renderer.setAnimationLoop(null);
+    relogioDaPausa = setInterval(() => quadro(performance.now()), 1000 / QUADROS_NA_PAUSA);
+  } else renderer.setAnimationLoop(sim ? quadro : null);
+}
+function definirPausa(v) {
+  emPausa = v;
+  document.body.classList.toggle('em-pausa', v);
+  rodando(!document.hidden);
 }
 document.addEventListener('visibilitychange', () => rodando(!document.hidden));
 rodando(!document.hidden);

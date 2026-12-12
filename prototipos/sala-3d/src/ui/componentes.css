@@ -1,0 +1,408 @@
+/* Kit "Arcano Luminoso": os componentes (ui/componentes.js). Só variáveis de tema-arcano.css. */
+
+/* cursores: a adaga de serpente (assets/cursor-adaga); a de olhos acesos sobre o que se clica */
+.arc-botao,
+.arc-item-menu,
+.arc-clicavel {
+  cursor: url('../../assets/cursor-adaga/cursor-adaga-hover-48.png') 1 1, pointer;
+  cursor: -webkit-image-set(url('../../assets/cursor-adaga/cursor-adaga-hover-48.png') 1x, url('../../assets/cursor-adaga/cursor-adaga-hover-96.png') 2x) 1 1, pointer;
+}
+
+/* ---------------------------------------------------------------- categorias */
+.cat-personagem { --cat: var(--arc-cat-personagem); }
+.cat-jogador { --cat: var(--arc-cat-jogador); }
+.cat-local { --cat: var(--arc-cat-local); }
+.cat-evento { --cat: var(--arc-cat-evento); }
+.cat-faccao { --cat: var(--arc-cat-faccao); }
+.cat-item { --cat: var(--arc-cat-item); }
+.cat-lore { --cat: var(--arc-cat-lore); }
+.cat-nenhuma { --cat: var(--arc-secundario); }
+.cor-cat { color: var(--cat, var(--arc-texto)); }
+
+/* ---------------------------------------------------------------- painel de vidro */
+.arc-painel {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--arc-vidro);
+  -webkit-backdrop-filter: var(--arc-desfoque);
+  backdrop-filter: var(--arc-desfoque);
+  border-radius: var(--arc-raio);
+  box-shadow: inset 0 0 0 1px var(--arc-contorno), var(--arc-sombra);
+  color: var(--arc-texto);
+  font-family: var(--arc-fonte-texto);
+}
+/* com filetes: espaço para o ornamento, que cavalga o contorno */
+.arc-ornado {
+  margin-top: 9px;
+  margin-bottom: 9px;
+}
+.arc-filete {
+  position: absolute;
+  left: 50%;
+  width: min(78%, 420px);
+  height: 18px;
+  transform: translateX(-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.arc-filete-topo {
+  top: -9px;
+}
+.arc-filete-base {
+  bottom: -9px;
+}
+.arc-filete-linha {
+  stroke: var(--arc-ouro);
+  stroke-width: 1;
+}
+.arc-filete-ponto {
+  fill: var(--arc-ouro);
+}
+.arc-filete-losango {
+  fill: var(--arc-vidro-denso);
+  stroke: var(--arc-ouro);
+  stroke-width: 1;
+}
+.arc-filete-runa {
+  fill: var(--arc-ciano);
+  filter: drop-shadow(0 0 3px var(--arc-ciano-brilho));
+}
+
+/* ---------------------------------------------------------------- ItemDeMenu */
+.arc-item-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--arc-texto);
+  font: 500 15px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+}
+.arc-item-texto {
+  /* o espaçamento das letras também sobra à direita: compensa para centrar */
+  margin-right: calc(-1 * var(--arc-espaco-rotulo));
+  transition: color var(--arc-rapido), text-shadow var(--arc-rapido);
+}
+.arc-item-lado {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 1px;
+  background: var(--arc-ouro);
+  opacity: 0.55;
+  transition: width var(--arc-entrada) ease-out, opacity var(--arc-rapido), background var(--arc-rapido), box-shadow var(--arc-rapido);
+}
+.arc-item-lado.esquerda {
+  background: linear-gradient(90deg, var(--arc-ouro), var(--arc-ouro));
+}
+.arc-item-runa {
+  position: absolute;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  background: var(--arc-ciano);
+  box-shadow: var(--arc-brilho-ciano);
+  transform: rotate(45deg) scale(0.4);
+  opacity: 0;
+  transition: opacity var(--arc-rapido), transform var(--arc-rapido);
+}
+.arc-item-lado.esquerda .arc-item-runa {
+  left: -8px;
+}
+.arc-item-lado.direita .arc-item-runa {
+  right: -8px;
+}
+.arc-item-menu:is(:hover, :focus-visible) .arc-item-texto {
+  color: var(--arc-titulo);
+  text-shadow: 0 0 10px var(--arc-ciano-brilho), 0 0 2px var(--arc-ciano);
+}
+.arc-item-menu:is(:hover, :focus-visible) .arc-item-lado {
+  width: 56px;
+  opacity: 1;
+  box-shadow: 0 0 6px var(--arc-ciano-veu-forte);
+}
+.arc-item-menu:is(:hover, :focus-visible) .arc-item-lado.esquerda {
+  background: linear-gradient(90deg, var(--arc-ciano), var(--arc-ouro));
+}
+.arc-item-menu:is(:hover, :focus-visible) .arc-item-lado.direita {
+  background: linear-gradient(90deg, var(--arc-ouro), var(--arc-ciano));
+}
+.arc-item-menu:is(:hover, :focus-visible) .arc-item-runa {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+/* ao pressionar: um pulso de luz mais forte */
+.arc-item-menu:active .arc-item-texto {
+  color: var(--arc-titulo);
+  text-shadow: var(--arc-brilho-ciano-forte);
+}
+.arc-item-menu:active .arc-item-runa {
+  box-shadow: var(--arc-brilho-ciano-forte);
+  transform: rotate(45deg) scale(1.35);
+}
+.arc-item-menu:disabled {
+  color: var(--arc-desativado);
+  cursor: default;
+}
+.arc-item-menu:disabled .arc-item-lado {
+  opacity: 0.25;
+}
+
+/* ---------------------------------------------------------------- Botao */
+.arc-botao {
+  --linha: var(--arc-contorno);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 18px;
+  white-space: nowrap;
+  color: var(--arc-texto);
+  font: 600 12px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  background: var(--arc-vidro-botao);
+  border: 1px solid var(--arc-ouro);
+  border-radius: var(--arc-raio);
+  outline: none;
+  /* a borda dupla: 1px de borda + um contorno interno a 4px */
+  box-shadow: inset 0 0 0 3px var(--arc-vidro-botao), inset 0 0 0 4px var(--linha);
+  transition: border-color var(--arc-rapido), box-shadow var(--arc-rapido), color var(--arc-rapido), background var(--arc-rapido);
+}
+.arc-botao-texto {
+  margin-right: -0.2em;
+}
+.arc-botao:is(:hover, :focus-visible):not(:disabled) {
+  --linha: var(--arc-ciano-veu-forte);
+  color: var(--arc-titulo);
+  border-color: var(--arc-ciano);
+  box-shadow: inset 0 0 0 3px var(--arc-vidro-botao), inset 0 0 0 4px var(--linha), var(--arc-brilho-ciano);
+  text-shadow: 0 0 8px var(--arc-ciano-brilho);
+}
+.arc-botao:active:not(:disabled) {
+  background: var(--arc-ciano-fundo);
+  border-color: var(--arc-ciano);
+  box-shadow: inset 0 0 0 3px var(--arc-ciano-fundo), inset 0 0 0 4px var(--arc-ciano-veu-forte), var(--arc-brilho-ciano-forte);
+}
+.arc-botao:disabled {
+  color: var(--arc-desativado);
+  border-color: var(--arc-desativado);
+  --linha: transparent;
+  text-shadow: none;
+  cursor: default;
+  opacity: 0.75;
+}
+/* selecionado (níveis de qualidade, a era da Teia) */
+.arc-botao.ativo {
+  --linha: var(--arc-ciano-veu-forte);
+  color: var(--arc-titulo);
+  border-color: var(--arc-ciano);
+}
+
+/* principal: ouro */
+.arc-botao.principal {
+  --linha: var(--arc-principal-linha);
+  color: var(--arc-principal-texto);
+  background: linear-gradient(180deg, var(--arc-principal-topo), var(--arc-principal-base));
+  border-color: var(--arc-ouro-claro);
+  box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px var(--linha), var(--arc-brilho-ouro);
+}
+.arc-botao.principal:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--arc-principal-texto);
+  text-shadow: none;
+  border-color: var(--arc-ciano);
+  box-shadow: inset 0 0 0 4px var(--arc-principal-linha), var(--arc-brilho-ouro), var(--arc-brilho-ciano);
+}
+.arc-botao.principal:active:not(:disabled) {
+  background: linear-gradient(180deg, var(--arc-principal-base), var(--arc-principal-topo));
+  box-shadow: inset 0 0 0 4px var(--arc-principal-linha), var(--arc-brilho-ciano-forte);
+}
+.arc-botao.principal:disabled {
+  color: var(--arc-principal-texto);
+  background: linear-gradient(180deg, var(--arc-principal-topo), var(--arc-principal-base));
+  border-color: var(--arc-ouro);
+  box-shadow: none;
+  opacity: 0.32;
+}
+
+/* leve: sem o contorno interno (ações secundárias dentro das folhas) */
+.arc-botao.leve {
+  --linha: transparent;
+  min-height: 30px;
+  padding: 5px 12px;
+  background: transparent;
+  border-color: var(--arc-contorno);
+}
+/* perigo: excluir, restaurar por cima */
+.arc-botao.perigo {
+  color: var(--arc-erro);
+  border-color: var(--arc-erro);
+}
+
+/* ícone: redondo, 44 px */
+.arc-botao.icone {
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+.arc-botao.icone.pequeno {
+  width: 32px;
+  height: 32px;
+}
+.arc-icone {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.arc-botao.icone.pequeno .arc-icone {
+  width: 14px;
+  height: 14px;
+}
+/* símbolo de uma letra (◀ ▶ − + ▲ ▼ ×) nos botões das folhas */
+.arc-botao.simbolo {
+  min-width: 34px;
+  padding-left: 8px;
+  padding-right: 8px;
+  letter-spacing: 0;
+}
+.arc-botao.simbolo .arc-botao-texto {
+  margin-right: 0;
+}
+
+/* separador de losango */
+.arc-losango {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 10px;
+  border: 1px solid var(--arc-ouro);
+  background: var(--arc-ciano);
+  box-shadow: 0 0 6px var(--arc-ciano-brilho);
+  transform: rotate(45deg);
+}
+
+/* ---------------------------------------------------------------- campos */
+.arc-campo {
+  box-sizing: border-box;
+  padding: 5px 4px 4px;
+  color: var(--arc-titulo);
+  font: 18px/1.3 var(--arc-fonte-texto);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--arc-contorno);
+  border-radius: 0;
+  outline: none;
+  transition: border-color var(--arc-rapido), box-shadow var(--arc-rapido);
+}
+.arc-campo::placeholder {
+  color: var(--arc-secundario);
+  font-style: italic;
+  opacity: 0.75;
+}
+.arc-campo:focus {
+  border-bottom-color: var(--arc-ciano);
+  box-shadow: 0 6px 10px -8px var(--arc-ciano-brilho);
+}
+
+/* ---------------------------------------------------------------- DialogoDeConfirmacao */
+.arc-dialogo-fundo {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--arc-veu-folha);
+  opacity: 0;
+  transition: opacity var(--arc-entrada);
+  z-index: 60;
+}
+.arc-dialogo-fundo.aberto {
+  opacity: 1;
+}
+.arc-dialogo {
+  width: min(480px, 86vw);
+  padding: 26px 30px 22px;
+  transform: translateY(var(--arc-subida));
+  transition: transform var(--arc-entrada) ease-out;
+}
+.arc-dialogo-fundo.aberto .arc-dialogo {
+  transform: none;
+}
+.arc-dialogo-titulo {
+  margin-bottom: 8px;
+  text-align: center;
+  color: var(--arc-ouro-claro);
+  font: 600 12px/1.2 var(--arc-fonte-rotulo);
+  letter-spacing: var(--arc-espaco-rotulo);
+  text-transform: uppercase;
+}
+.arc-dialogo-frase {
+  margin: 0 0 12px;
+  text-align: center;
+  color: var(--arc-titulo);
+  font: italic 21px/1.35 var(--arc-fonte-texto);
+}
+.arc-dialogo-itens {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.arc-dialogo-item {
+  padding: 8px 4px;
+  border-top: 1px solid var(--arc-contorno-fraco);
+  color: var(--arc-texto);
+  font: 18px/1.35 var(--arc-fonte-texto);
+}
+.arc-dialogo-item:last-child {
+  border-bottom: 1px solid var(--arc-contorno-fraco);
+}
+.arc-dialogo-botoes {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+/* ---------------------------------------------------------------- BarraDoLivro */
+.arc-barra-livro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.arc-paginas {
+  min-width: 170px;
+  padding: 0 8px;
+  text-align: center;
+  color: var(--arc-texto);
+  font: italic 19px/1 var(--arc-fonte-texto);
+}
+
+/* ---------------------------------------------------------------- movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .arc-item-lado,
+  .arc-item-runa,
+  .arc-botao,
+  .arc-dialogo,
+  .arc-dialogo-fundo {
+    transition: none;
+  }
+}
