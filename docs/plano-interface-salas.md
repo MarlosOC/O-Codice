@@ -18,7 +18,7 @@ entrada sai.
 
 - **Fase 0 (inventário): feita.** As 10 decisões abaixo foram aprovadas como recomendadas.
 - **Fase 1 (troca da interface): aprovada** (com o kit Arcano Luminoso e o menu de pausa).
-- **Fase 2 (tela de abertura): feita**, esperando aprovação. Vídeo em
+- **Fase 2 (tela de abertura): aprovada**, para refinar mais adiante. Vídeo em
   `prototipos/sala-3d/capturas/abertura.mp4` (e `.gif`); o que mudou está no CHANGELOG
   (`prototipos/sala-3d/CHANGELOG.md`).
 
