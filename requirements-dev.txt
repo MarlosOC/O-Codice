@@ -1,5 +1,4 @@
 -r requirements.txt
-moderngl>=5.12         # só a Teia antiga (legacy/interface_qt), fora do .exe
 Pillow>=12.0
 pytest>=9.0
 pyinstaller>=6.22

@@ -9,10 +9,10 @@ RAIZ = os.path.abspath(os.path.join(SPECPATH, ".."))
 # Módulos Python que o app não usa (o PyInstaller às vezes os puxa por tabela).
 # A sala (QtWebEngine) precisa do QtNetwork, do QtQml, do QtQuick e do QtQuickWidgets: eles
 # ficam. A rede de verdade continua trancada (codice/sala/web.py, TRANCAS_DE_REDE).
-# A Teia antiga (moderngl, QOpenGLWidget) ficou em legacy/: nada de OpenGL do Python no .exe.
+# Nada de OpenGL do Python no .exe (a Teia mora na sala, em JavaScript).
 EXCLUIR_MODULOS = [
     "tkinter", "unittest", "pydoc", "doctest", "pytest", "PIL",
-    "moderngl", "glcontext", "PySide6.QtOpenGLWidgets",
+    "PySide6.QtOpenGLWidgets",
     "ssl", "_ssl", "_hashlib",   # sem internet nem criptografia: poupa a libcrypto/libssl (~6 MB)
     "PySide6.QtWebEngineQuick",  # a sala usa o QWebEngineView (widgets), não o de QML
     "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtXml", "PySide6.QtDBus", "PySide6.QtConcurrent",

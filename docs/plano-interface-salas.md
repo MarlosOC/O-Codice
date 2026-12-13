@@ -25,6 +25,8 @@ entrada sai.
   .exe novo (179,6 MB), autoteste com PDFs e mapa de exemplo e, depois, com uma cópia dos dados
   reais (sem erros de JavaScript; o JSON não muda). A sala fica pronta em ~4–5 s (~6,8 s na
   primeira vez, com o perfil vazio). A branch foi juntada à `main`.
+- **A versão antiga aposentada (13/12/2026):** `legacy/` e o .exe antigo saíram do projeto
+  (zip em `Documentos\Codice-backups\codice-legado-2026-12-13.zip`; continuam no histórico do git).
 
 ## Fase 0: inventário
 

@@ -33,7 +33,7 @@ winget install --id Git.Git -e
 winget install --id Python.Python.3.12 -e
 ```
 
-- O **Python tem que ser o 3.12** (o moderngl, usado nos testes da Teia antiga, ainda não tem versão para o 3.14).
+- O **Python tem que ser o 3.12** (é a versão testada).
 - Feche e abra o PowerShell de novo depois de instalar, para ele achar o `git` e o `py`.
 - Confira: `py -3.12 --version` deve mostrar `Python 3.12.x`.
 
@@ -200,5 +200,4 @@ arquitetura e as regras (inclusive: testes nunca com os dados reais). Comandos �
 .venv\Scripts\python -m pytest        # rodar os testes
 ```
 
-Documentos de referência: `docs\especificacao-estetica.md`, `docs\especificacao-conexoes.md`,
-`LEIA-ME-EXE.txt`.
+Documentos de referência: `docs\especificacao-estetica.md`, `docs\especificacao-conexoes.md`.

@@ -109,45 +109,28 @@ const raizApp = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const python = join(raizApp, '.venv', 'Scripts', 'python.exe');
 const temPython = existsSync(python) && existsSync(join(raizApp, 'codice', 'deteccao.py'));
 
-test('paridade com o app (Python): arestas, tipos e passos da física', { skip: !temPython && 'sem o .venv do app' }, () => {
+// (a física não tem mais par em Python: a Teia do app é só esta, em JavaScript)
+test('paridade com o app (Python): arestas e tipos', { skip: !temPython && 'sem o .venv do app' }, () => {
   const dados = gerarCampanha({ n: 120, semente: 7 });
-  let s = 42;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const ids = dados.entries.map((e) => e.id);
   const ar = arestasDaTeia(dados.entries);
-  const pos0 = ids.flatMap(() => posicaoInicial(rnd));
-  const indice = new Map(ids.map((id, k) => [id, k]));
-  const pares = ar.map((x) => [indice.get(x.a), indice.get(x.b)]);
 
   const pasta = mkdtempSync(join(tmpdir(), 'teia-paridade-'));
   try {
-    writeFileSync(join(pasta, 'entrada.json'), JSON.stringify({ dados, pos0, pares }));
+    writeFileSync(join(pasta, 'entrada.json'), JSON.stringify({ dados }));
     const script = `
 import json, sys
-import numpy as np
 sys.path.insert(0, sys.argv[1])
-sys.path.append(sys.argv[1] + '/legacy')  # (no fim: legacy/codice.py não pode esconder o pacote) a física da Teia antiga (Qt), guardada em legacy/
 from codice import deteccao
-from interface_qt.teia import fisica
 ent = json.load(open(sys.argv[2], encoding='utf-8'))
 edges, types = deteccao.graph_edges(ent['dados']['entries'])
-pos = np.array(ent['pos0'], dtype=np.float64).reshape(-1, 3)
-arestas = np.array(ent['pares'], dtype=np.int64).reshape(-1, 2)
-for _ in range(25):
-    pos = fisica.passo(pos, arestas)
-json.dump({'arestas': [[a, b, types[(a, b)]] for a, b in edges], 'pos': pos.reshape(-1).tolist()},
-          open(sys.argv[3], 'w', encoding='utf-8'))
+json.dump({'arestas': [[a, b, types[(a, b)]] for a, b in edges]}, open(sys.argv[3], 'w', encoding='utf-8'))
 `;
     writeFileSync(join(pasta, 'paridade.py'), script);
     const r = spawnSync(python, ['-I', join(pasta, 'paridade.py'), raizApp, join(pasta, 'entrada.json'), join(pasta, 'saida.json')], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     const py = JSON.parse(readFileSync(join(pasta, 'saida.json'), 'utf8'));
+    assert.ok(ar.length > 100);
     assert.deepEqual(ar.map((x) => [x.a, x.b, x.tipo]), py.arestas);
-    const pos = new Float64Array(pos0);
-    const lacos = new Int32Array(pares.flat());
-    for (let k = 0; k < 25; k++) passo(pos, lacos);
-    const erro = Math.max(...py.pos.map((v, i) => Math.abs(v - pos[i])));
-    assert.ok(erro < 1e-6, `diferença máxima ${erro}`);
   } finally {
     rmSync(pasta, { recursive: true, force: true });
   }

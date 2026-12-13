@@ -1,8 +1,7 @@
 @echo off
 REM Gera o executavel do Codice da Campanha: dist\CodiceDaCampanha.exe (arquivo unico).
 REM Rode este arquivo no Windows, na pasta do projeto. Precisa do Python 3.12 instalado
-REM (o moderngl da Teia antiga, usado nos testes de legacy\, ainda nao tem pacote para o 3.14)
-REM e do Node.js (gera a sala 3D, a interface do app, em assets\sala).
+REM (a versao testada) e do Node.js (gera a sala 3D, a interface do app, em assets\sala).
 
 cd /d "%~dp0"
 

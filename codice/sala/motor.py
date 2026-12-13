@@ -61,8 +61,8 @@ def preparar_antes_do_qapp():
     QWebEngineUrlScheme.registerScheme(esquema)
     # Contextos compartilhados e o Qt Quick (que o QWebEngineView usa por dentro) em OpenGL.
     # Veio do tempo em que a Teia antiga (QOpenGLWidget) dividia a janela com a sala (sem isso,
-    # a página ficava com innerWidth 0); continua por ser a configuração medida e testada, e
-    # porque a interface antiga (legacy/interface_qt) ainda abre a Teia com o mesmo app.
+    # a página ficava com innerWidth 0); continua por ser a configuração medida e testada
+    # (mudar exige testar de novo a sala e o mapa).
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)

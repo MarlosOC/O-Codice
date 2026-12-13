@@ -1,5 +1,15 @@
 # Sala 3D — o que mudou
 
+## A versão antiga aposentada (13/12/2026)
+
+- Saíram do projeto: `legacy/` (o app Tkinter e a interface Qt de abas, com os testes),
+  `tests/test_paridade_legado.py`, o .exe antigo, o `build/` dele e o `LEIA-ME-EXE.txt`. Tudo
+  num zip em `Documentos\Codice-backups\codice-legado-2026-12-13.zip` e no histórico do git.
+- O `moderngl` saiu do `requirements-dev.txt`.
+- `tests/teia.test.mjs` compara com o Python só as arestas e os tipos: a física da Teia é só a
+  do JavaScript.
+- O .exe do dia a dia é `dist\Códex.exe`, com atalhos na Área de Trabalho e no Menu Iniciar.
+
 ## Fechamento da interface só com as salas (branch `interface-salas` → `main`)
 
 - Conferido no .exe novo: autoteste com dados, PDFs e mapa de exemplo e com uma cópia dos dados

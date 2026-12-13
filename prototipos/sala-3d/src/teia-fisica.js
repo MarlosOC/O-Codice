@@ -1,7 +1,7 @@
-// Física da constelação: porte de codice/teia/fisica.py do app, com as mesmas constantes
-// (repulsão entre todos os nós, molas nos laços, puxão para o centro, força e posição
-// limitadas). Unidades do app (um laço "ideal" mede 150); constelacao.js converte para metros.
-// Lógica pura, sem three.js: tests/teia-paridade.test.mjs compara com o Python do app.
+// Física da constelação (nasceu como porte da física da Teia em Python, já aposentada):
+// repulsão entre todos os nós, molas nos laços, puxão para o centro, força e posição
+// limitadas. Unidades: um laço "ideal" mede 150; constelacao.js converte para metros.
+// Lógica pura, sem three.js: testada em tests/teia.test.mjs.
 
 export const FISICA = {
   repulsao: 70000.0,

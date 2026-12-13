@@ -6,27 +6,25 @@ uma sala 3D (a biblioteca e o Observatório), num QtWebEngine.
 Distribuído como um único .exe (PyInstaller, `--onefile --noconsole`).
 
 ## Histórico
-A interface foi migrada de Tkinter para Qt (PySide6) na branch `migracao-qt`. O app Tkinter
-fica em `legacy/codice.py`, só como referência de comportamento: `tests/test_paridade_legado.py`
-compara a lógica nova com a dele.
+A interface foi migrada de Tkinter para Qt (PySide6) na branch `migracao-qt`. Em dezembro de 2026
+(branch `interface-salas`, plano em `docs/plano-interface-salas.md`) a interface Qt de barra
+lateral e abas (Tomo, ficha, editor, Teia em OpenGL, Biblioteca, Oráculo) foi trocada pelas
+salas 3D. O Oráculo está pausado: o código fica em `codice/oraculo/`, fora da interface.
 
-Em dezembro de 2026 (branch `interface-salas`, plano em `docs/plano-interface-salas.md`) a
-interface Qt de barra lateral e abas (Tomo, ficha, editor, Teia em OpenGL, Biblioteca, Oráculo)
-foi trocada pelas salas 3D. O código dela está em `legacy/interface_qt/` (com os testes; rode à
-parte: `pytest legacy\interface_qt\tests`), só como referência. O Oráculo está pausado: o
-código fica em `codice/oraculo/`, fora da interface.
+A versão antiga (o app Tkinter, a interface Qt de abas, o .exe antigo) foi aposentada em
+13/12/2026 (commit "remove versão legada"). Ela continua no histórico do git e num zip em
+`Documentos\Codice-backups\codice-legado-2026-12-13.zip` (no computador do usuário).
 
 Especificações de referência (escritas para Tkinter; vale a intenção):
 - `docs/especificacao-estetica.md` — couro + pergaminho, fontes Cinzel / IM Fell English, textos temáticos.
 - `docs/especificacao-conexoes.md` — tipos de relação, laços nos dois lados, laços sugeridos.
 
 ## Ambiente
-- Python 3.12 num venv local: `.venv` (o moderngl da Teia antiga não tem wheel para 3.14).
+- Python 3.12 num venv local: `.venv` (a versão testada).
   Criar: `py -3.12 -m venv .venv` e `.venv\Scripts\python -m pip install -r requirements-dev.txt`.
 - `requirements.txt`: só o que vai no .exe (PySide6-Essentials, PySide6-Addons/QtWebEngine,
   numpy, PyMuPDF). Node.js: gera a sala 3D (`npm run build:app` em `prototipos/sala-3d`).
-  `requirements-dev.txt`: moderngl (só os testes da Teia antiga), Pillow (gerar texturas),
-  pytest, PyInstaller.
+  `requirements-dev.txt`: Pillow (gerar texturas), pytest, PyInstaller.
 - Rodar: `.venv\Scripts\python main.py`. Testes: `.venv\Scripts\python -m pytest`.
 
 ## Arquitetura (pacote `codice/`)
@@ -55,9 +53,10 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
   e `CODICE_AUTOTESTE_ORACULO=1` (embeddings + uma pergunta, se o Ollama responder).
   `CODICE_SEM_OCR=1` faz o app agir como se o Tesseract não estivesse instalado.
 - O .exe tem ~179 MB (o Chromium do QtWebEngine responde por ~120; o PyMuPDF por ~20): a janela
-  aparece em ~1 s e a sala fica pronta em ~3–5 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). Se o .exe em `dist\`
-  estiver aberto (o usuário usa!), gere em outra pasta (`--distpath dist_novo`) — nunca feche o
-  app do usuário.
+  aparece em ~1 s e a sala fica pronta em ~3–5 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). O .exe do dia a dia
+  é `dist\Códex.exe` (atalhos "Códex" na Área de Trabalho, em `Projetos - Claude`, e no Menu
+  Iniciar); o build gera `dist\CodiceDaCampanha.exe` e não o substitui. Trocar o `Códex.exe` só
+  com o pedido do usuário, e nunca feche o app do usuário.
 
 Regras:
 - NUNCA declare sinais Qt como `Signal(dict)` ou `Signal(list)`: o PySide converte o valor
@@ -109,9 +108,8 @@ Regras:
 ## Teia do Destino
 - Mora no Observatório (a porta ciano da biblioteca), em JavaScript: `prototipos/sala-3d/src/`
   (`teia-fisica.js`, `obs-teia.js`, `constelacao.js`). As arestas e os tipos seguem
-  `deteccao.graph_edges`; `tests/teia.test.mjs` compara com o Python (a física de referência é a
-  da Teia antiga, em `legacy/interface_qt/teia/fisica.py`).
-- A Teia antiga (QOpenGLWidget + moderngl, e a 2D em QPainter) está em `legacy/interface_qt/teia/`.
+  `deteccao.graph_edges`; `tests/teia.test.mjs` compara as arestas com o Python. A física é só a
+  do JavaScript (a Teia antiga, em Python, foi aposentada).
 
 ## A sala (a interface; plano em `docs/plano-interface-salas.md`)
 - O app abre direto na biblioteca. A janela (`sala/janela.py`, `JanelaSala`) é só a moldura: a
