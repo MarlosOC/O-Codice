@@ -1,5 +1,13 @@
 # Sala 3D — o que mudou
 
+## Observatório: a soleira dos arcos não cintila mais (13/12/2026)
+
+- O piso redondo entra um pouco sob os arcos, onde o chão dos vãos, dos nichos e dos corredores
+  fica no mesmo plano (y = 0). Com a câmera em movimento, os dois disputavam o pixel e a soleira
+  cintilava em listras (z-fighting). O piso agora é empurrado para trás na profundidade
+  (`polygonOffset`) e sempre perde ali.
+- Conferido no app com a mesma pose, com e sem o ajuste: as listras das soleiras somem.
+
 ## A versão antiga aposentada (13/12/2026)
 
 - Saíram do projeto: `legacy/` (o app Tkinter e a interface Qt de abas, com os testes),

@@ -138,6 +138,12 @@ export function criarObservatorio() {
   // ---------------------------------------------------------------- piso
   const rPiso = raioDoVertice(O) + 0.4;
   const piso = new THREE.Mesh(new THREE.CircleGeometry(rPiso, 160).rotateX(-Math.PI / 2), mat.piso);
+  // o disco entra um pouco sob os arcos, onde o chão dos vãos, dos nichos e dos corredores fica
+  // no mesmo plano (y = 0): sem isto, os dois brigam pelo pixel e a soleira cintila quando a
+  // câmera se move (z-fighting). Empurrado para trás na profundidade, o piso sempre perde ali.
+  mat.piso.polygonOffset = true;
+  mat.piso.polygonOffsetFactor = 1;
+  mat.piso.polygonOffsetUnits = 4;
   piso.receiveShadow = true;
   piso.name = 'piso';
   grupo.add(piso);
