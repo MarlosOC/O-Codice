@@ -1,5 +1,13 @@
 # Sala 3D — o que mudou
 
+## Fechamento da interface só com as salas (branch `interface-salas` → `main`)
+
+- Conferido no .exe novo: autoteste com dados, PDFs e mapa de exemplo e com uma cópia dos dados
+  reais. A sala fica pronta em ~4–5 s; na primeira vez, com o perfil do navegador vazio, ~6,8 s.
+- O autoteste espera a folha do leitor terminar de entrar antes de capturar `leitor.png` (antes,
+  a página saía translúcida na captura, no meio do esmaecer).
+- A referência do visual Arcano Luminoso entrou no projeto: `referencias/ui/arcano.png`.
+
 ## Fase 2 — a tela de abertura (branch `interface-salas`)
 
 Enquanto a cena e os dados carregam, o emblema do Códice se desenha como uma constelação.

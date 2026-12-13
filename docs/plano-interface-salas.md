@@ -21,6 +21,10 @@ entrada sai.
 - **Fase 2 (tela de abertura): aprovada**, para refinar mais adiante. Vídeo em
   `prototipos/sala-3d/capturas/abertura.mp4` (e `.gif`); o que mudou está no CHANGELOG
   (`prototipos/sala-3d/CHANGELOG.md`).
+- **Fechamento (13/12/2026): feito.** Testes (226 no Python, mais 1 pulado; 125 no protótipo),
+  .exe novo (179,6 MB), autoteste com PDFs e mapa de exemplo e, depois, com uma cópia dos dados
+  reais (sem erros de JavaScript; o JSON não muda). A sala fica pronta em ~4–5 s (~6,8 s na
+  primeira vez, com o perfil vazio). A branch foi juntada à `main`.
 
 ## Fase 0: inventário
 

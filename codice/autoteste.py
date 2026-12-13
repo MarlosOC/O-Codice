@@ -223,8 +223,12 @@ def agendar(app, janela, pasta, inicio):
 
     def leitor_pronto(largura):
         rel["biblioteca"]["leitor_abriu"] = (largura or 0) > 0
-        capturar("leitor.png")
-        js("window.__sala.camadas.acervo.leitor.fechar(); true", lambda _: mapa())
+
+        def capturar_e_fechar():
+            capturar("leitor.png")
+            js("window.__sala.camadas.acervo.leitor.fechar(); true", lambda _: mapa())
+        # a folha entra num esmaecer (--arc-entrada): capturada antes, a sala aparece através da página
+        QTimer.singleShot(600, capturar_e_fechar)
 
     def mapa():
         try:
