@@ -585,7 +585,9 @@ function livros(acc, mat, M, rnd) {
     const w = 0.22 + rnd() * 0.08, h = 0.04 + rnd() * 0.03, d = 0.16 + rnd() * 0.06;
     const m = comp(M.clone(), T(0, y + h / 2, 0), RY((rnd() - 0.5) * 0.5));
     acc.add(new THREE.BoxGeometry(w, h, d), mat.couro, m);
-    acc.add(new THREE.BoxGeometry(w - 0.012, h - 0.012, d - 0.004), mat.pergaminho, comp(m.clone(), T(0.006, 0, 0.004)));
+    // as páginas passam 2 mm da capa na borda (+x) e na frente (+z): rentes, as duas faces
+    // ficariam no mesmo plano e cintilariam (z-fighting)
+    acc.add(new THREE.BoxGeometry(w - 0.012, h - 0.012, d - 0.004), mat.pergaminho, comp(m.clone(), T(0.008, 0, 0.004)));
     y += h;
   }
 }

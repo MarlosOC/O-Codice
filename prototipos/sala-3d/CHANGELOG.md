@@ -7,6 +7,10 @@
   cintilava em listras (z-fighting). O piso agora é empurrado para trás na profundidade
   (`polygonOffset`) e sempre perde ali.
 - Conferido no app com a mesma pose, com e sem o ajuste: as listras das soleiras somem.
+- Os livros das bancadas dos nichos: as páginas ficavam rentes à capa na borda, no mesmo plano
+  da face lateral, e cintilavam. Agora passam 2 mm, como já passavam na frente.
+- Uma busca por faces de malhas diferentes no mesmo plano, viradas para o mesmo lado e sobrepostas,
+  não acha mais nada visível no Observatório (sobram faces sob o piso, que a câmera não vê).
 
 ## A versão antiga aposentada (13/12/2026)
 
