@@ -28,7 +28,7 @@ import { CONFIG } from './config.js';
 // Reflexo ambiente só para os livros: sem algo para refletir, o dourado (metálico) fica
 // escuro. Um ambiente genérico e fraco dá brilho ao ouro sem clarear a sala.
 let ambienteLivros = null;
-function ambiente(renderer) {
+export function ambiente(renderer) {
   if (!ambienteLivros) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     ambienteLivros = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;

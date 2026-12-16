@@ -9,6 +9,9 @@ Modelos glTF do usuário (.glb ou .gltf)
 
 Peças que podem ser trocadas: mesa, cadeira, bau, castical, livroAcervo, adaga, rolo.
 
+Os modelos que já vêm com a sala ficam em public/models/. Se a origem do seu modelo não for o ponto
+de apoio, informe "apoio: [x, y, z]" (o ponto do modelo que encosta no chão ou no tampo).
+
 Convenção do modelo: metros, +Y para cima, origem no ponto de apoio
   - mesa, cadeira, bau: centro da base, no chão
   - castical, livroAcervo, rolo: centro da base, sobre o tampo

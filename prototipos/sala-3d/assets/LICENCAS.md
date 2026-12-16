@@ -49,3 +49,13 @@ repositório), copiados sem alteração por `ferramentas/copiar-emblemas.mjs`.
 ## Arquivos de teste (`tests/modelos/`, `tests/imagens/`)
 
 Gerados por `ferramentas/gerar-arquivos-de-troca.mjs` (feitos para este projeto).
+
+## Modelos 3D (`public/models/`)
+
+`mesa.glb`, `cadeira.glb`, `bau.glb`, `castical.glb` e `adaga.glb`: gerados no **Tripo Studio** em
+15/12/2026, na conta do autor do projeto, a partir das imagens de `referencias/modelos/`.
+
+## Transcodificador Basis (`public/basis/`)
+
+`basis_transcoder.js` e `.wasm`, do **Basis Universal** (Binomial LLC), copiados do three.js 0.187:
+licença Apache 2.0 (https://github.com/BinomialLLC/basis_universal/blob/master/LICENSE).

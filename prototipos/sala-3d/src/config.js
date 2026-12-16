@@ -208,8 +208,8 @@ export const CONFIG = {
     objetos: {
       mapa: [0.04, -0.3],
       livroAcervo: [0.0, 0.32], // à esquerda do mapa, visto da câmera
-      castical: [0.3, -0.77], // canto oposto, perto da estante
-      adaga: [-0.2, -0.47],
+      castical: [0.3, -0.95], // canto oposto, perto da estante, ao lado do mapa
+      adaga: [-0.4, -0.4], // cravada no tampo, entre o mapa e a parede
       rolo: [-0.25, -0.62],
       tokens: [[0.12, -0.3], [-0.05, -0.38], [0.15, -0.5], [-0.08, -0.6], [0.05, -0.2]],
     },
@@ -258,14 +258,26 @@ export const CONFIG = {
   //   mesa, cadeira, baú: centro da base, no chão. castiçal, livro do Acervo, rolo: centro
   //   da base, sobre o tampo. adaga: ponto em que a lâmina entra no mapa.
   // Castiçal: "chama" = [x, y, z] da ponta do pavio no modelo (a luz e a chama vão para lá).
+  // Se a origem do modelo não for o ponto de apoio, "apoio" = [x, y, z] do modelo diz onde ele é
+  // (os do Tripo vêm centrados no meio, com 1 de comprimento e a frente para +x).
+  // Os de public/models/ saem de ferramentas/converter-modelos.mjs (texturas KTX2); null volta à
+  // peça feita em código.
   // Na URL, para experimentar: ?modelo=bau:modelos/bau.glb (pode repetir).
   modelos: {
-    mesa: null,
-    cadeira: null,
-    bau: null,
-    castical: null,
+    // 2,37 x 1,03 m; o plano do tampo (3 mm abaixo das bordas lascadas) fica a 0,78 m
+    mesa: { arquivo: 'models/mesa.glb', escala: 2.3695, apoio: [0, -0.16528, 0] },
+    // 1,05 m de altura, assento a 0,47 m
+    cadeira: { arquivo: 'models/cadeira.glb', escala: 1.05, rotacaoGraus: [0, 90, 0], apoio: [0, -0.5, 0] },
+    // 0,82 x 0,50 m (sem a chave) x 0,52 m: cabe no vão de 0,58 m embaixo da mesa
+    bau: { arquivo: 'models/bau.glb', escala: 0.82, apoio: [-0.07, -0.31634, 0], reflexo: 0.12 },
+    // prato de 18 cm; a alça virada para a cadeira
+    castical: {
+      arquivo: 'models/castical.glb', escala: 0.22, rotacaoGraus: [0, 50, 0], apoio: [0, -0.329, -0.089],
+      chama: [0.0027, 0.41, -0.1085], reflexo: 0.2, sombraDaVelaAte: -0.13, distanciaDaVela: 0.26,
+    },
     livroAcervo: null,
-    adaga: null,
+    // 38 cm, com 2,5 cm da ponta cravados na madeira
+    adaga: { arquivo: 'models/adaga.glb', escala: 0.38, rotacaoGraus: [0, -84, 0], apoio: [-0.036, -0.434, 0], reflexo: 0.3 },
     rolo: null,
   },
 
@@ -313,9 +325,12 @@ export const CONFIG = {
     vela: {
       cor: 0xff9a45,
       intensidade: 2.2,
+      acima: 0.045, // a luz fica tantos metros acima do meio da chama: não estoura o tampo
       alcance: 3.5, // mais que isto, a vela tinge de laranja a parede da janela inteira
       tremulacao: 0.16, // fração da intensidade
       chama: 7.0, // brilho HDR da chama (alimenta o bloom)
+      // partículas que sobem da chama: línguas de fogo e, de vez em quando, uma fagulha
+      particulas: { linguas: 12, fagulhas: 5, subida: 0.05, tamanho: 0.011, brilho: 1.6 },
     },
     // a luz fica no corredor, além da parede: o batente é forte no fundo e escurece em
     // direção à sala; "sala" é um segundo ponto, fraco, diante da abertura: o reflexo

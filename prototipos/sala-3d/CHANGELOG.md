@@ -1,5 +1,22 @@
 # Sala 3D — o que mudou
 
+## Mesa, cadeira, baú, castiçal e adaga de verdade (16/12/2026)
+
+- As cinco peças feitas em código deram lugar a modelos gerados no Tripo Studio (HD v3.5, 2K,
+  PBR, sem luz pintada) a partir de `referencias/modelos/*.jpeg`. Ficam em `public/models/`
+  (3,4 a 3,8 MB cada, 18,1 MB ao todo) e entram por `CONFIG.modelos`; `null` volta à peça em código.
+- `ferramentas/converter-modelos.mjs`: original → texturas KTX2 (cor e ORM em ETC1S, normais em
+  UASTC) com a geometria em Meshopt. O transcodificador do Basis vai no build (`public/basis/`).
+- Medidas: mesa de 2,37 x 1,03 m com o tampo a 0,78 m; baú de 0,82 x 0,52 m de altura, no vão de
+  0,58 m embaixo dela; cadeira de 1,05 m; prato do castiçal de 18 cm; adaga de 38 cm.
+- O castiçal saiu de cima do canto do mapa e fica ao lado dele; a adaga, antes cravada no mapa,
+  fica cravada no tampo, entre o mapa e a parede.
+- Chama: além da luz e do brilho, partículas (línguas de fogo e fagulhas) calculadas no shader.
+- Sombras: todas as peças projetam e recebem. À luz da própria vela, só o prato do castiçal faz
+  sombra (a cera, colada na chama, taparia tudo). O viés da sombra da vela caiu de -0,003 para
+  -0,001: a luz vazava entre o prato e a mesa.
+- O metal dos modelos reflete o mesmo ambiente dos livros (sem isso, ficava preto longe da luz).
+
 ## Observatório: a soleira dos arcos não cintila mais (13/12/2026)
 
 - O piso redondo entra um pouco sob os arcos, onde o chão dos vãos, dos nichos e dos corredores

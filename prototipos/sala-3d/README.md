@@ -103,6 +103,9 @@ npm run dev          # abre em http://localhost:5173
 - **Modelos glTF**: ponha o `.glb` em `public/modelos/` e indique a peça em `CONFIG.modelos`
   (mesa, cadeira, baú, castiçal, livro do Acervo, adaga, rolo). Convenções no `LEIA-ME.txt`
   da pasta. O modelo herda posição, nome e interações da peça.
+- **Modelos da sala** (mesa, cadeira, baú, castiçal, adaga): os `.glb` de `public/models/`, no git.
+  Os originais do Tripo ficam em `referencias/modelos/originais/` (fora do git); para refazer,
+  `node ferramentas/converter-modelos.mjs [bau mesa ...]` (texturas em KTX2, geometria em Meshopt).
 - Arquivo que falta ou falha não trava a sala: volta a peça/textura feita em código.
 
 ## Capturas

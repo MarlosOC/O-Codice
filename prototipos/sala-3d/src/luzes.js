@@ -59,9 +59,9 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   vela.castShadow = true;
   vela.shadow.mapSize.set(R.sombraMapaVela, R.sombraMapaVela);
   vela.shadow.camera.near = 0.03;
-  vela.shadow.bias = -0.003;
+  vela.shadow.bias = -0.001; // com -0.003, a luz vazava entre o prato do castiçal e a mesa
   vela.shadow.radius = R.sombraRaio;
-  vela.position.set(0, 0.01, 0);
+  vela.position.set(0, L.vela.acima, 0);
   pontoChama.add(vela);
   const chama = criarChama(L.vela);
   pontoChama.add(chama.grupo);
@@ -204,12 +204,78 @@ function criarChama(V) {
   halo.position.y = 0.012;
   grupo.add(halo, nucleo);
   grupo.position.y = -0.016;
+  const particulas = criarParticulasDaChama(V.particulas);
+  grupo.add(particulas.pontos);
   for (const s of [nucleo, halo]) s.raycast = () => {};
 
   function atualizar(t, f, rajada) {
     nucleo.scale.set(0.022 * (0.9 + 0.1 * f), 0.044 * (0.8 + 0.25 * f), 1);
     nucleo.position.x = ruido1(t * 3.0, 3.3) * 0.002 + rajada * 0.004;
     halo.material.opacity = 0.75 + 0.25 * f;
+    particulas.atualizar(t, rajada);
   }
   return { grupo, atualizar };
+}
+
+// Partículas da chama: línguas curtas que sobem e se apagam dentro dela, e fagulhas miúdas que
+// escapam mais alto. Cada uma repete o seu ciclo a partir de um sorteio fixo; o shader calcula
+// a posição pelo tempo (nada é enviado à placa a cada quadro).
+function criarParticulasDaChama(P) {
+  const n = P.linguas + P.fagulhas;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const sorte = new Float32Array(n * 4); // fase, ritmo, direção, fagulha (0 ou 1)
+  for (let i = 0; i < n; i++) sorte.set([Math.random(), 0.75 + Math.random() * 0.5, Math.random() * Math.PI * 2, i < P.linguas ? 0 : 1], i * 4);
+  geo.setAttribute('sorte', new THREE.BufferAttribute(sorte, 4));
+  const uniforms = {
+    tempo: { value: 0 }, rajada: { value: 0 }, alturaPx: { value: 1080 },
+    subida: { value: P.subida }, tamanho: { value: P.tamanho }, brilho: { value: P.brilho },
+  };
+  const pontos = new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      attribute vec4 sorte;
+      uniform float tempo, rajada, alturaPx, subida, tamanho;
+      varying vec2 vVida; // quanto já viveu (0 a 1) e se é fagulha
+      void main() {
+        float fagulha = sorte.w;
+        // a língua vive ~0,6 s; a fagulha, ~1,4 s, e só aparece num de cada três ciclos
+        float ciclo = tempo * sorte.y * mix(1.6, 0.7, fagulha) + sorte.x * 7.0;
+        float vida = fract(ciclo);
+        float acesa = mix(1.0, step(0.66, fract(sin(floor(ciclo) * 12.9898 + sorte.z * 78.233) * 43758.5453)), fagulha);
+        float raio = mix(0.0035 * (1.0 - vida), 0.003 + 0.012 * vida, fagulha);
+        float giro = sorte.z + sin(tempo * 2.3 + sorte.x * 20.0) * 0.8;
+        vec3 p = vec3(cos(giro) * raio, 0.004 + vida * subida * mix(0.75, 2.4, fagulha), sin(giro) * raio);
+        p.x += rajada * 0.02 * vida;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float lado = tamanho * mix(1.0 - 0.65 * vida, 0.16, fagulha) * acesa;
+        gl_PointSize = lado * projectionMatrix[1][1] * alturaPx * 0.5 / max(-mv.z, 0.01);
+        vVida = vec2(vida, fagulha);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float brilho;
+      varying vec2 vVida;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.0, d) * smoothstep(0.0, 0.12, vVida.x) * (1.0 - vVida.x);
+        vec3 cor = mix(vec3(1.0, 0.72, 0.32), vec3(1.0, 0.28, 0.05), vVida.x);
+        gl_FragColor = vec4(cor * a * brilho * mix(1.0, 3.0, vVida.y), 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  pontos.frustumCulled = false; // as posições estão no shader
+  pontos.raycast = () => {};
+  const tela = new THREE.Vector2();
+  pontos.onBeforeRender = (renderer) => {
+    const alvo = renderer.getRenderTarget();
+    uniforms.alturaPx.value = alvo ? alvo.height : renderer.getDrawingBufferSize(tela).y;
+  };
+  return {
+    pontos,
+    atualizar(t, rajada) {
+      uniforms.tempo.value = t;
+      uniforms.rajada.value = rajada;
+    },
+  };
 }

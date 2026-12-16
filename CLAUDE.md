@@ -158,6 +158,11 @@ Regras:
   `window.__abertura`. Desligada com `?semabertura`, `?t=`, `?observatorio` e no Playwright
   (ali, `?abertura` a liga). Vídeo: `ferramentas/video_abertura.py` (`?abertura=video`, quadro a
   quadro, `QWidget.grab()`). O autoteste espera ela sair e grava os tempos (`abertura`).
+- MODELOS: mesa, cadeira, baú, castiçal e adaga são `.glb` (`public/models/`, KTX2 + Meshopt),
+  trocados por `src/modelos.js` a partir de `CONFIG.modelos` (escala, `apoio`, `chama`, sombra);
+  `mesa.js` ainda cria as peças em código (nome, posição e reserva se o arquivo falhar).
+  Converter: `ferramentas/converter-modelos.mjs`, dos originais em `referencias/modelos/originais/`
+  (fora do git). Gerar no Tripo gasta créditos do usuário: só com o pedido dele.
 - Medir: `ferramentas/medir_sala.py` (no app, sem vsync) contra
   `medir-fps-observatorio.mjs --tamanho 1600x900 --dpr 1 --cenas biblioteca,500` (Chrome);
   `ferramentas/medir_abertura.py <exe>` (tempo até a janela, com a extração do arquivo único).

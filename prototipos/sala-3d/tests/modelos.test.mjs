@@ -8,7 +8,11 @@ test('definição de modelo: texto simples vira objeto com padrões', () => {
     escala: [1, 1, 1],
     rotacaoGraus: [0, 0, 0],
     deslocamento: [0, 0, 0],
+    apoio: null,
     chama: null,
+    reflexo: 0,
+    sombraDaVelaAte: null,
+    distanciaDaVela: 0,
   });
 });
 

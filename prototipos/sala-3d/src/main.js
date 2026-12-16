@@ -76,7 +76,7 @@ cena.add(sala.grupo, estante.grupo, mesa.grupo);
 const modelosTrocados = await Promise.all([
   texturasProntas(),
   carregarFontesTexto(), // texto das páginas do livro aberto
-  aplicarModelos(mesa.trocaveis, { ...CONFIG.modelos, ...modelosDaUrl(location.search) }),
+  aplicarModelos(mesa.trocaveis, { ...CONFIG.modelos, ...modelosDaUrl(location.search) }, renderer),
 ]).then(([, , trocadas]) => trocadas);
 
 // livros a partir dos dados (criarLivros espera as fontes, os emblemas e o couro)
