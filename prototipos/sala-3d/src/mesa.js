@@ -53,23 +53,24 @@ export function criarMesa() {
   }
   mesa.position.set(cx, 0, cz);
   grupo.add(sombra(mesa));
+  // dentro do tampo, invisível: só faz sombra. O modelo é oco onde as pernas encaixam, e a luz da
+  // vela passava por ali e acendia o chão em volta do pé
+  const tapaLuz = malha(new THREE.BoxGeometry(M.largura - 0.12, 0.02, M.comprimento + 0.06),
+    new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), cx, yTampo - M.tampo / 2, cz);
+  tapaLuz.name = 'tapa-luz';
+  tapaLuz.castShadow = true;
+  tapaLuz.raycast = () => {};
+  grupo.add(tapaLuz);
 
   const topo = (dx, dz) => new THREE.Vector3(cx + dx, yTampo, cz + dz);
 
-  // ----- mapa em pergaminho (bordas levemente erguidas). O castiçal e o rolo, pesados,
-  // prendem o papel rente à mesa embaixo deles; o que fica sobre o mapa se apoia na
-  // superfície do papel (apoios.js), em vez de atravessá-la.
+  // ----- mapa em pergaminho (bordas levemente erguidas). A adaga prende o papel rente à mesa;
+  // o que fica sobre o mapa se apoia na superfície do papel (apoios.js), em vez de atravessá-la.
   const giroMapa = 0.06;
   const ML = M.mapa.largura, MC = M.mapa.comprimento;
   const noMapa = (dx, dz) => paraLocalDoMapa(dx - O.mapa[0], dz - O.mapa[1], giroMapa);
-  const eixoRolo = [Math.sin(0.25), -Math.cos(0.25)]; // direção do rolo deitado (dx, dz)
-  const pesos = [
-    { centro: O.castical, raio: 0.085 },
-    ...[-0.15, 0, 0.15].map((t) => ({ centro: [O.rolo[0] + eixoRolo[0] * t, O.rolo[1] + eixoRolo[1] * t], raio: 0.035 })),
-  ].map(({ centro, raio }) => {
-    const [x, y] = noMapa(...centro);
-    return { x, y, raio };
-  });
+  const [px, py] = noMapa(...O.adaga.em);
+  const pesos = [{ x: px, y: py, raio: 0.02 }];
   // altura do apoio (acima do tampo) num ponto do tampo: o papel, se estiver sobre o mapa
   const apoio = (dx, dz) => {
     const [lx, ly] = noMapa(dx, dz);
@@ -86,34 +87,26 @@ export function criarMesa() {
   mapa.receiveShadow = true;
   grupo.add(mapa);
 
-  // ----- pergaminho enrolado, atrás do mapa
+  // ----- pergaminho enrolado, atrás do mapa: só o modelo (CONFIG.modelos.rolo)
   const rolo = new THREE.Group();
   rolo.name = 'rolo';
-  const matRolo = new THREE.MeshStandardMaterial({ color: 0xc8b088, roughness: 0.9 });
-  rolo.add(malha(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 16), matRolo));
-  rolo.add(malha(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 12), new THREE.MeshStandardMaterial({ color: 0xb09a70, roughness: 0.9 })));
-  rolo.rotation.set(Math.PI / 2, 0, 0.25);
-  rolo.position.copy(topo(...O.rolo)).add(new THREE.Vector3(0, apoio(...O.rolo) + 0.03, 0));
-  grupo.add(sombra(rolo));
+  rolo.rotation.y = THREE.MathUtils.degToRad(O.rolo.giro);
+  rolo.position.copy(topo(...O.rolo.em));
+  grupo.add(rolo);
 
-  // ----- tokens: peões de madeira escura e blocos pequenos
-  const matToken = new THREE.MeshStandardMaterial({ color: 0x241a14, roughness: 0.55 });
-  O.tokens.forEach(([dx, dz], i) => {
+  // ----- tokens: só enfeite, sem clique. Cada lugar espera o seu modelo (CONFIG.modelos: peao,
+  // bandeira, pedraRuna); sem o modelo, o lugar fica vazio.
+  const tokens = {};
+  for (const { tipo, em, giro } of O.tokens) {
     const t = new THREE.Group();
-    if (i % 2 === 0) {
-      t.add(malha(new THREE.CylinderGeometry(0.014, 0.017, 0.01, 14), matToken, 0, 0.005, 0));
-      t.add(malha(new THREE.CylinderGeometry(0.008, 0.011, 0.04, 12), matToken, 0, 0.03, 0));
-      t.add(malha(new THREE.SphereGeometry(0.01, 12, 8), matToken, 0, 0.055, 0));
-    } else {
-      const b = malha(new THREE.BoxGeometry(0.022, 0.016, 0.022), matToken, 0, 0.008, 0);
-      b.rotation.y = i;
-      t.add(b);
-    }
-    t.position.copy(topo(dx, dz)).add(new THREE.Vector3(0, apoio(dx, dz), 0));
-    grupo.add(sombra(t));
-  });
+    t.name = 'token';
+    t.rotation.y = THREE.MathUtils.degToRad(giro);
+    t.position.copy(topo(...em)).add(new THREE.Vector3(0, apoio(...em), 0));
+    grupo.add(t);
+    (tokens[tipo] ||= []).push(t);
+  }
 
-  // ----- adaga cravada no mapa, quase vertical
+  // ----- adaga cravada no mapa, levemente inclinada (a lâmina prende o papel na mesa)
   const adaga = new THREE.Group();
   adaga.name = 'adaga';
   const aco = new THREE.MeshStandardMaterial({ color: 0xc4c8d0, roughness: 0.22, metalness: 1 });
@@ -128,8 +121,12 @@ export function criarMesa() {
   adaga.add(malha(guarda, ferroEscuro, 0, 0.19, 0));
   adaga.add(malha(new THREE.CylinderGeometry(0.009, 0.011, 0.1, 10), couro, 0, 0.235, 0));
   adaga.add(malha(new THREE.SphereGeometry(0.017, 12, 10), ferroEscuro, 0, 0.295, 0));
-  adaga.position.copy(topo(...O.adaga));
-  adaga.rotation.set(0.05, 0.9, -0.06);
+  adaga.position.copy(topo(...O.adaga.em)).add(new THREE.Vector3(0, apoio(...O.adaga.em), 0));
+  const graus = THREE.MathUtils.degToRad;
+  // gira em torno da lâmina e depois tomba o cabo para o lado "para" (0° = a sala, 90° = a câmera)
+  const tomba = new THREE.Vector3(Math.sin(graus(O.adaga.para)), 0, -Math.cos(graus(O.adaga.para)));
+  adaga.quaternion.setFromAxisAngle(tomba, graus(O.adaga.inclinacao))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), graus(O.adaga.giro)));
   grupo.add(sombra(adaga));
 
   // ----- livro do Acervo (fechado, grosso, com cantoneiras de metal)
@@ -143,8 +140,8 @@ export function criarMesa() {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     livro.add(malha(new THREE.BoxGeometry(0.05, 0.089, 0.05), metal, sx * 0.128, 0.0425, sz * 0.178));
   }
-  livro.position.copy(topo(...O.livroAcervo));
-  livro.rotation.y = -0.12;
+  livro.position.copy(topo(...O.livroAcervo.em));
+  livro.rotation.y = THREE.MathUtils.degToRad(O.livroAcervo.giro);
   grupo.add(sombra(livro));
 
   // ----- castiçal de mão (prato, alça em argola, vela, chama)
@@ -160,6 +157,7 @@ export function criarMesa() {
   castical.add(malha(new THREE.CylinderGeometry(0.0012, 0.0012, 0.012, 4), new THREE.MeshBasicMaterial({ color: 0x111111 }), 0, 0.058 + alturaVela + 0.006, 0));
   castical.position.copy(topo(...O.castical)).add(new THREE.Vector3(0, apoio(...O.castical), 0)); // sobre o papel
   grupo.add(castical);
+  grupo.add(sombraDeContato(castical, O.sombraDoCastical));
   castical.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); // não projeta sombra da própria luz
   // a chama e a luz são criadas em luzes.js a partir deste ponto
   const pontoChama = new THREE.Object3D();
@@ -173,8 +171,47 @@ export function criarMesa() {
   grupo.add(bau);
 
   // peças que podem ser trocadas por modelos glTF (CONFIG.modelos, modelos.js)
-  const trocaveis = { mesa, cadeira, bau, castical, livroAcervo: livro, adaga, rolo };
+  const trocaveis = { mesa, cadeira, bau, castical, livroAcervo: livro, adaga, rolo, ...tokens };
   return { grupo, mesa, castical, pontoChama, mapa, livro, adaga, bau, cadeira, rolo, trocaveis };
+}
+
+// Sombra de contato: um escurecido suave na madeira, embaixo do prato do castiçal (a luz da
+// vela não projeta o próprio prato: modelos.js). Fica onde o castiçal descansa e some conforme
+// ele é erguido.
+function sombraDeContato(castical, { raio, forca }) {
+  const lado = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = lado;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(lado / 2, lado / 2, 0, lado / 2, lado / 2, lado / 2);
+  // cheia embaixo do prato, caindo em curva (sem anel visível) até a borda
+  for (let i = 0; i <= 10; i++) {
+    const t = Math.max(0, (i / 10 - 0.45) / 0.55);
+    g.addColorStop(i / 10, `rgba(0,0,0,${(1 - t) ** 2 * (1 + 2 * t)})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, lado, lado);
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(raio * 2, raio * 2),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(c), color: 0x1a0d05, opacity: forca, depthWrite: false,
+      // misturada junto com as peças opacas, depois da mesa e antes do castiçal (renderOrder):
+      // assim ela nunca escurece o prato, que fica por cima
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    })
+  );
+  m.name = 'contato';
+  m.rotation.x = -Math.PI / 2;
+  m.position.copy(castical.position).y += 0.004; // acima das ondas da madeira do modelo
+  m.raycast = () => {};
+  m.renderOrder = 1;
+  castical.userData.renderOrder = 2; // modelos.js passa ao modelo
+  castical.traverse((o) => (o.renderOrder = 2));
+  const descanso = castical.position.clone();
+  m.onBeforeRender = () => {
+    m.material.opacity = forca * Math.max(0, 1 - castical.position.distanceTo(descanso) / 0.06);
+  };
+  return m;
 }
 
 // Cadeira de espaldar alto com braços, de frente para a mesa.

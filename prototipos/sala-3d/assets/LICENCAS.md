@@ -52,8 +52,8 @@ Gerados por `ferramentas/gerar-arquivos-de-troca.mjs` (feitos para este projeto)
 
 ## Modelos 3D (`public/models/`)
 
-`mesa.glb`, `cadeira.glb`, `bau.glb`, `castical.glb` e `adaga.glb`: gerados no **Tripo Studio** em
-15/12/2026, na conta do autor do projeto, a partir das imagens de `referencias/modelos/`.
+`mesa.glb`, `cadeira.glb`, `bau.glb`, `castical.glb` e `adaga.glb` (15/12/2026), `livro-acervo.glb`, `pergaminho.glb`
+e `peao.glb` (16/12/2026): gerados no **Tripo Studio** na conta do autor do projeto, a partir das imagens de `referencias/modelos/`.
 
 ## Transcodificador Basis (`public/basis/`)
 

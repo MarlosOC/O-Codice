@@ -1,1 +1,1 @@
-"""Códice da Campanha — arquivo vivo do seu mundo de RPG (interface Qt)."""
+"""O Códice — arquivo vivo do seu mundo de RPG (interface Qt)."""

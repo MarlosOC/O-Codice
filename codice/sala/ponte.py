@@ -15,6 +15,7 @@ import os
 from PySide6.QtCore import QFile, QIODevice, QObject, QTimer, Signal, Slot
 
 from .. import acoes, config, dados, eras
+from ..modelo import titulo_visivel
 
 
 def _ler(texto):
@@ -143,7 +144,7 @@ class Ponte(QObject):
         pasta = config.obter("tesseract_dir") or ""
         e = ocr.estado_ocr(pasta or None)
         return _json({
-            "titulo": d.get("title") or dados.APP_TITLE_DEFAULT,
+            "titulo": titulo_visivel(d),
             "eras": eras.eras_de(d), "eraAtual": eras.era_atual(d),
             "ocr": {"pasta": pasta, "mensagem": e["mensagem"], "disponivel": bool(e["disponivel"])},
             "telaCheia": bool(self.janela is not None and self.janela.isFullScreen()),

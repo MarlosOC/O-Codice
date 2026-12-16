@@ -1,5 +1,5 @@
 @echo off
-REM Gera o executavel do Codice da Campanha: dist\CodiceDaCampanha.exe (arquivo unico).
+REM Gera o executavel do Codice: dist\O-Codice.exe (arquivo unico).
 REM Rode este arquivo no Windows, na pasta do projeto. Precisa do Python 3.12 instalado
 REM (a versao testada) e do Node.js (gera a sala 3D, a interface do app, em assets\sala).
 
@@ -61,7 +61,7 @@ echo Gerando o executavel...
 if errorlevel 1 goto erro
 
 echo.
-echo Pronto! O executavel esta em dist\CodiceDaCampanha.exe
+echo Pronto! O executavel esta em dist\O-Codice.exe
 pause
 exit /b 0
 

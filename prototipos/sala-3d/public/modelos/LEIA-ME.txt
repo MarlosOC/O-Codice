@@ -7,17 +7,19 @@ Modelos glTF do usuário (.glb ou .gltf)
      cadeira: { arquivo: 'modelos/cadeira.glb', escala: 1, rotacaoGraus: [0, 90, 0], deslocamento: [0, 0, 0] }
 3. Recarregue a página.
 
-Peças que podem ser trocadas: mesa, cadeira, bau, castical, livroAcervo, adaga, rolo.
+Peças que podem ser trocadas: mesa, cadeira, bau, castical, livroAcervo, adaga, rolo,
+peao, bandeira, pedraRuna (estes três aparecem em cada lugar de mesa.objetos.tokens, no config).
 
 Os modelos que já vêm com a sala ficam em public/models/. Se a origem do seu modelo não for o ponto
 de apoio, informe "apoio: [x, y, z]" (o ponto do modelo que encosta no chão ou no tampo).
 
 Convenção do modelo: metros, +Y para cima, origem no ponto de apoio
   - mesa, cadeira, bau: centro da base, no chão
-  - castical, livroAcervo, rolo: centro da base, sobre o tampo
+  - castical, livroAcervo, rolo, peao, bandeira, pedraRuna: centro da base, sobre o tampo ou o mapa
   - adaga: ponto em que a lâmina entra no mapa
 Castiçal: informe também "chama: [x, y, z]" (a ponta do pavio, nas medidas do modelo) para a
 luz e a chama ficarem no lugar certo.
 
 Para experimentar sem editar o config: ?modelo=cadeira:modelos/cadeira.glb na URL.
-Se o arquivo não carregar, a peça feita em código continua lá (aviso no console).
+Se o arquivo não carregar, a peça feita em código continua lá (aviso no console). O pergaminho e os
+tokens não têm peça em código: sem o modelo, o lugar fica vazio.

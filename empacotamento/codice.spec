@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Receita do PyInstaller para o Códice da Campanha (um único .exe, sem console).
+# Receita do PyInstaller para o Códice (um único .exe, sem console).
 # Use pelo build_exe.bat, na raiz do projeto:  .venv\Scripts\python -m PyInstaller empacotamento\codice.spec
 
 import os
@@ -125,7 +125,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="CodiceDaCampanha",
+    name="O-Codice",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

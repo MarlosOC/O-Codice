@@ -1,6 +1,6 @@
 """Mede o tempo de abertura de um .exe do Códice (do clique até a janela aparecer).
 
-    .venv\\Scripts\\python ferramentas\\medir_abertura.py caminho\\do\\CodiceDaCampanha.exe [--vezes 5]
+    .venv\\Scripts\\python ferramentas\\medir_abertura.py caminho\\do\\O-Codice.exe [--vezes 5]
 
 Cada abertura usa um APPDATA temporário (nunca os dados reais) e o autoteste do app
 (CODICE_AUTOTESTE), que grava o instante em que a janela apareceu e fecha sozinho. A primeira

@@ -58,8 +58,10 @@ export function criarLuzes(cena, { contJanela, pontoChama, brilhoPassagem }) {
   const vela = new THREE.PointLight(L.vela.cor, L.vela.intensidade, L.vela.alcance, 2);
   vela.castShadow = true;
   vela.shadow.mapSize.set(R.sombraMapaVela, R.sombraMapaVela);
-  vela.shadow.camera.near = 0.03;
-  vela.shadow.bias = -0.001; // com -0.003, a luz vazava entre o prato do castiçal e a mesa
+  vela.shadow.camera.near = 0.1; // nada na sala chega mais perto que isso da chama (o castiçal não conta)
+  // a folga cresce com o quadrado da distância: com near 0,03 e viés -0,001, a sombra dos tokens
+  // começava 3 cm atrás deles e eles pareciam flutuar
+  vela.shadow.bias = -0.0003;
   vela.shadow.radius = R.sombraRaio;
   vela.position.set(0, L.vela.acima, 0);
   pontoChama.add(vela);

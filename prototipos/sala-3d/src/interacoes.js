@@ -64,7 +64,8 @@ export function criarInteracoes(ctx) {
   vao.name = 'vao-passagem';
   cena.add(vao);
 
-  const naMesa = mesa.grupo.children.filter((o) => !['livro-acervo', 'castical', 'bau', 'cadeira'].includes(o.name));
+  // os tokens são só enfeite: o clique passa por eles e chega ao mapa
+  const naMesa = mesa.grupo.children.filter((o) => !['livro-acervo', 'castical', 'bau', 'cadeira', 'token', 'contato', 'tapa-luz'].includes(o.name));
   const objetos = [
     {
       chave: 'mesa',

@@ -1,5 +1,23 @@
 # Sala 3D — o que mudou
 
+## O livro do Acervo, o pergaminho e os peões; adaga, sombras e nome (16/12/2026)
+
+- Três modelos novos do Tripo (HD v3.5, 2K, PBR, sem luz pintada): livro do Acervo (38 x 30 cm),
+  pergaminho com lacre (32 cm) e peão (4 cm). Saíram os peões, os cubos e o cilindro em código.
+- Arrumação (`CONFIG.mesa.objetos`, conferida em `tests/mesa.test.mjs`): o livro foi para a esquerda,
+  fora do mapa, girado 10°; o pergaminho, para trás do mapa, junto da parede; a adaga voltou a ficar
+  cravada no mapa (3 cm de lâmina, 5° de inclinação), no canto perto da parede.
+- Tokens: só enfeite, o clique passa por eles e chega ao mapa. Os lugares das 2 bandeiras e das 2
+  pedras com runa estão marcados e ficam vazios até os modelos existirem (`bandeira`, `pedraRuna`).
+- A faixa escura no mapa eram as sombras dos três peões antigos à luz da vela: tinham 6,5 cm, a chama
+  é baixa e eles estavam quase em fila com ela. Os novos são menores e ficam fora de fila.
+- Sombra da vela: a folga (viés) afastava a sombra uns 3 cm da base das peças pequenas, que pareciam
+  flutuar. Câmera de sombra a partir de 10 cm (era 3) e viés de -0,0003 (era -0,001).
+- Castiçal: o prato não projeta mais sombra à luz da própria vela; no lugar do círculo preto, um
+  escurecido suave na madeira, que some quando ele é erguido. Uma tampa invisível dentro do tampo
+  segura a luz que passava pelo encaixe da perna da mesa (antes, o prato a escondia).
+- O app agora se chama "O Códice" em toda parte, e o arquivo é `O-Codice.exe`.
+
 ## Mesa, cadeira, baú, castiçal e adaga de verdade (16/12/2026)
 
 - As cinco peças feitas em código deram lugar a modelos gerados no Tripo Studio (HD v3.5, 2K,

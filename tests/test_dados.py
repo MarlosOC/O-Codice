@@ -46,7 +46,7 @@ def test_carrega_json_antigo_sem_conversao():
 
 
 def test_sem_arquivo_comeca_vazio():
-    assert dados.load_data() == {"title": "Códice da Campanha", "entries": []}
+    assert dados.load_data() == {"title": "O Códice", "entries": []}
 
 
 def test_arquivo_corrompido_comeca_vazio():
@@ -209,3 +209,13 @@ def test_importacao_aceita_tipo_natural():
     dados.import_items(data, [{"category": "personagem", "name": "Aldric",
                                "related": [{"name": "Fortaleza de Ébano", "category": "local", "type": "natural"}]}])
     assert data["entries"][0]["related"] == [{"name": "Fortaleza de Ébano", "category": "local", "type": "natural"}]
+
+
+def test_nome_padrao_antigo_aparece_como_o_codice():
+    """Dados antigos guardam "Códice da Campanha": a interface mostra "O Códice" e o dado fica."""
+    from codice.modelo import titulo_visivel
+    data = {"title": "Códice da Campanha", "entries": []}
+    assert titulo_visivel(data) == "O Códice"
+    assert data["title"] == "Códice da Campanha"
+    assert titulo_visivel({}) == titulo_visivel({"title": " "}) == "O Códice"
+    assert titulo_visivel({"title": "Crônicas de Valdoria"}) == "Crônicas de Valdoria"

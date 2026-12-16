@@ -1,4 +1,4 @@
-# Códice da Campanha
+# O Códice
 
 App de desktop (Windows) para registrar o mundo de uma campanha de RPG: personagens, locais,
 eventos, facções, itens e lore, com laços entre eles e uma "Teia do Destino" 3D. A interface é
@@ -45,7 +45,7 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
 - `assets/` — fontes, texturas (geradas por `ferramentas/gerar_texturas.py`), SVGs.
 - `main.py` — ponto de entrada (abre a sala). `Abrir Codice (Qt).bat` abre pelo código-fonte, sem console.
 - `empacotamento/codice.spec` — receita do PyInstaller (exclusões de Qt/numpy comentadas);
-  `build_exe.bat` cria o .venv, roda os testes e gera `dist\CodiceDaCampanha.exe`.
+  `build_exe.bat` cria o .venv, roda os testes e gera `dist\O-Codice.exe`.
 - `codice/autoteste.py` — com `CODICE_AUTOTESTE=<pasta>` (e APPDATA temporário!), o app/.exe
   confere fontes, texturas, ícones e a sala (dados recebidos, folhas de pausa, baú e Acervo),
   grava `autoteste.json` + capturas e fecha sem salvar. Opcionais: `CODICE_AUTOTESTE_PDFS=<pasta>`
@@ -54,9 +54,12 @@ Especificações de referência (escritas para Tkinter; vale a intenção):
   `CODICE_SEM_OCR=1` faz o app agir como se o Tesseract não estivesse instalado.
 - O .exe tem ~179 MB (o Chromium do QtWebEngine responde por ~120; o PyMuPDF por ~20): a janela
   aparece em ~1 s e a sala fica pronta em ~3–5 s. O `.spec` poda as DLLs Qt6 sem uso (`podar_qt`). O .exe do dia a dia
-  é `dist\Códex.exe` (atalhos "Códex" na Área de Trabalho, em `Projetos - Claude`, e no Menu
-  Iniciar); o build gera `dist\CodiceDaCampanha.exe` e não o substitui. Trocar o `Códex.exe` só
-  com o pedido do usuário, e nunca feche o app do usuário.
+  é `dist\O-Codice.exe` (atalho "O Códice" na Área de Trabalho). O build grava nesse mesmo arquivo:
+  para testar, gere em outra pasta (`--distpath`) e troque o do dia a dia só com o pedido do
+  usuário. Nunca feche o app do usuário.
+- NOME: na interface, sempre "O Códice" (`modelo.titulo_visivel`). Dados antigos guardam o título
+  "Códice da Campanha": ele é traduzido ao mostrar, sem mudar o JSON. A pasta de dados continua
+  `%APPDATA%\CodiceDaCampanha` e nunca muda de nome.
 
 Regras:
 - NUNCA declare sinais Qt como `Signal(dict)` ou `Signal(list)`: o PySide converte o valor
@@ -158,7 +161,7 @@ Regras:
   `window.__abertura`. Desligada com `?semabertura`, `?t=`, `?observatorio` e no Playwright
   (ali, `?abertura` a liga). Vídeo: `ferramentas/video_abertura.py` (`?abertura=video`, quadro a
   quadro, `QWidget.grab()`). O autoteste espera ela sair e grava os tempos (`abertura`).
-- MODELOS: mesa, cadeira, baú, castiçal e adaga são `.glb` (`public/models/`, KTX2 + Meshopt),
+- MODELOS: mesa, cadeira, baú, castiçal, adaga, livro do Acervo, pergaminho e tokens são `.glb` (`public/models/`, KTX2 + Meshopt),
   trocados por `src/modelos.js` a partir de `CONFIG.modelos` (escala, `apoio`, `chama`, sombra);
   `mesa.js` ainda cria as peças em código (nome, posição e reserva se o arquivo falhar).
   Converter: `ferramentas/converter-modelos.mjs`, dos originais em `referencias/modelos/originais/`

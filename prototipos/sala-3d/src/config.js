@@ -207,11 +207,26 @@ export const CONFIG = {
     // posições relativas ao centro do tampo: [dx (para a sala), dz (para a câmera)]
     objetos: {
       mapa: [0.04, -0.3],
-      livroAcervo: [0.0, 0.32], // à esquerda do mapa, visto da câmera
+      livroAcervo: { em: [-0.11, 0.56], giro: 10 }, // à esquerda do mapa, sem tocar nele
       castical: [0.3, -0.95], // canto oposto, perto da estante, ao lado do mapa
-      adaga: [-0.4, -0.4], // cravada no tampo, entre o mapa e a parede
-      rolo: [-0.25, -0.62],
-      tokens: [[0.12, -0.3], [-0.05, -0.38], [0.15, -0.5], [-0.08, -0.6], [0.05, -0.2]],
+      // escurecido na madeira embaixo do prato (raio em metros; forca de 0 a 1: ali a luz da vela
+      // é tanta que 0,98 ainda deixa a madeira clara)
+      sombraDoCastical: { raio: 0.18, forca: 0.98 },
+      // cravada no canto livre do mapa (junto da parede, longe da vela); giro em torno da lâmina,
+      // inclinacao em graus e o lado para onde o cabo tomba (0 = a sala, 90 = a câmera)
+      adaga: { em: [-0.22, 0.08], giro: 51, inclinacao: 5, para: 120 },
+      rolo: { em: [-0.4, -0.56], giro: 8 }, // atrás do mapa, junto da parede
+      // enfeites sobre o mapa (sem clique): nenhum encosta em outro, e os peões não ficam em fila
+      // com a vela (as sombras deles se emendavam numa faixa escura)
+      tokens: [
+        { tipo: 'peao', em: [0.2, -0.42], giro: 20 },
+        { tipo: 'peao', em: [-0.06, -0.3], giro: 145 },
+        { tipo: 'peao', em: [0.28, 0.02], giro: 260 },
+        { tipo: 'bandeira', em: [-0.12, -0.6], giro: 35 },
+        { tipo: 'bandeira', em: [0.13, -0.17], giro: 310 },
+        { tipo: 'pedraRuna', em: [0.06, -0.56], giro: 70 },
+        { tipo: 'pedraRuna', em: [0.0, -0.12], giro: 200 },
+      ],
     },
   },
   cadeira: { posicao: [-0.3, 0.02], rotacaoGraus: 88 },
@@ -273,12 +288,18 @@ export const CONFIG = {
     // prato de 18 cm; a alça virada para a cadeira
     castical: {
       arquivo: 'models/castical.glb', escala: 0.22, rotacaoGraus: [0, 50, 0], apoio: [0, -0.329, -0.089],
-      chama: [0.0027, 0.41, -0.1085], reflexo: 0.2, sombraDaVelaAte: -0.13, distanciaDaVela: 0.26,
+      chama: [0.0027, 0.41, -0.1085], reflexo: 0.2, distanciaDaVela: 0.26,
     },
-    livroAcervo: null,
-    // 38 cm, com 2,5 cm da ponta cravados na madeira
-    adaga: { arquivo: 'models/adaga.glb', escala: 0.38, rotacaoGraus: [0, -84, 0], apoio: [-0.036, -0.434, 0], reflexo: 0.3 },
-    rolo: null,
+    // 38 x 30 cm, 10 cm de espessura; a lombada para a esquerda de quem olha da cadeira
+    livroAcervo: { arquivo: 'models/livro-acervo.glb', escala: 0.38, apoio: [0, -0.1345, 0], reflexo: 0.25 },
+    // 38 cm, com 3 cm da ponta cravados na madeira
+    adaga: { arquivo: 'models/adaga.glb', escala: 0.38, rotacaoGraus: [0, -84, 0], apoio: [-0.036, -0.421, 0], reflexo: 0.3 },
+    // 32 cm, 8 cm de diâmetro; o lacre virado para a sala
+    rolo: { arquivo: 'models/pergaminho.glb', escala: 0.32, apoio: [0, -0.1235, 0] },
+    // tokens do mapa (mesa.objetos.tokens diz onde fica cada um)
+    peao: { arquivo: 'models/peao.glb', escala: 0.04, apoio: [0, -0.495, 0], reflexo: 0.15 }, // 4 cm
+    bandeira: null,
+    pedraRuna: null,
   },
 
   // ---------------------------------------------------------------- passagem (parede direita)

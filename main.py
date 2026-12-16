@@ -1,4 +1,4 @@
-"""Códice da Campanha — ponto de entrada (rode com: .venv\\Scripts\\python main.py)."""
+"""O Códice — ponto de entrada (rode com: .venv\\Scripts\\python main.py)."""
 
 import sys
 

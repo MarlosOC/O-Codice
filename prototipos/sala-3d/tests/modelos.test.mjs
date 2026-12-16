@@ -11,7 +11,6 @@ test('definição de modelo: texto simples vira objeto com padrões', () => {
     apoio: null,
     chama: null,
     reflexo: 0,
-    sombraDaVelaAte: null,
     distanciaDaVela: 0,
   });
 });

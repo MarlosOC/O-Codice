@@ -3,6 +3,7 @@
 from PySide6.QtCore import QObject, Signal
 
 from .. import dados, deteccao
+from ..modelo import titulo_visivel
 
 
 class Codice(QObject):
@@ -23,7 +24,7 @@ class Codice(QObject):
 
     @property
     def titulo(self):
-        return self.data.get("title") or dados.APP_TITLE_DEFAULT
+        return titulo_visivel(self.data)
 
     def entrada(self, entry_id):
         return next((e for e in self.entradas if e.get("id") == entry_id), None)

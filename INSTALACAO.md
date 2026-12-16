@@ -1,4 +1,4 @@
-# Instalar o Códice da Campanha do zero (computador formatado)
+# Instalar O Códice do zero (computador formatado)
 
 Guia para reinstalar tudo num Windows 10/11 recém-formatado: o programa, os seus dados, o
 Oráculo (Ollama + modelos) e o OCR (Tesseract). Leve uns 30–60 minutos.
@@ -75,14 +75,13 @@ Na pasta do projeto, dê dois cliques em **`build_exe.bat`**. Ele:
 1. cria o ambiente Python isolado (`.venv`) com o Python 3.12;
 2. instala as dependências (PySide6, numpy, PyMuPDF, PyInstaller…) e gera a sala 3D (Node.js);
 3. roda os testes — se algum falhar, o `.exe` não é gerado;
-4. gera **`dist\CodiceDaCampanha.exe`** (~179 MB).
+4. gera **`dist\O-Codice.exe`** (~179 MB).
 
-Leva uns 5 minutos na primeira vez. Depois, **renomeie o arquivo para `Códex.exe`** (é o nome usado
-no dia a dia), mova-o para onde quiser e crie um atalho na Área de Trabalho (botão direito → Enviar
+Leva uns 5 minutos na primeira vez. Depois, mova o arquivo para onde quiser (ou deixe-o ali) e crie um atalho na Área de Trabalho (botão direito → Enviar
 para → Área de trabalho). Na primeira vez, o SmartScreen avisa "editor desconhecido": **Mais
 informações → Executar assim mesmo**.
 
-Abra o Códex: a sua campanha deve aparecer como antes.
+Abra O Códice: a sua campanha deve aparecer como antes.
 
 ---
 

@@ -3,7 +3,16 @@
 Tudo aqui é dado puro (sem Qt), para poder ser editado à mão e usado nos testes.
 """
 
-APP_TITLE_DEFAULT = "Códice da Campanha"
+APP_TITLE_DEFAULT = "O Códice"
+# nome padrão até dezembro de 2026: continua gravado em dados antigos, mas não aparece mais
+TITULOS_ANTIGOS = ("Códice da Campanha",)
+
+
+def titulo_visivel(data):
+    """O nome do códice como aparece na interface. Não muda os dados."""
+    titulo = (data.get("title") or "").strip()
+    return APP_TITLE_DEFAULT if not titulo or titulo in TITULOS_ANTIGOS else titulo
+
 
 # "color" é a cor viva, usada sobre fundo escuro (Teia, barra lateral);
 # "ink" é a variante escura ("tinta"), usada sobre pergaminho.

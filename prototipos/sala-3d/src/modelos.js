@@ -7,12 +7,10 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 // Aceita um texto ('modelos/x.glb') ou { arquivo, escala, rotacaoGraus, deslocamento, apoio,
-// chama, reflexo, sombraDaVelaAte, distanciaDaVela }.
+// chama, reflexo, distanciaDaVela }.
 // - apoio: [x, y, z] do modelo (nas medidas dele) que fica na origem da peça: o centro da base,
 //   para um modelo que veio centrado no meio;
 // - reflexo: quanto o metal reflete a sala (0 = nada; sem isso, metal longe da luz fica preto);
-// - sombraDaVelaAte (castiçal): só o que está abaixo desta altura do modelo faz sombra à luz da
-//   própria vela (o prato). A cera e o pavio, colados na chama, tapariam a luz;
 // - distanciaDaVela (castiçal): a luz da vela chega ao próprio castiçal como se estivesse pelo
 //   menos a tantos metros. A cera fica a 3 cm dela e estouraria em branco.
 export function normalizarDefinicao(def) {
@@ -28,7 +26,6 @@ export function normalizarDefinicao(def) {
     apoio: d.apoio ?? null,
     chama: d.chama ?? null,
     reflexo: d.reflexo ?? 0,
-    sombraDaVelaAte: d.sombraDaVelaAte ?? null,
     distanciaDaVela: d.distanciaDaVela ?? 0,
   };
 }
@@ -43,7 +40,8 @@ export function modelosDaUrl(busca) {
   return r;
 }
 
-// pecas: { chave: Object3D } (as peças que podem ser trocadas)
+// pecas: { chave: Object3D, ou uma lista deles } (as peças que podem ser trocadas; uma lista, como
+// os tokens, divide a mesma geometria e o mesmo material)
 // Resolve com a lista das peças trocadas; uma falha deixa a peça de código no lugar.
 // renderer: para saber em que formato a placa de vídeo recebe as texturas KTX2.
 export async function aplicarModelos(pecas, definicoes = CONFIG.modelos, renderer = null) {
@@ -81,7 +79,7 @@ export async function aplicarModelos(pecas, definicoes = CONFIG.modelos, rendere
         return;
       }
       if (def.reflexo && renderer) refletir(gltf.scene, (await import('./livros.js')).ambiente(renderer), def.reflexo);
-      trocar(peca, gltf.scene, def, chave);
+      for (const p of [peca].flat()) trocar(p, Array.isArray(peca) ? gltf.scene.clone() : gltf.scene, def, chave);
       trocadas.push(chave);
     })
   );
@@ -104,13 +102,14 @@ function trocar(peca, cena, def, chave) {
     const p = new THREE.Vector3(...def.apoio).multiply(modelo.scale).applyEuler(modelo.rotation);
     modelo.position.sub(p);
   }
-  // todos projetam e recebem sombra; no castiçal, a luz da própria vela só vê o prato
-  const aLuzDaVela = chave === 'castical' ? distanciaAte(def.sombraDaVelaAte ?? -Infinity) : null;
+  // todos projetam e recebem sombra; o castiçal, só à luz da lua (à da própria vela, a cera
+  // taparia tudo e o prato faria um círculo preto na mesa; mesa.js põe ali a sombra de contato)
   modelo.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
-      if (aLuzDaVela) o.customDistanceMaterial = aLuzDaVela;
+      o.renderOrder = peca.userData.renderOrder ?? 0;
+      if (chave === 'castical') o.customDistanceMaterial = invisivelParaAVela;
       if (def.distanciaDaVela) afastarLuz(o.material, def.distanciaDaVela);
     }
   });
@@ -123,21 +122,11 @@ function trocar(peca, cena, def, chave) {
   }
 }
 
-// Material do mapa de sombra das luzes pontuais (a vela é a única da sala) que ignora tudo o
-// que está acima de uma altura da malha. O luar, que é um holofote, usa outro material e vê a
-// peça inteira.
-function distanciaAte(altura) {
-  const m = new THREE.MeshDistanceMaterial();
-  const limite = Math.max(altura, -1e6).toFixed(5);
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('void main() {', 'varying float vAlturaLocal;\nvoid main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAlturaLocal = position.y;');
-    s.fragmentShader = s.fragmentShader
-      .replace('void main() {', `varying float vAlturaLocal;\nvoid main() {\n\tif (vAlturaLocal > ${limite}) discard;`);
-  };
-  return m;
-}
+// O mapa de sombra das luzes pontuais (a vela é a única da sala) usa este material: não grava
+// nada. O luar, que é um holofote, usa outro e vê a peça inteira.
+const invisivelParaAVela = new THREE.MeshDistanceMaterial();
+invisivelParaAVela.colorWrite = false;
+invisivelParaAVela.depthWrite = false;
 
 function refletir(cena, ambiente, forca) {
   cena.traverse((o) => {

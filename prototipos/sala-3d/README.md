@@ -101,9 +101,9 @@ npm run dev          # abre em http://localhost:5173
 - **Tapete e mapa**: ponha `tapete.jpg` e `mapa.jpg` em `public/usuario/` (instruções no
   `LEIA-ME.txt` da pasta). Sem eles, ficam os desenhados em código.
 - **Modelos glTF**: ponha o `.glb` em `public/modelos/` e indique a peça em `CONFIG.modelos`
-  (mesa, cadeira, baú, castiçal, livro do Acervo, adaga, rolo). Convenções no `LEIA-ME.txt`
+  (mesa, cadeira, baú, castiçal, livro do Acervo, adaga, rolo, peão, bandeira, pedra com runa). Convenções no `LEIA-ME.txt`
   da pasta. O modelo herda posição, nome e interações da peça.
-- **Modelos da sala** (mesa, cadeira, baú, castiçal, adaga): os `.glb` de `public/models/`, no git.
+- **Modelos da sala** (mesa, cadeira, baú, castiçal, adaga, livro do Acervo, pergaminho, peão): os `.glb` de `public/models/`, no git.
   Os originais do Tripo ficam em `referencias/modelos/originais/` (fora do git); para refazer,
   `node ferramentas/converter-modelos.mjs [bau mesa ...]` (texturas em KTX2, geometria em Meshopt).
 - Arquivo que falta ou falha não trava a sala: volta a peça/textura feita em código.
